@@ -8,6 +8,7 @@ import {
   DIFFICULTIES, EPISODES, MODES,
   type Difficulty, type DifficultyId, type Episode, type EpisodeId, type ModeId, type ModeRules, type ThemeId,
 } from './rules.js';
+import type { BodyShape, BodySnapshot, MatchSnapshot, SeatSnapshot } from './view.js';
 
 let ready: Promise<void> | null = null;
 /** Carrega o WASM do Rapier (build deterministico) uma vez. */
@@ -74,8 +75,10 @@ export class Match {
   tick = 0;
   winner: number | null = null;
   private readonly pending: Command[][];
-  private readonly kindOf = new Map<number, PieceKind>();
-  private readonly cellsOf = new Map<number, readonly Cell[]>();
+  /** Por handle do Rapier. Apagado no remove: o Rapier reusa handles. */
+  private readonly meta = new Map<number, BodyShape>();
+  private nextBodyId = 1;
+  private shapeEvents: BodyShape[] = [];
   private readonly cellShape: RAPIER.Cuboid;
 
   constructor(readonly config: MatchConfig) {
@@ -166,8 +169,22 @@ export class Match {
         p.body,
       ),
     );
-    this.kindOf.set(p.body.handle, p.kind);
-    this.cellsOf.set(p.body.handle, p.cells);
+    // Id proprio e crescente: um handle reusado nunca herda a forma de um corpo velho.
+    const id = this.meta.get(p.body.handle)?.id ?? this.nextBodyId++;
+    const shape: BodyShape = { id, kind: p.kind, cells: p.cells };
+    this.meta.set(p.body.handle, shape);
+    this.shapeEvents.push(shape);
+  }
+
+  private removeBody(b: RAPIER.RigidBody): void {
+    this.meta.delete(b.handle);
+    this.world.removeRigidBody(b);
+  }
+
+  private shapeOf(b: RAPIER.RigidBody): BodyShape {
+    const m = this.meta.get(b.handle);
+    if (!m) throw new Error(`corpo sem forma registrada: handle ${b.handle}`);
+    return m;
   }
 
   private canPlace(cells: readonly Cell[], pos: { x: number; y: number; z: number }, self: RAPIER.RigidBody): boolean {
@@ -242,14 +259,17 @@ export class Match {
     if (!p || p.holdUsed || slot >= seat.holds.length) return;
     const stored = seat.holds[slot] ?? null;
     seat.holds[slot] = p.kind;
-    this.world.removeRigidBody(p.body);
+    this.removeBody(p.body);
     seat.piecesSpawned--; // a troca nao conta como peca nova
     this.spawn(seat, stored ?? undefined);
     if (seat.active) seat.active.holdUsed = true;
   }
 
   private land(seat: SeatState, p: ActivePiece): void {
+    // Sem isto o corpo herda a velocidade de queda (ate 30 m/s no hard drop) e quica para o abismo.
     p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     if (this.difficulty.lockZ) {
       p.body.setEnabledTranslations(true, true, false, true);
       p.body.setEnabledRotations(false, false, true, true);
@@ -289,7 +309,7 @@ export class Match {
         const t = p.body.translation();
         const target = { x: t.x, y: t.y - this.fallSpeed(seat) * dt, z: t.z };
         if (target.y < PHYSICS.killPlaneY) {
-          this.world.removeRigidBody(p.body);
+          this.removeBody(p.body);
           seat.active = null;
           this.loseBlock(seat);
           this.spawn(seat);
@@ -305,7 +325,7 @@ export class Match {
         b.resetForces(true);
         if (wind !== 0) b.addForce({ x: wind * b.numColliders(), y: 0, z: 0 }, true);
         if (b.translation().y < PHYSICS.killPlaneY) {
-          this.world.removeRigidBody(b);
+          this.removeBody(b);
           seat.landed.splice(i, 1);
           this.loseBlock(seat);
         }
@@ -350,17 +370,62 @@ export class Match {
 
   /** Visao serializavel (arena renderiza disso; nada de fisica no cliente). */
   view(seat: SeatState): BodyView[] {
-    const bodies = seat.active ? [...seat.landed, seat.active.body] : seat.landed;
-    return bodies.map((b) => {
+    return this.bodiesOf(seat).map((b) => {
       const t = b.translation();
       const r = b.rotation();
-      return {
-        cells: this.cellsOf.get(b.handle) ?? [],
-        kind: this.kindOf.get(b.handle) ?? 'O',
-        pos: { x: t.x, y: t.y, z: t.z },
-        rot: { x: r.x, y: r.y, z: r.z, w: r.w },
-      };
+      const { kind, cells } = this.shapeOf(b);
+      return { cells, kind, pos: { x: t.x, y: t.y, z: t.z }, rot: { x: r.x, y: r.y, z: r.z, w: r.w } };
     });
+  }
+
+  private bodiesOf(seat: SeatState): RAPIER.RigidBody[] {
+    return seat.active ? [...seat.landed, seat.active.body] : seat.landed;
+  }
+
+  /** Estado da partida para a rede: so pose por corpo; a forma vai em shapes(). */
+  snapshot(): MatchSnapshot {
+    return { tick: this.tick, winner: this.winner, seats: this.seats.map((s) => this.seatSnapshot(s)) };
+  }
+
+  private seatSnapshot(seat: SeatState): SeatSnapshot {
+    const bodies: BodySnapshot[] = this.bodiesOf(seat).map((b) => {
+      const t = b.translation();
+      const r = b.rotation();
+      const { id, kind } = this.shapeOf(b);
+      return { id, kind, pos: { x: t.x - seat.originX, y: t.y, z: t.z }, rot: { x: r.x, y: r.y, z: r.z, w: r.w } };
+    });
+    return {
+      index: seat.index,
+      character: seat.character,
+      lives: Number.isFinite(seat.lives) ? seat.lives : null,
+      lostBlocks: seat.lostBlocks,
+      height: this.towerHeight(seat),
+      queue: [...seat.queue],
+      holds: [...seat.holds],
+      finished: seat.finished,
+      eliminated: seat.eliminated,
+      lockedTicks: seat.lockedTicks,
+      // shortcut: nenhum efeito do sim liga flag ainda; os efeitos por flag (review #17) preenchem isto.
+      effects: [],
+      bodies,
+    };
+  }
+
+  /** Formas novas ou mudadas desde a ultima chamada (corpo novo ou giro). */
+  shapes(): BodyShape[] {
+    const out = this.shapeEvents;
+    this.shapeEvents = [];
+    return out;
+  }
+
+  /** Todas as formas vivas (cliente que entra no meio da partida). */
+  allShapes(): BodyShape[] {
+    return [...this.meta.values()];
+  }
+
+  /** Corpos com forma registrada (para provar que o mapa nao vaza). */
+  get trackedBodies(): number {
+    return this.meta.size;
   }
 
   /** Impressao digital do estado, para provar determinismo. */
