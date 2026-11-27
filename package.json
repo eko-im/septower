@@ -1,0 +1,28 @@
+{
+  "name": "septower",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Party game de empilhamento fisico 3D para 1 arena + ate 7 jogadores (working name, pendente de ratificacao)",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint:theater": "node scripts/anti-theater.mjs",
+    "check": "npm run typecheck && npm run lint:theater && npm test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0"
+  }
+}

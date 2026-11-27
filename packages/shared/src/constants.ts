@@ -1,0 +1,26 @@
+/** SSOT de unidades fisicas. 1 cubo = 1.0 m. */
+export const PHYSICS = {
+  tickHz: 120,
+  dt: 1 / 120,
+  gravity: -9.81,
+  cellSize: 1.0,
+  gridStep: 0.5,
+  /** Meia aresta usada nas consultas de colisao da peca ativa (folga p/ encostar de lado). */
+  queryHalfExtent: 0.48,
+  baseFallSpeed: 2.0,
+  softDropMultiplier: 3,
+  hardDropSpeed: 30,
+  /** Distancia horizontal entre pedestais na simulacao (o arco de 15 graus e so visual). */
+  seatSpacing: 14,
+  pedestalHalfWidth: 2,
+  pedestalHalfDepth25D: 0.5,
+  pedestalHalfDepth3D: 2,
+  spawnClearance: 6,
+  killPlaneY: -10,
+  baseFriction: 0.9,
+  baseDensity: 1.0,
+  /** Ticks de espera entre repeticoes de mover/girar (Fernando reduz). */
+  inputCooldownTicks: 8,
+} as const;
+
+export const MAX_SEATS = 7;
