@@ -111,11 +111,7 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
  * Rodam com it.fails: se alguem corrigir texto ou codigo, o teste avisa para tirar daqui.
  */
 /** chave -> posicoes dos numeros divergentes; os outros numeros do texto seguem conferidos. */
-const KNOWN_MISMATCH = new Map<string, number[]>([
-  // Ajuste de vitorias (#33): o numero mudou no codigo; o PR de texto atualiza a frase e tira daqui.
-  ['nelcael.deficiency', [0]], // "A cada 6 pecas": megaPieceEvery agora 12
-  ['frederico.deficiency', [0, 1]], // "A cada 5 pecas ... por 2 s": hardDropLock agora 10 e 0,5 s
-]);
+const KNOWN_MISMATCH = new Map<string, number[]>([]);
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */
 const numbersIn = (text: string) => (text.match(/\d+(?:,\d+)?/g) ?? []).map((s) => Number(s.replace(',', '.')));

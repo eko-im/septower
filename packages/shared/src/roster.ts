@@ -155,7 +155,7 @@ export const ROSTER: readonly Character[] = [
     flavor: 'Cabem duas peças na reserva. Até o plano B trouxe um plano B.',
     passive: { name: 'Backlog Priorizado', text: '2 slots de Hold: guarda duas peças para depois.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Repriorização do Backlog', text: 'Sua próxima peça vira viga reta, ou o alvo ganha um cubo NFR 2x2x2.', implemented: { sim: true, ui: true } },
-    deficiency: { name: 'Revisão de ADR', text: 'A cada 5 peças, o hard drop espera a ADR por 2 s.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Revisão de ADR', text: 'A cada 10 peças, o hard drop espera a ADR por 0,5 s.', implemented: { sim: true, ui: true } },
     modifiers: { holdSlots: 2, hardDropLock: { every: 10, seconds: 0.5 } },
   },
   {
@@ -189,7 +189,7 @@ export const ROSTER: readonly Character[] = [
     flavor: 'Entre uma coluna e outra, o vazio estava só esperando uma ponte.',
     passive: { name: 'Do Banco ao Botão', text: 'Base mais pesada, topo mais ágil.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Conserto Relâmpago', text: 'Faz uma ponte entre colunas, ou manda CORS nos rivais.', implemented: { sim: true, ui: true } },
-    deficiency: { name: 'Aproveita que Já Tá Mexendo', text: 'A cada 6 peças vem uma peça acoplada de 6 cubos.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Aproveita que Já Tá Mexendo', text: 'A cada 12 peças vem uma peça acoplada de 6 cubos.', implemented: { sim: true, ui: true } },
     modifiers: { megaPieceEvery: 12, lowMassMul: 1.2, lowMassBelowY: -1, highCooldownMul: 1 / 1.2 },
   },
   {
