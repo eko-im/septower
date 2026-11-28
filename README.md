@@ -18,6 +18,8 @@ Com Node 22.2 ou superior, as dependências instaladas (`npm ci`) e `rsvg-conver
 
 Os dois estudos também têm [modelos GLB, guia de importação e prévia de frente e costas](docs/arte/convidados/README.md). Podem ser girados offline e não ocupam vagas no jogo.
 
+O [caderno de jogabilidade e elenco](docs/0003-jogabilidade-e-elenco.md) separa as regras do duelo das habilidades das salas, traz as falas propostas para os doze personagens e explica como medir tempo de resposta e compreensão sem confundir simulação com experiência humana.
+
 ## Componentes
 
 - `packages/shared`: simulacao autoritativa (Rapier deterministico, 120 Hz), pecas, elenco, regras, protocolo,
