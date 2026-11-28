@@ -4,6 +4,14 @@ import { PHYSICS } from './shared.js';
 /** Giro entre pedestais vizinhos no arco (doc 0001:21). 7 vagas = 90 graus no total. */
 export const ARC_STEP_DEG = 15;
 
+/**
+ * Distancia entre pedestais vizinhos NA TELA (m). So visual: cada torre e desenhada no proprio referencial
+ * da vaga, e o sim segue com PHYSICS.seatSpacing (14 m). Com 7 vagas a camera e limitada pela largura do
+ * arco; 14 m dava cubo de 17 px em 1080p. 9.5 m da >= 24 px (legivel do sofa a 3 m) e deixa 5.5 m
+ * entre as bordas dos pedestais. Medido no navegador e coberto em arena.test.ts.
+ */
+export const VIEW_SEAT_SPACING = 9.5;
+
 export interface SeatPlace {
   x: number;
   z: number;
@@ -12,10 +20,10 @@ export interface SeatPlace {
 }
 
 /**
- * Vagas num arco de circulo com a mesma distancia entre vizinhos que o sim usa (corda = seatSpacing).
+ * Vagas num arco de circulo com corda = VIEW_SEAT_SPACING entre vizinhos.
  * O centro do arco fica em +z (lado da camera); a vaga do meio fica em x = 0, z = 0.
  */
-export function arcLayout(n: number, spacing: number = PHYSICS.seatSpacing, stepDeg: number = ARC_STEP_DEG): SeatPlace[] {
+export function arcLayout(n: number, spacing: number = VIEW_SEAT_SPACING, stepDeg: number = ARC_STEP_DEG): SeatPlace[] {
   if (n <= 0) return [];
   const step = (stepDeg * Math.PI) / 180;
   const r = spacing / (2 * Math.sin(step / 2));
