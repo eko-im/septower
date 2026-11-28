@@ -112,6 +112,13 @@ export interface SeatState {
   /** Placar: supremos lancados e magias dark recebidas (sem as anuladas). */
   casts: number;
   hitsTaken: number;
+  /** Pousos da vaga (Rafael: laco e help desk contam por aqui; a arena conta os eventos `land`). */
+  lands: number;
+  /** Rafael: blocos no laco -> ticks restantes (cada um com o proprio prazo); rodeio (light) na torre inteira. */
+  lassoed: Map<RAPIER.RigidBody, number>;
+  rodeoTicks: number;
+  /** Rafael: amortecimento ligado no tick anterior (para desligar 1 vez no fim). */
+  steadyOn: boolean;
 }
 
 export interface BodyView {
@@ -186,6 +193,7 @@ export class Match {
       charge: 0, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
+      lands: 0, lassoed: new Map(), rodeoTicks: 0, steadyOn: false,
     };
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
     return seat;
@@ -322,7 +330,7 @@ export class Match {
   }
 
   fallSpeed(seat: SeatState): number {
-    if (seat.hard) return PHYSICS.hardDropSpeed;
+    if (seat.hard) return PHYSICS.hardDropSpeed * seat.mods.hardDropMul;
     let v = PHYSICS.baseFallSpeed * this.difficulty.fallSpeedMul * seat.mods.fallSpeedMul;
     if (seat.active?.penalized) v *= seat.mods.lostBlockPenaltyFallMul;
     if (seat.soft) v *= PHYSICS.softDropMultiplier;
@@ -415,7 +423,7 @@ export class Match {
     const low = p.body.translation().y < this.lowMassLimit(seat);
     const density = PHYSICS.baseDensity * (low ? seat.mods.lowMassMul : 1);
     const snap = seat.mods.gridSnap;
-    let frictionMul = this.episode.frictionMul;
+    let frictionMul = this.episode.frictionMul * seat.mods.landFrictionMul;
     if (snap) {
       if (this.alignedToSupport(p, snap.tolerance)) frictionMul *= snap.frictionMul;
       else seat.tremorTicks = Math.round(snap.tremorSeconds * PHYSICS.tickHz);
@@ -433,6 +441,11 @@ export class Match {
     if (wind !== 0) p.body.addForce({ x: wind * p.cells.length, y: 0, z: 0 }, true);
     seat.landed.push(p.body);
     this.events.push({ tick: this.tick, type: 'land', from: seat.index });
+    seat.lands++;
+    const lasso = seat.mods.lasso;
+    if (lasso && seat.lands % lasso.every === 0) seat.lassoed.set(p.body, this.ticks(lasso.seconds));
+    const desk = seat.mods.helpDesk;
+    if (desk && seat.lands % desk.every === 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(desk.seconds));
     if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && ++seat.chargeProgress >= MAGIC.piecesPerCharge) {
       seat.charge++;
       seat.chargeProgress = 0;
@@ -500,6 +513,33 @@ export class Match {
       for (const b of seat.landed) b.applyImpulse({ x: sign * g.tremorImpulse * b.mass(), y: 0, z: 0 }, true);
     }
     seat.tremorTicks--;
+  }
+
+  /**
+   * Rafael: laco (1 bloco) e rodeio (torre inteira) amortecem com os numeros do laco. Ao acabar os dois,
+   * desliga 1 vez. Nao mexe em torre sem Rafael (o amortecimento da Lauma e de outra vaga).
+   */
+  private steady(seat: SeatState): void {
+    const g = seat.mods.lasso;
+    if (!g) return;
+    // Um prazo de N ticks segura exatamente N world.step: conta este passo e so depois desconta.
+    const roped = new Set<RAPIER.RigidBody>();
+    for (const [b, left] of seat.lassoed) {
+      if (!seat.landed.includes(b)) { seat.lassoed.delete(b); continue; }
+      roped.add(b);
+      if (left > 1) seat.lassoed.set(b, left - 1);
+      else seat.lassoed.delete(b);
+    }
+    const rodeo = seat.rodeoTicks > 0;
+    if (rodeo) seat.rodeoTicks--;
+    const on = roped.size > 0 || rodeo;
+    if (!on && !seat.steadyOn) return;
+    for (const b of seat.landed) {
+      const held = rodeo || roped.has(b);
+      b.setLinearDamping(held ? g.linearDamping : 0);
+      b.setAngularDamping(held ? g.angularDamping : 0);
+    }
+    seat.steadyOn = on;
   }
 
   /** Aurelio: renova a marca de corpos girando acima do limiar; as outras contam para baixo. */
@@ -652,6 +692,8 @@ export class Match {
       }
       case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
       case 'aurelio': seat.gateLeft = SUPREME.aurelio.qualityGateBlocks; return;
+      case 'rafael': seat.rodeoTicks = this.ticks(SUPREME.rafael.rodeoSeconds); return;
+      case 'rose': seat.shields = Math.min(seat.shields + 1, SUPREME.rose.maxShields); return;
     }
   }
 
@@ -694,6 +736,19 @@ export class Match {
       case 'nelcael': t.fx.set('cors', this.ticks(SUPREME.nelcael.corsSeconds)); return;
       case 'rogerio': t.fx.set('status-modal', this.ticks(SUPREME.rogerio.statusModalSeconds)); return;
       case 'aurelio': t.jellyNext = true; return;
+      case 'rafael': {
+        // Laco: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
+        const p = t.active;
+        if (!p) return;
+        const pos = p.body.translation();
+        const mid = { x: t.originX, y: pos.y, z: 0 };
+        if ((pos.x !== mid.x || pos.z !== 0) && this.canPlace(p.cells, mid, p.body)) {
+          p.body.setTranslation(mid, true);
+          this.teleported(p.body);
+        }
+        return;
+      }
+      case 'rose': t.forcedNext = SUPREME.rose.darkPiece; return;
     }
   }
 
@@ -787,6 +842,7 @@ export class Match {
       }
       this.tiltGuard(seat);
       this.tremor(seat);
+      this.steady(seat);
     }
 
     this.trackStress();

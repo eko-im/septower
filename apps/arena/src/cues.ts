@@ -2,7 +2,7 @@
 // solda, peca forcada e penalidade. Puro (sem Babylon): le snapshots e eventos, devolve texto e ids de corpo.
 // O sim nao manda estes estados; aqui so se espelha o que os eventos e os corpos do snapshot ja provam.
 import { effectBase, type BodySnapshot, type CharacterId, type MatchSnapshot, type SeatSnapshot } from '@septower/shared/view';
-import { resolveModifiers, SUPREME } from './shared.js';
+import { PHYSICS, resolveModifiers, SUPREME } from './shared.js';
 
 /**
  * Texto do supremo que nao liga flag (a metade com flag ja tem selo em effectVisual). null = a metade
@@ -19,10 +19,16 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   nelcael: { light: null, dark: null },
   rogerio: { light: null, dark: null },
   aurelio: { light: null, dark: null },
+  rafael: { light: `Rodeio: torre domada ${SUPREME.rafael.rodeoSeconds} s`, dark: 'Laco: peca puxada pro meio' },
+  rose: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.rose.darkPiece}` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
 export const CUE_MS = 2200;
+/** m/s: acima disto a peca ativa esta em hard drop (sim.ts: base 2, soft 6, hard 30 x hardDropMul). */
+export const HARD_FALL = 12;
+const pct = (mul: number): number => Math.round(Math.abs(mul - 1) * 100);
+const sec = (s: number): string => String(s).replace('.', ',');
 export const FLASH_MS = 600;
 
 interface SeatTrack {
@@ -36,6 +42,10 @@ interface SeatTrack {
   coupledId: number | null;
   /** Supremo que troca a proxima peca (sim.ts forcedNext vence megaPieceEvery): essa peca nao e a acoplada. */
   forced: boolean;
+  /** Pousos vistos (eventos `land`): laco e help desk do Rafael contam por aqui, como sim.ts `lands`. */
+  lands: number;
+  /** Ultima pose da peca ativa (y, tick): velocidade de queda para o hard drop da Rose. */
+  fall: { id: number; y: number; tick: number } | null;
   texts: { text: string; until: number }[];
 }
 
@@ -63,7 +73,7 @@ export class CueTracker {
   }
 
   private track(i: number): SeatTrack {
-    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, texts: [] });
+    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, lands: 0, fall: null, texts: [] });
   }
 
   private say(i: number, text: string, now: number): void {
@@ -118,6 +128,15 @@ export class CueTracker {
         // shortcut: evento antes do nascimento no mesmo snapshot; se o sim nascer antes de perder no mesmo
         // intervalo de 33 ms, a marca cai na peca seguinte. Mandar `penalized` no snapshot se isso pesar.
         if (n > 0) { const t = this.track(e.from); t.penaltyLeft = n; t.penaltyMul = m.lostBlockPenaltyFallMul; }
+      } else if (e.type === 'land') {
+        // shortcut: arena que entra no meio da partida conta do zero e erra a vez do laco; mandar `lands` no
+        // snapshot se isso pesar.
+        const m = resolveModifiers(snap.seats[e.from]?.character ?? null);
+        const t = this.track(e.from);
+        t.lands++;
+        if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laco: bloco firme ${sec(m.lasso.seconds)} s`, now);
+        if (m.helpDesk && t.lands % m.helpDesk.every === 0) this.say(e.from, 'Help desk: telefone tocando', now);
+        if (m.landFrictionMul !== 1) this.say(e.from, `Calculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
       }
     }
     for (const seat of snap.seats) {
@@ -135,6 +154,15 @@ export class CueTracker {
         const every = resolveModifiers(seat.character).megaPieceEvery;
         t.coupledId = !forced && every > 0 && a.kind === 'MEGA6' ? a.id : null;
       } else if (!a || a.id !== t.activeId) t.activeId = a?.id ?? null;
+      // Rose: hard drop mais lento. Queda acima de HARD_FALL m/s so pode ser hard drop (base 2, soft 6).
+      const mul = resolveModifiers(seat.character).hardDropMul;
+      if (a && mul !== 1) {
+        const f = t.fall;
+        if (f && f.id === a.id && snap.tick > f.tick && (f.y - a.pos.y) / ((snap.tick - f.tick) / PHYSICS.tickHz) > HARD_FALL) {
+          this.say(seat.index, `Acabamento impecavel: hard drop -${pct(mul)}%`, now);
+        }
+        t.fall = { id: a.id, y: a.pos.y, tick: snap.tick };
+      }
       for (const b of seat.bodies) t.seen.add(b.id);
     }
     const alive = new Set<number>();

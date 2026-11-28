@@ -41,7 +41,8 @@ export function effectBaseView(base: EffectBase): EffectView {
 export const effectView = (id: EffectId): EffectView => effectBaseView(effectBase(id));
 
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
-export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra';
+export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
+  | 'lasso' | 'landFrictionMul' | 'hardDropMul';
 
 export interface Trait {
   id: TraitId;
@@ -70,6 +71,9 @@ export function traitChips(m: Modifiers): Trait[] {
     out.push({ id: 'lostBlockPenalty', icon: '⏱', text: `perdeu bloco: ${m.lostBlockPenaltyPieces} pecas +${pct(m.lostBlockPenaltyFallMul)}% de queda` });
   }
   if (m.finishHoldExtraSeconds > 0) out.push({ id: 'finishHoldExtra', icon: '✓', text: `regressao: +${sec(m.finishHoldExtraSeconds)} s estavel na chegada` });
+  if (m.lasso) out.push({ id: 'lasso', icon: '◎', text: `laco: a cada ${m.lasso.every} pousos, bloco firme ${sec(m.lasso.seconds)} s` });
+  if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `calculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
+  if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecavel: hard drop -${pct(m.hardDropMul)}%` });
   return out;
 }
 
@@ -85,9 +89,8 @@ export function lockReasons(seat: SelfSnapshot, tickHz: number): LockReason[] {
   const out: LockReason[] = [];
   if (seat.lockedTicks > 0) {
     const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1);
-    out.push(seat.character === 'emilson'
-      ? { id: 'locked', icon: '⊘', text: `HTTP 429: travado ${s} s` }
-      : { id: 'locked', icon: '⊘', text: `travado ${s} s` });
+    const why = seat.character === 'emilson' ? 'HTTP 429: ' : seat.character === 'rafael' ? 'telefone do suporte: ' : '';
+    out.push({ id: 'locked', icon: '⊘', text: `${why}travado ${s} s` });
   }
   for (const e of seat.effects) {
     const v = effectView(e.id);
