@@ -132,14 +132,15 @@ await scene('match-7-vek', 'demo=match&theme=vek&cast=b');
 
 // TV HD 1280x720, sem golden novo: so medidas. Cubo >= 16 px, 7 nomes >= 28 px e o Iniciar do lobby alcancavel (#19).
 await page.setViewportSize({ width: 1280, height: 720 });
-await page.goto(`${base}?engine=webgl&quality=high&freeze=1&demo=match`);
+// quality=low: cubo e botao nao dependem do pos-processo, e o swiftshader do runner carrega bem mais rapido.
+await page.goto(`${base}?engine=webgl&quality=low&freeze=1&demo=match`, { timeout: 120000 });
 await page.waitForFunction(() => window.__arena && window.__arena.stats().cubes >= 0, null, { timeout: 120000 });
 await page.waitForTimeout(2500);
 const hd = await page.evaluate(() => {
   const names = [...document.querySelectorAll('.hud .seat:not([hidden]) .name')];
   return { cubePx: window.__arena.cubePx(), names: names.length, nameFontPx: names.length ? Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize))) : null };
 });
-await page.goto(`${base}?engine=webgl&quality=high&freeze=1&demo=lobby`);
+await page.goto(`${base}?engine=webgl&quality=low&freeze=1&demo=lobby`, { timeout: 120000 });
 await page.waitForFunction(() => window.__arena, null, { timeout: 120000 });
 await page.waitForTimeout(1000);
 hd.start = await page.evaluate(() => {
