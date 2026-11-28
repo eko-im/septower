@@ -1,11 +1,11 @@
-// Os 10 bonequinhos montam sem erro no NullEngine (sem GPU), cada um com silhueta, cor e acessorios proprios.
-import { describe, expect, test } from 'vitest';
+// Cada personagem do elenco monta no NullEngine (sem GPU), com sua silhueta, cor e acessórios.
+import { assert, describe, expect, test } from 'vitest';
 import { Mesh, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { ROSTER } from '../../shared/src/roster.js';
 import { CHARACTER_COLOR } from '../../../apps/arena/src/look.js';
-import { AVATARS, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
-import { avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
-import { AvatarCrew } from '../src/crew.js';
+import { AVATARS, KNIT_STRIPES, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
+import { RIG, avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
+import { AvatarCrew, HIPS } from '../src/crew.js';
 import { FLINCH_SECONDS, moodOf, poseAt } from '../src/pose.js';
 import { portraitSvg, portraitUrl } from '../src/portrait.js';
 
@@ -109,12 +109,12 @@ describe('bonequinhos', () => {
   });
 });
 
-describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
+describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)', () => {
   const scene = world();
   const mats = avatarMaterials(scene);
   const lum = (hex: string) => { const [r, g, b] = rgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   /** Malha do acessorio montada de verdade (nao so listada no spec). */
-  const has = (id: 'emilson' | 'frederico' | 'suleiman', p: string) => {
+  const has = (id: (typeof ids)[number], p: string) => {
     const a = buildAvatar(scene, id, mats);
     return a.meshes.some((m) => m.name.startsWith(`${id}:prop:${p}:`) && m.getTotalVertices() > 0);
   };
@@ -139,26 +139,164 @@ describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
     }
   });
 
-  test('Emilson: oculos finos, cavanhaque e fios grisalhos, moletom mostarda; olhos a mostra', () => {
-    for (const p of ['thin-glasses', 'goatee', 'grey-temples', 'hoodie']) {
-      expect(has('emilson', p), p).toBe(true);
-      expect(portraitSvg('emilson'), p).toContain(`data-prop="${p}"`);
-    }
-    const [r, g, b] = rgb(AVATARS.emilson.top);
-    expect(r > g && g > b && r - b > 0.4, 'mostarda').toBe(true);
+  /** Traco no 3D (malha montada) e no retrato (data-prop). */
+  const both = (id: (typeof ids)[number], p: string) => {
+    expect(has(id, p), `${id} 3D ${p}`).toBe(true);
+    expect(portraitSvg(id), `${id} retrato ${p}`).toContain(`data-prop="${p}"`);
+  };
+  /** Cabelo do retrato com o estilo do spec. */
+  const hairIn = (id: (typeof ids)[number], style: string) => expect(portraitSvg(id), `${id} cabelo`).toContain(`data-hair="${style}"`);
+  /** A malha do cabelo existe no 3D (careca: nao existe). */
+  const hairMesh = (id: (typeof ids)[number]) => buildAvatar(scene, id, mats).meshes.some((m) => m.name === `${id}:head:matte`
+    && (m.getVerticesData('color') ?? []).some((_, i, a) => i % 4 === 0 && Math.abs(a[i]! - rgb(AVATARS[id].hair)[0]) < 1e-3 && Math.abs(a[i + 1]! - rgb(AVATARS[id].hair)[1]) < 1e-3));
+
+  test('Emilson: oculos finos, barba curta com fios grisalhos, cabelo escuro curto, camisa clara; olhos a mostra', () => {
+    for (const p of ['thin-glasses', 'short-beard', 'grey-flecks', 'shirt-collar']) both('emilson', p);
+    expect(lum(AVATARS.emilson.top), 'camisa clara').toBeGreaterThan(0.75);
     expect(AVATARS.emilson.hairStyle).toBe('buzz');
+    expect(lum(AVATARS.emilson.hair), 'cabelo escuro').toBeLessThan(0.2);
+    expect(AVATARS.emilson.props).not.toContain('hoodie');
+    expect(AVATARS.emilson.props).not.toContain('goatee');
     expect(portraitSvg('emilson')).toContain('fill="#1a1420"');
   });
 
-  test('Frederico: cabelo com entradas, barba por fazer, camisa xadrez, fone com fio, sem oculos', () => {
-    for (const p of ['plaid-shirt', 'stubble', 'wired-earbuds']) {
-      expect(has('frederico', p), p).toBe(true);
-      expect(portraitSvg('frederico'), p).toContain(`data-prop="${p}"`);
-    }
+  test('Frederico: entradas, barba curta escura, camiseta laranja, corpo robusto, fone com fio, sem oculos', () => {
+    for (const p of ['short-beard', 'wired-earbuds']) both('frederico', p);
     expect(AVATARS.frederico.hairStyle).toBe('receding');
     // Entrada no retrato: pele por cima da touca de cabelo.
     expect(portraitSvg('frederico').match(new RegExp(`<ellipse[^>]*fill="${AVATARS.frederico.skin}"`, 'g'))).toHaveLength(2);
     expect(AVATARS.frederico.props.some((p) => p.includes('glasses'))).toBe(false);
+    expect(lum(AVATARS.frederico.beard!), 'barba escura').toBeLessThan(0.2);
+    const [r, g, b] = rgb(AVATARS.frederico.top);
+    expect(r > 0.8 && g > 0.3 && g < 0.6 && b < 0.3, 'laranja').toBe(true);
+    expect(AVATARS.frederico.build.width, 'robusto').toBeGreaterThanOrEqual(1.15);
+    expect(AVATARS.frederico.props).not.toContain('plaid-shirt');
+  });
+
+  test('Suleiman: careca, oculos pretos grossos, cavanhaque grisalho, PC bege antigo do lado (era Cobol)', () => {
+    for (const p of ['thick-glasses', 'goatee', 'retro-pc']) both('suleiman', p);
+    expect(AVATARS.suleiman.hairStyle).toBe('bald');
+    hairIn('suleiman', 'bald');
+    expect(hairMesh('suleiman'), 'careca sem malha de cabelo').toBe(false);
+    expect(lum(AVATARS.suleiman.beard!), 'cavanhaque branco/grisalho').toBeGreaterThan(0.75);
+    expect(portraitSvg('suleiman')).toContain(`<g data-prop="goatee" fill="${AVATARS.suleiman.beard}"`);
+  });
+
+  test('Fernando: cabelo cacheado volumoso, oculos, barba cheia preta, camiseta preta', () => {
+    for (const p of ['rgb-glasses', 'full-beard']) both('fernando', p);
+    expect(AVATARS.fernando.hairStyle).toBe('afro');
+    hairIn('fernando', 'afro');
+    expect(hairMesh('fernando')).toBe(true);
+    expect(lum(AVATARS.fernando.beard!), 'barba preta').toBeLessThan(0.1);
+    expect(lum(AVATARS.fernando.top), 'camiseta preta').toBeLessThan(0.1);
+  });
+
+  test('Samuel: dreads longos, oculos, barba, baixo e muito musculoso', () => {
+    for (const p of ['round-glasses', 'full-beard', 'muscles']) both('samuel', p);
+    expect(AVATARS.samuel.hairStyle).toBe('dreads');
+    hairIn('samuel', 'dreads');
+    expect(AVATARS.samuel.build.height, 'baixo').toBeLessThan(0.9);
+    expect(AVATARS.samuel.build.width, 'largo').toBeGreaterThanOrEqual(1.4);
+    // Musculoso: bracos mais grossos que os de quem nao e.
+    const arm = (id: 'samuel' | 'lauma') => {
+      const m = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:armR:matte`)!;
+      m.refreshBoundingInfo();
+      return m.getBoundingInfo().boundingBox.extendSize.x;
+    };
+    expect(arm('samuel')).toBeGreaterThan(arm('lauma') * 1.4);
+  });
+
+  test('Pablo: cachos castanho-claros, bigode, brinco pequeno', () => {
+    for (const p of ['mustache', 'earring']) both('pablo', p);
+    expect(AVATARS.pablo.hairStyle).toBe('curly');
+    const l = lum(AVATARS.pablo.hair);
+    expect(l > 0.3 && l < 0.6, 'castanho claro').toBe(true);
+  });
+
+  test('Lauma: cachos escuros nos ombros, óculos finos, malha em V e mãos na cintura', () => {
+    both('lauma', 'thin-glasses');
+    expect(AVATARS.lauma.hairStyle).toBe('curly-bob');
+    hairIn('lauma', 'curly-bob');
+    expect(portraitSvg('lauma').match(/data-hair="curly-bob"/g), 'cachos no alto e dos lados').toHaveLength(14);
+    expect(lum(AVATARS.lauma.hair), 'cabelo escuro').toBeLessThan(0.2);
+    const figure = buildAvatar(scene, 'lauma', mats);
+    try {
+      const band = figure.props.get('chevron-knit')?.[0];
+      assert.isDefined(band, 'Lauma: a malha 3D precisa conter as faixas em V');
+      const xyz = band.getVerticesData('position')!, colors = band.getVerticesData('color')!;
+      for (const stripe of Object.values(KNIT_STRIPES)) {
+        const [r, g, b] = rgb(stripe), middle: number[] = [], sides: number[] = [];
+        for (let v = 0; v < band.getTotalVertices(); v++) {
+          const i = 4 * v, j = 3 * v;
+          if (Math.abs(colors[i]! - r) + Math.abs(colors[i + 1]! - g) + Math.abs(colors[i + 2]! - b) > 0.001) continue;
+          const x = Math.abs(xyz[j]!);
+          if (x < 0.01) middle.push(xyz[j + 1]!);
+          if (x > 0.24) sides.push(xyz[j + 1]!);
+        }
+        expect(middle.length).toBeGreaterThan(0);
+        expect(sides.length).toBeGreaterThan(0);
+        expect(Math.min(...sides) - Math.min(...middle)).toBeGreaterThan(0.1);
+        expect(portraitSvg('lauma')).toContain(`fill="${stripe}"`);
+      }
+    } finally { figure.root.dispose(false, false); }
+    // Cachos descem ate o queixo no 3D: vertices ao lado do rosto (|x| > 0,6) abaixo da boca; cachos curtos nao tem.
+    const side = (id: 'lauma' | 'nelcael') => {
+      const pos = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:head:matte`)!.getVerticesData('position')!;
+      let n = 0;
+      for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.6 && pos[i + 1]! < -0.3) n++;
+      return n;
+    };
+    expect(side('lauma')).toBeGreaterThan(20);
+    expect(side('nelcael')).toBe(0);
+    expect(AVATARS.lauma.idle).toBe('hands-on-hips');
+    const s2 = world();
+    const crew = new AvatarCrew(s2);
+    crew.setCharacters(['lauma', 'nelcael']);
+    crew.update([{ x: 0, z: 0, yaw: 0 }, { x: 14, z: 0, yaw: 0 }], 0, true);
+    const arm = (id: string) => s2.getTransformNodeByName(`${id}:armR`)!.rotation.z;
+    expect(arm('lauma') - arm('nelcael')).toBeGreaterThan(HIPS - 0.15); // a respiracao muda um pouco por vaga
+    crew.setWinner(0);
+    crew.update([{ x: 0, z: 0, yaw: 0 }, { x: 14, z: 0, yaw: 0 }], 10, true);
+    expect(arm('lauma')).toBeGreaterThan(2);
+  });
+
+  test('Rafael: bone escuro, barba escura com fios grisalhos, camiseta oliva, pingente fino, laco de vaqueiro', () => {
+    for (const p of ['cap', 'short-beard', 'grey-flecks', 'pendant', 'lasso']) both('rafael', p);
+    expect(lum(AVATARS.rafael.beard!), 'barba escura').toBeLessThan(0.2);
+    const [r, g, b] = rgb(AVATARS.rafael.top);
+    expect(g > r && r > b && g < 0.6, 'oliva').toBe(true);
+    // O bone fica no alto da cabeca e a aba sai para a frente do rosto.
+    const cap = buildAvatar(scene, 'rafael', mats).props.get('cap')![0]!;
+    cap.refreshBoundingInfo();
+    const bb = cap.getBoundingInfo().boundingBox;
+    expect(bb.maximum.y, 'copa acima da cabeca').toBeGreaterThan(RIG.headR);
+    expect(bb.maximum.z, 'aba na frente').toBeGreaterThan(RIG.headR + 0.2);
+  });
+
+  test('Rose: cachos loiros longos, oculos escuros, batom vermelho, colares e aneis dourados', () => {
+    for (const p of ['sunglasses', 'red-lipstick', 'gold-necklaces', 'gold-rings']) both('rose', p);
+    expect(AVATARS.rose.hairStyle).toBe('long-curls');
+    hairIn('rose', 'long-curls');
+    expect(lum(AVATARS.rose.hair), 'cabelo loiro').toBeGreaterThan(0.6);
+    expect(portraitSvg('rose'), 'batom vermelho').toMatch(/data-prop="red-lipstick"><path[^>]*stroke="#d0182a"/);
+    // Cachos longos descem abaixo do ombro no 3D (y < -0,8 ao lado do rosto); os cachos da Lauma param antes.
+    const low = (id: 'rose' | 'lauma') => {
+      const pos = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:head:matte`)!.getVerticesData('position')!;
+      let n = 0;
+      for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.4 && pos[i + 1]! < -0.8) n++;
+      return n;
+    };
+    expect(low('rose')).toBeGreaterThan(20);
+    expect(low('lauma')).toBe(0);
+    // Lentes escuras cobrem os olhos (os olhos ficam atras da lente).
+    const sun = buildAvatar(scene, 'rose', mats).props.get('sunglasses')![0]!;
+    const col = sun.getVerticesData('color')!;
+    expect(Math.max(col[0]!, col[1]!, col[2]!), 'lente escura').toBeLessThan(0.1);
+  });
+
+  test('so o elenco tem boneco: ninguem fora dos 12', () => {
+    expect(Object.keys(AVATARS)).toHaveLength(ids.length);
+    expect(ids).toHaveLength(12);
   });
 
   test('Suleiman: o PC existe em 3D e não encobre a xícara nem o pires no retrato', () => {

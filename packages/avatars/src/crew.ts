@@ -3,6 +3,7 @@
 import { Color3, type Scene, type ShadowGenerator } from '@babylonjs/core';
 import type { CharacterId } from '@septower/shared/view';
 import { avatarMaterials, buildAvatar, type AvatarMaterials, type BuiltAvatar } from './build.js';
+import { AVATARS } from './spec.js';
 import { CHEER_STILL, FLINCH_PEAK, moodOf, poseAt, type Mood } from './pose.js';
 
 /** Onde o boneco fica no referencial da vaga (x para a direita do pedestal, chao em y = -1). */
@@ -18,6 +19,8 @@ interface Slot {
 }
 
 const HURT = new Color3(1, 0.15, 0.1);
+/** Abertura dos bracos (rad) na pose maos na cintura. */
+export const HIPS = 0.6;
 
 export class AvatarCrew {
   private readonly mats: AvatarMaterials;
@@ -87,6 +90,8 @@ export class AvatarCrew {
       const age = s.hitAt === null ? null : still ? FLINCH_PEAK : this.clock - s.hitAt;
       const t = still ? (s.cheering ? CHEER_STILL : 0) : this.clock;
       const pose = poseAt(t, i * 1.3, age, s.cheering);
+      // Maos na cintura: bracos abertos para fora enquanto nao comemora.
+      if (AVATARS[s.character!].idle === 'hands-on-hips' && !s.cheering) { pose.armL -= HIPS; pose.armR += HIPS; }
       const body = a.parts.body;
       body.position.y = (body.metadata as { baseY: number }).baseY + pose.y;
       body.position.x = pose.x;
