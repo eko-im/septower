@@ -10,7 +10,7 @@ export const ARC_STEP_DEG = 15;
  * arco; 14 m dava cubo de 17 px em 1080p. 9.5 m da >= 24 px (legivel do sofa a 3 m) e deixa 5.5 m
  * entre as bordas dos pedestais. Medido no navegador e coberto em arena.test.ts.
  */
-export const VIEW_SEAT_SPACING = 9.5;
+export const VIEW_SEAT_SPACING = 14;
 
 export interface SeatPlace {
   x: number;
