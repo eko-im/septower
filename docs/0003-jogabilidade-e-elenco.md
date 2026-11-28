@@ -15,7 +15,7 @@ O fato verificável vem do jogo; a imagem poética vem da cena. Não são relato
 | Emilson | A sombra ensaia o encaixe. Quem dá a última palavra é você. | O copiloto sugere o encaixe ao receber a peça; ninguém joga em seu lugar. |
 | Frederico | Cabem duas peças na reserva. Até o plano B trouxe um plano B. | Duas vagas para guardar; não começa com duas peças guardadas. |
 | Pablo | Se o pouso sai do alinhamento, a torre ensaia um passinho. | O referencial é o bloco de apoio. «Fora da Grade» nomeia o tremor da torre sem usar um diagnóstico como piada. |
-| Fernando | Por dois segundos de magia, a lateral do pedestal vira atalho. | É a peça ativa sob a magia de luz, não um poder permanente. A passiva «Toque Rápido» reduz a espera entre movimentos/giros de oito para seis ticks; não elimina latência. |
+| Fernando | Por um segundo de magia, a lateral do pedestal vira atalho. | É a peça ativa sob a magia de luz, não um poder permanente. A passiva «Toque Rápido» reduz a espera entre movimentos/giros de oito para seis ticks; não elimina latência. |
 | Samuel | Os blocos que ficaram lembram onde estavam três segundos atrás. Os que caíram ficam fora da reprise. | A luz repõe poses que existem no histórico. Não recria blocos nem vidas. «Terminal de Bolso» descreve o controle sem depreciar uma profissão. |
 | Nelcael | Entre uma coluna e outra, o vazio estava só esperando uma ponte. | A luz cria uma ponte temporária, não um novo pedestal permanente. |
 | Rogério | O laser risca uma linha no ar. A gravidade não assina o relatório. | A linha-guia dura oito segundos; quem escolhe onde soltar é o jogador. |
