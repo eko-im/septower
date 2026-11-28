@@ -111,9 +111,12 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
  * Divergencias reais de hoje: o texto promete um numero que o codigo nao tem.
  * Rodam com it.fails: se alguem corrigir texto ou codigo, o teste avisa para tirar daqui.
  */
-/** chave -> posicao do numero divergente; os outros numeros do texto seguem conferidos. */
-const KNOWN_MISMATCH = new Map<string, number>([
-  ['lauma.supreme', 1], // "2 lideres": a magia dark acerta 1 alvo so
+/** chave -> posicoes dos numeros divergentes; os outros numeros do texto seguem conferidos. */
+const KNOWN_MISMATCH = new Map<string, number[]>([
+  ['lauma.supreme', [1]], // "2 lideres": a magia dark acerta 1 alvo so
+  // Ajuste de vitorias (#33): o numero mudou no codigo; o PR de texto atualiza a frase e tira daqui.
+  ['nelcael.deficiency', [0]], // "A cada 6 pecas": megaPieceEvery agora 12
+  ['frederico.deficiency', [0, 1]], // "A cada 5 pecas ... por 2 s": hardDropLock agora 10 e 0,5 s
 ]);
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */
@@ -140,12 +143,12 @@ describe('numeros dos textos de habilidade = valores do codigo', () => {
       it(`${key}: "${text}"`, () => {
         const sources = SOURCES[c.id]?.[slot];
         expect(sources, `${key}: sem fontes declaradas em SOURCES`).toBeDefined();
-        const keep = bad === undefined ? all : (i: number) => i !== bad;
+        const keep = bad === undefined ? all : (i: number) => !bad.includes(i);
         expect(pick(numbersIn(text), keep)).toEqual(pick(sources!.map(round), keep));
       });
-      if (bad !== undefined) {
-        it.fails(`${key}: divergencia conhecida no numero ${bad}`, () => {
-          expect(numbersIn(text)[bad]).toEqual(round(SOURCES[c.id]![slot][bad]!));
+      for (const i of bad ?? []) {
+        it.fails(`${key}: divergencia conhecida no numero ${i}`, () => {
+          expect(numbersIn(text)[i]).toEqual(round(SOURCES[c.id]![slot][i]!));
         });
       }
     }

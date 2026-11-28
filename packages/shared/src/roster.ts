@@ -96,7 +96,7 @@ export const SUPREME = {
   pablo: { realignCount: 2, lowContrastSeconds: 6 },
   fernando: { phaseSeconds: 2, pushSpeed: 2 },
   samuel: { rollbackSeconds: 3, freezeSeconds: 1.5 },
-  nelcael: { bridgeSeconds: 6, corsSeconds: 4 },
+  nelcael: { bridgeSeconds: 3, corsSeconds: 4 },
   rogerio: { laserSeconds: 8, statusModalSeconds: 3 },
   aurelio: { qualityGateBlocks: 3, jellyFriction: 0.1 },
   rafael: { rodeoSeconds: 3 },
@@ -154,7 +154,7 @@ export const ROSTER: readonly Character[] = [
     passive: { name: 'Backlog Priorizado', text: '2 slots de Hold.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Mudanca de Criterio de Aceite', text: 'Vira viga plana ou joga um NFR 2x2x2 no alvo.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Revisao de ADR', text: 'A cada 5 pecas, Hard Drop travado por 2 s.', implemented: { sim: true, ui: true } },
-    modifiers: { holdSlots: 2, hardDropLock: { every: 5, seconds: 2 } },
+    modifiers: { holdSlots: 2, hardDropLock: { every: 10, seconds: 0.5 } },
   },
   {
     id: 'pablo', name: 'Pablo', role: 'UX/UI', title: 'O Monge do Pixel-Perfect',
@@ -187,7 +187,7 @@ export const ROSTER: readonly Character[] = [
     passive: { name: 'Versatilidade', text: 'Base mais pesada, topo mais agil.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Hotfix em Producao', text: 'Ponte entre colunas ou CORS nos rivais.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Aproveita que Ja Ta Mexendo', text: 'A cada 6 pecas vem uma peca acoplada de 6 cubos.', implemented: { sim: true, ui: true } },
-    modifiers: { megaPieceEvery: 6, lowMassMul: 1.2, lowMassBelowY: -1, highCooldownMul: 1 / 1.2 },
+    modifiers: { megaPieceEvery: 12, lowMassMul: 1.2, lowMassBelowY: -1, highCooldownMul: 1 / 1.2 },
   },
   {
     id: 'rogerio', name: 'Rogerio', role: 'PM, SA', title: 'O Mestre do Caminho Critico',
