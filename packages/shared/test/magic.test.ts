@@ -264,13 +264,16 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Fernando light: a peca em z-index nao empurra o bloco que atravessa', () => {
+  it.each([false, true])('Fernando light: atravessa sem empurrar a torre (Hold: %s)', (hold) => {
     const m = make(['fernando']);
     landN(m, 0, 1);
     const s = m.seats[0]!;
-    const p = s.active!;
+    const original = s.active!;
     charged(m, 0);
     light(m, 0);
+    if (hold) send(m, 0, { t: 'hold', slot: 0 });
+    const p = s.active!;
+    if (hold) expect(p).not.toBe(original);
     const wall = s.landed[0]!;
     const t = p.body.translation();
     wall.setTranslation({ x: t.x + 1, y: t.y, z: 0 }, true);
