@@ -107,6 +107,7 @@ export async function startServer(port: number, host = '0.0.0.0') {
   http.on('upgrade', (req, socket, head) => {
     // Reject cross-site browser sockets, including DNS aliases not advertised by this server.
     if (closing || !origins.has(`http://${req.headers.host}`) || req.headers.origin !== `http://${req.headers.host}` || !['/ws/arena', '/ws/play'].includes(req.url ?? '')) {
+      socket.on('error', () => socket.destroy());
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }
     ws.handleUpgrade(req, socket, head, client => ws.emit('connection', client, req));
