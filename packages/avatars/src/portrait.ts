@@ -1,11 +1,11 @@
 // Retrato do bonequinho em SVG (texto puro, sem DOM nem Babylon): o celular mostra no card de escolha.
 // Mesmo spec do 3D (spec.ts): cor, cabelo e acessorios batem com o boneco da arena.
 import type { CharacterId } from '@septower/shared/view';
-import { AVATARS, TOY_SKIN, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
+import { AVATARS, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
 
 const HEAD = { cx: 50, cy: 42, r: 25 };
 
-function hairSvg(style: HairStyle, c: string): string {
+function hairSvg(style: HairStyle, c: string, skin: string): string {
   const { cx, cy, r } = HEAD;
   // Touca: meio circulo no alto da cabeca.
   let out = `<path d="M${cx - r - 1} ${cy - 2} A${r + 1} ${r + 1} 0 0 1 ${cx + r + 1} ${cy - 2} Q${cx} ${cy - 14} ${cx - r - 1} ${cy - 2}Z" fill="${c}"/>`;
@@ -13,14 +13,16 @@ function hairSvg(style: HairStyle, c: string): string {
   if (style === 'spiky') for (let i = 0; i < 5; i++) { const x = cx - 18 + i * 9; out += `<path d="M${x - 5} ${cy - r + 8} L${x} ${cy - r - 8} L${x + 5} ${cy - r + 8}Z" fill="${c}"/>`; }
   if (style === 'swoop') out += `<path d="M${cx - 10} ${cy - r + 2} Q${cx + 22} ${cy - r - 4} ${cx + 24} ${cy - 6} Q${cx + 8} ${cy - 16} ${cx - 10} ${cy - r + 2}Z" fill="${c}"/>`;
   if (style === 'curly') for (let i = 0; i < 6; i++) out += `<circle cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
+  // Entradas: a pele aparece nos dois cantos da testa.
+  if (style === 'receding') for (const sg of [-1, 1]) out += `<ellipse cx="${cx + sg * 10}" cy="${cy - r + 6}" rx="6" ry="5" fill="${skin}"/>`;
   if (style === 'slick') out += `<path d="M${cx - r} ${cy - 8} Q${cx - 6} ${cy - r - 8} ${cx + 12} ${cy - r + 2}" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
   return out;
 }
 
-function faceSvg(hideEyes: boolean): string {
+function faceSvg(): string {
   const { cx, cy } = HEAD;
   let out = '';
-  if (!hideEyes) for (const s of [-1, 1]) out += `<ellipse cx="${cx + s * 9}" cy="${cy + 1}" rx="3.6" ry="4.4" fill="#1a1420"/><circle cx="${cx + s * 9 + 1.3}" cy="${cy - 1}" r="1.2" fill="#fff"/>`;
+  for (const s of [-1, 1]) out += `<ellipse cx="${cx + s * 9}" cy="${cy + 1}" rx="3.6" ry="4.4" fill="#1a1420"/><circle cx="${cx + s * 9 + 1.3}" cy="${cy - 1}" r="1.2" fill="#fff"/>`;
   for (const s of [-1, 1]) out += `<ellipse cx="${cx + s * 15}" cy="${cy + 8}" rx="4" ry="2.4" fill="#ff8fa0" opacity="0.8"/>`;
   out += `<path d="M${cx - 4} ${cy + 9} Q${cx} ${cy + 13} ${cx + 4} ${cy + 9}" stroke="#5a2630" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
   return out;
@@ -36,7 +38,14 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'headset-left': return `<path d="M${cx - r - 2} ${cy} A${r + 2} ${r + 2} 0 0 1 ${cx + r + 2} ${cy}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx - r - 6}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/><path d="M${cx - r - 2} ${cy + 6} Q${cx - 16} ${cy + 16} ${cx - 7} ${cy + 12}" stroke="#2a2f3a" stroke-width="1.6" fill="none"/><circle cx="${cx - 7}" cy="${cy + 12}" r="1.8" fill="${s.glow}"/>`;
     case 'headset-right': return `<path d="M${cx - r - 4} ${cy - 4} A${r + 4} ${r + 4} 0 0 1 ${cx + r + 4} ${cy - 4}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx + r - 1}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/>`;
     case 'holo-tablet': return `<rect x="8" y="64" width="22" height="16" rx="2" fill="${s.glow}" opacity="0.75" transform="rotate(-12 19 72)"/><path d="M12 74 l4 -4 4 3 5 -6" stroke="#fff" stroke-width="1.2" fill="none" transform="rotate(-12 19 72)"/>`;
-    case 'hud-visor': return `<rect x="${cx - 20}" y="${cy - 4}" width="40" height="9" rx="4" fill="${s.glow}"/><rect x="${cx - 21}" y="${cy - 6}" width="42" height="2.5" fill="#2b3238"/>`;
+    case 'thin-glasses': return `<g data-prop="thin-glasses" fill="none" stroke="#2a2622" stroke-width="1.4"><rect x="${cx - 15}" y="${cy - 4}" width="12" height="9" rx="2"/><rect x="${cx + 3}" y="${cy - 4}" width="12" height="9" rx="2"/><path d="M${cx - 3} ${cy} H${cx + 3} M${cx - 15} ${cy - 1} H${cx - r} M${cx + 15} ${cy - 1} H${cx + r}"/></g>`;
+    case 'goatee': return `<g data-prop="goatee" fill="#8f8a84"><rect x="${cx - 6}" y="${cy + 6}" width="12" height="2.4" rx="1.2"/><ellipse cx="${cx}" cy="${cy + 17}" rx="6" ry="4.5"/></g>`;
+    case 'grey-temples': return `<g data-prop="grey-temples" fill="#9a958f"><ellipse cx="${cx - r + 1}" cy="${cy - 6}" rx="2.6" ry="6"/><ellipse cx="${cx + r - 1}" cy="${cy - 6}" rx="2.6" ry="6"/></g>`;
+    case 'hoodie': return `<g data-prop="hoodie"><path d="M36 74 Q50 66 64 74" stroke="${s.top}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M46 72 v10 M54 72 v10" stroke="#f4efe6" stroke-width="1.6"/><rect x="40" y="90" width="20" height="7" rx="2" fill="#b5821f"/></g>`;
+    case 'plaid-shirt': return `<g data-prop="plaid-shirt" stroke="#7a2234" stroke-width="2"><path d="M55 74 V100 M61 76 V100 M67 79 V100 M51 84 H68 M51 92 H68"/></g>`;
+    case 'wired-earbuds': return `<g data-prop="wired-earbuds" fill="#1b1b1f"><circle cx="${cx - r}" cy="${cy + 2}" r="3"/><circle cx="${cx + r}" cy="${cy + 2}" r="3"/><path d="M${cx + r} ${cy + 4} Q${cx + 18} ${cy + 24} ${cx + 6} ${cy + 36}" stroke="#1b1b1f" stroke-width="1.2" fill="none"/></g>`;
+    case 'stubble': return `<g data-prop="stubble"><path d="M${cx - 19} ${cy + 6} Q${cx} ${cy + 34} ${cx + 19} ${cy + 6} Q${cx} ${cy + 22} ${cx - 19} ${cy + 6}Z" fill="#a08064" opacity="0.7"/></g>`;
+    case 'retro-pc': return `<g data-prop="retro-pc"><rect x="72" y="72" width="22" height="18" rx="2" fill="#d8cfb4"/><rect x="75" y="75" width="16" height="11" fill="#7fe39a"/><rect x="70" y="92" width="26" height="4" rx="1" fill="#cfc6aa"/></g>`;
     case 'drone-anima': return `<circle cx="14" cy="16" r="5" fill="#c9d2dc"/><circle cx="14" cy="16" r="8" fill="none" stroke="#c58bff" stroke-width="1.6"/>`;
     case 'drone-forge': return `<circle cx="86" cy="22" r="5" fill="#c9d2dc"/><circle cx="86" cy="22" r="8" fill="none" stroke="#ff9a3c" stroke-width="1.6"/>`;
     case 'drone-advisor': return `<circle cx="50" cy="6" r="4.5" fill="#c9d2dc"/><circle cx="50" cy="6" r="7" fill="none" stroke="#5fd8ff" stroke-width="1.6"/>`;
@@ -68,11 +77,11 @@ export function portraitSvg(id: CharacterId): string {
   const s = AVATARS[id];
   const w = 18 * s.build.width;
   const body = `<path d="M${50 - w} 100 L${50 - w} 78 Q50 62 ${50 + w} 78 L${50 + w} 100Z" fill="${s.top}"/>`;
-  const head = `<circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="${TOY_SKIN}"/>`;
+  const head = `<circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="${s.skin}"/>`;
   const front = s.props.map((p) => propSvg(p, s)).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" data-character="${id}">`
     + `<circle cx="50" cy="50" r="50" fill="${s.accent}" opacity="0.28"/>`
-    + body + head + hairSvg(s.hairStyle, s.hair) + faceSvg(s.props.includes('hud-visor')) + front + '</svg>';
+    + body + head + hairSvg(s.hairStyle, s.hair, s.skin) + faceSvg() + front + '</svg>';
 }
 
 /** data: URL para <img src>. */
