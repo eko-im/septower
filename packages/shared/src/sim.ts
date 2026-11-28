@@ -269,6 +269,7 @@ export class Match {
   private spawn(seat: SeatState, forced?: PieceKind): void {
     const kind = forced ?? this.nextKind(seat);
     seat.piecesSpawned++;
+    seat.hard = false; // CA-07: o hard drop e da peca que caiu; a nova (pouso, abismo, hold) nasce na queda normal
     const y = this.towerHeight(seat) + PHYSICS.spawnClearance;
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(seat.originX, y, 0),
@@ -475,7 +476,6 @@ export class Match {
       this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
     }
     seat.active = null;
-    seat.hard = false;
     this.spawn(seat);
   }
 
@@ -826,16 +826,13 @@ export class Match {
     seat.penaltyPiecesLeft = seat.mods.lostBlockPenaltyPieces;
   }
 
-  /** B1 (auditoria r5): vaga fora sai sem peca ativa (nada congelado no ar) e sem input guardado. */
+  /** B1 (auditoria r5): vaga fora sai sem peca ativa (nada congelado no ar); o input dela o step descarta. */
   private eliminate(seat: SeatState): void {
     seat.eliminated = true;
     if (seat.active) {
       this.removeBody(seat.active.body);
       seat.active = null;
     }
-    seat.hard = false;
-    seat.soft = false;
-    this.pending[seat.index]!.length = 0;
   }
 
   /**

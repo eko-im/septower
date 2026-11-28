@@ -71,6 +71,22 @@ describe('vaga eliminada (B1, C1)', () => {
   });
 });
 
+describe('hard drop nao passa para a peca seguinte (CA-07)', () => {
+  it('peca que cai no abismo com hard: a nova nasce na queda normal', () => {
+    const m = make(1, { mode: 'RACE' });
+    const s = m.seats[0]!;
+    const normal = m.fallSpeed(s);
+    dropIntoAbyss(m);
+    expect(s.lostBlocks).toBe(1);
+    expect(s.active).not.toBeNull();
+    expect(m.fallSpeed(s)).toBe(normal);
+    const y0 = s.active!.body.translation().y;
+    m.run(PHYSICS.tickHz / 2);
+    expect(y0 - s.active!.body.translation().y).toBeLessThan(normal); // meio segundo: < 1 s de queda normal
+    m.free();
+  });
+});
+
 describe('faixa da peca ativa (N1)', () => {
   it('30 moves para a direita nao passam da faixa', () => {
     const m = make(2, { mode: 'RACE' });
