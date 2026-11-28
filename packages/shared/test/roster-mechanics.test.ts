@@ -187,7 +187,7 @@ describe('Frederico: Revisao de ADR', () => {
     while (s.piecesSpawned < n) { m.push(0, { t: 'hard' }); m.step(); }
   };
 
-  it('a peca hardDropLock.every ignora hard drop nos primeiros segundos de queda', () => {
+  it('a peca hardDropLock.every segura o hard drop nos primeiros segundos de queda', () => {
     const m = solo('frederico');
     const s = m.seats[0]!;
     reach(m, g.every);
