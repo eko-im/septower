@@ -3,7 +3,7 @@
 import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultRow, type RoomState } from '@septower/shared/net';
 import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
-import { CAST_B, FIXTURE, copilotoSample, demoResults, demoRoom, recast, shapesOf, towerize } from './demo.js';
+import { CAST_B, FIXTURE, copilotoSample, demoResults, demoRoom, lobbyDemo, recast, shapesOf, towerize } from './demo.js';
 import { Arena, createEngine, type SeatScreen } from './scene.js';
 import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
@@ -44,10 +44,42 @@ arena.outside = {
   flash: (seat, kind, by) => hud.flash(seat, kind, by),
 };
 
+// Palco do lobby: bonecos na faixa de baixo, nenhum cortado (o da ultima vaga fica 3,7 m a direita do pedestal),
+// e a torre demo subindo atras. Sem movimento com prefers-reduced-motion e na cena congelada.
+const STAGE = { right: 5, lift: 0.36 } as const;
+const stageDemo = lobbyDemo(FIXTURE);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let stageStill = reduceMotion;
+let stageShapes = false;
+let stageTick = 0;
+let stageTimer: ReturnType<typeof setInterval> | null = null;
+
+function stagePush(): void {
+  if (room?.phase !== 'lobby') return;
+  const chars = arena.places.map((_, i) => room!.seats[i]?.character ?? null);
+  stageTick += 4;
+  arena.push(stageDemo.snapshot(stageTick, chars, stageStill), performance.now());
+}
+
+function stage(on: boolean): void {
+  arena.stage = on ? STAGE : null;
+  if (!on) {
+    if (stageTimer !== null) clearInterval(stageTimer);
+    stageTimer = null;
+    return;
+  }
+  if (!stageShapes) { arena.addShapes(stageDemo.shapes); stageShapes = true; }
+  // Dois snapshots: a interpolacao precisa de prev e next.
+  stagePush();
+  stagePush();
+  if (!stageStill && stageTimer === null) stageTimer = setInterval(stagePush, (4 / PHYSICS.tickHz) * 1000);
+}
+
 function applyRoom(next: RoomState): void {
   // Outra sala pode estar na mesma fase e recomecar os ticks: nao reaproveite o snapshot anterior.
   if (room?.code !== next.code || (room?.phase !== next.phase && next.phase !== 'results')) {
     arena.reset();
+    stageShapes = false;
     hud.reset();
     results = null;
   }
@@ -71,6 +103,7 @@ function showPhase(): void {
   arena.setPlacementVisible(phase === 'playing' && results === null);
   lobby.root.hidden = phase !== 'lobby';
   hud.root.hidden = phase !== 'playing';
+  stage(phase === 'lobby');
   resultsUi.root.hidden = phase !== 'results' || !results;
   if (room) lobby.render(room, host);
   if (results) resultsUi.render(results.winner, results.rows, host);
@@ -101,6 +134,7 @@ function runDemo(which: string): void {
   // ?cast=b: segunda escalacao (Suleiman, Emilson e Rogerio sentados), para o screenshot desenhar os 10.
   const fx = q.get('cast') === 'b' ? recast(FIXTURE, CAST_B) : FIXTURE;
   const freeze = q.get('freeze') === '1';
+  if (freeze) stageStill = true;
   if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; arena.cues.holdMs = 1e9; }
   host = !isRoomCode(q.get('room')); // Na demo sem socket, ?room= reproduz a TV que assiste.
   if (which === 'lobby') { applyRoom(demoRoom('lobby', fx)); return; }
