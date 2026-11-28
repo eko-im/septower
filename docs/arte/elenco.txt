@@ -18,8 +18,8 @@ SLOT | ID | NOME | PAPEL NO JOGO | PIADA DO JOGO | MALHAS 3D | PROPS (IDs do jog
 08 | nelcael | Nelcael | dev-fs | Hotfix em Producao | 10 | utility-belt, angular-badge, sql-badge | cinto de utilidades, Angular de um lado e SQL do outro
 09 | rogerio | Rogério | PM, SA | Cobranca de Status | 8 | holo-stopwatch, aws-clipboard | cronometro holografico, prancheta com blueprint AWS
 10 | aurelio | Áurelio | BA, QA | Bug Critico na Vespera | 10 | cyber-magnifier, reopened-stamp | lupa cibernetica, carimbo REOPENED
-11 | rafael | Rafael | ex-TI | Rodeio no Rack | 8 | plaid-shirt, utility-belt | provisorio: camisa xadrez, cinto de utilidades
-12 | rose | Rose | designer, arquiteta | Planta Aprovada | 7 | half-blazer, holo-tablet | provisorio: blazer curto, tablet holografico
+11 | rafael | Rafael | ex-TI | Rodeio no Rack | 10 | cap, short-beard, grey-flecks, pendant, lasso | bone escuro, barba escura grisalha, camiseta oliva, pingente fino, laco de vaqueiro
+12 | rose | Rose | designer, arquiteta | Planta Aprovada | 9 | sunglasses, red-lipstick, gold-necklaces, gold-rings | cachos loiros longos, oculos escuros, batom vermelho, colares e aneis dourados
 
 CONCEITOS FICCIONAIS — sem ID, vaga, retrato de controle, modelo do jogo, habilidades ou biografia.
 A | Marco Aurélio | bússola prismática · capa plissada
