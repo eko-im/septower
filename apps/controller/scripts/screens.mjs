@@ -99,7 +99,8 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   for (const [who, ability] of [['Rafael', 'Laço Certeiro'], ['Rose', 'Planta Aprovada']]) {
     check(await s.page.locator('.card', { hasText: who }).filter({ hasText: ability }).count() === 1, `pick: carta de ${who} com ${ability}`);
   }
-  check(await s.page.locator('.card .flavor', { hasText: 'Mooosher' }).count() === 1, 'pick: linha de sabor no card (Fernando)');
+  const stories = await s.page.locator('.card .flavor:visible').allTextContents();
+  check(stories.every((line) => line.trim()) && new Set(stories).size === ROSTER_IDS.length, 'pick: cada personagem apresenta sua própria micro-história');
   check(await s.page.locator('.card', { hasText: 'Lauma' }).isDisabled(), 'pick: Lauma tomada e desligada');
   check(await s.page.locator('#ready').isDisabled(), 'pick: pronto desligado sem personagem');
   await s.shot('2-pick.png');
