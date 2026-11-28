@@ -57,7 +57,7 @@ function propSvg(id: PropId, s: AvatarSpec): string {
   switch (id) {
     case 'suit': return `<path d="M44 70 L50 84 L56 70Z" fill="#f4f1ea"/><path d="M48.5 72 L51.5 72 L52 84 L48 84Z" fill="${s.accent}"/>`;
     case 'kpi-aura': return `<circle cx="50" cy="56" r="44" fill="none" stroke="${s.glow}" stroke-width="2.5" opacity="0.9"/><rect x="74" y="10" width="4" height="7" fill="${s.glow}"/><rect x="80" y="6" width="4" height="11" fill="${s.glow}"/><rect x="86" y="2" width="4" height="15" fill="${s.glow}"/>`;
-    case 'espresso': return `<rect x="76" y="76" width="10" height="9" rx="2" fill="#fbfbf7"/><ellipse cx="81" cy="86" rx="8" ry="2" fill="#fbfbf7"/><path d="M79 73 q2 -3 0 -6 M83 73 q2 -3 0 -6" stroke="#bbb" stroke-width="1" fill="none"/>`;
+    case 'espresso': return `<g data-prop="espresso"><rect x="76" y="76" width="10" height="9" rx="2" fill="#fbfbf7"/><ellipse cx="81" cy="86" rx="8" ry="2" fill="#fbfbf7"/><path d="M79 73 q2 -3 0 -6 M83 73 q2 -3 0 -6" stroke="#bbb" stroke-width="1" fill="none"/></g>`;
     case 'headset-left': return `<path d="M${cx - r - 2} ${cy} A${r + 2} ${r + 2} 0 0 1 ${cx + r + 2} ${cy}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx - r - 6}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/><path d="M${cx - r - 2} ${cy + 6} Q${cx - 16} ${cy + 16} ${cx - 7} ${cy + 12}" stroke="#2a2f3a" stroke-width="1.6" fill="none"/><circle cx="${cx - 7}" cy="${cy + 12}" r="1.8" fill="${s.glow}"/>`;
     case 'headset-right': return `<path d="M${cx - r - 4} ${cy - 4} A${r + 4} ${r + 4} 0 0 1 ${cx + r + 4} ${cy - 4}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx + r - 1}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/>`;
     case 'holo-tablet': return `<rect x="8" y="64" width="22" height="16" rx="2" fill="${s.glow}" opacity="0.75" transform="rotate(-12 19 72)"/><path d="M12 74 l4 -4 4 3 5 -6" stroke="#fff" stroke-width="1.2" fill="none" transform="rotate(-12 19 72)"/>`;
@@ -77,7 +77,8 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'earring': return `<g data-prop="earring"><circle cx="${cx + r + 0.5}" cy="${cy + 8}" r="2.2" fill="none" stroke="#e6c35a" stroke-width="1.4"/></g>`;
     case 'muscles': { const w = 18 * s.build.width; return `<g data-prop="muscles" fill="${s.top}"><ellipse cx="${50 - w - 2}" cy="86" rx="7" ry="10"/><ellipse cx="${50 + w + 2}" cy="86" rx="7" ry="10"/></g>`; }
     case 'shirt-collar': return `<g data-prop="shirt-collar" fill="#fbfaf6" stroke="#b9b4a6" stroke-width="0.8"><path d="M41 67 L50 76 L45 64Z"/><path d="M59 67 L50 76 L55 64Z"/></g>`;
-    case 'retro-pc': return `<g data-prop="retro-pc"><rect x="72" y="72" width="22" height="18" rx="2" fill="#d8cfb4"/><rect x="75" y="75" width="16" height="11" fill="#7fe39a"/><rect x="70" y="92" width="26" height="4" rx="1" fill="#cfc6aa"/></g>`;
+    // PC à esquerda; a xícara e o pires ficam livres à direita.
+    case 'retro-pc': return `<g data-prop="retro-pc"><rect x="6" y="72" width="22" height="18" rx="2" fill="#d8cfb4"/><rect x="9" y="75" width="16" height="11" fill="#7fe39a"/><rect x="4" y="92" width="26" height="4" rx="1" fill="#cfc6aa"/></g>`;
     case 'drone-anima': return `<circle cx="14" cy="16" r="5" fill="#c9d2dc"/><circle cx="14" cy="16" r="8" fill="none" stroke="#c58bff" stroke-width="1.6"/>`;
     case 'drone-forge': return `<circle cx="86" cy="22" r="5" fill="#c9d2dc"/><circle cx="86" cy="22" r="8" fill="none" stroke="#ff9a3c" stroke-width="1.6"/>`;
     case 'drone-advisor': return `<circle cx="50" cy="6" r="4.5" fill="#c9d2dc"/><circle cx="50" cy="6" r="7" fill="none" stroke="#5fd8ff" stroke-width="1.6"/>`;
