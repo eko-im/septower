@@ -1,0 +1,126 @@
+// Chave de acesso do time (#33, LGPD): sem a chave o site publico nao mostra nada.
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { ACCESS_COOKIE, startServer, type SeptowerServer, type ServerOptions } from '../src/server.js';
+
+const KEY = 'chave-de-teste-123';
+const dist = mkdtempSync(join(tmpdir(), 'septower-gate-'));
+writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Emilson Fernando</title>');
+const opts = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist }, matchSeed: 42, ...extra });
+const servers: SeptowerServer[] = [];
+async function boot(extra: Partial<ServerOptions> = {}) {
+  const s = await startServer(opts(extra));
+  servers.push(s);
+  return s;
+}
+afterAll(async () => { for (const s of servers) await s.close(); });
+
+interface Res { status: number; headers: Record<string, string | string[] | undefined>; body: string }
+function get(port: number, path: string, headers: Record<string, string> = {}): Promise<Res> {
+  return new Promise((ok, ko) => {
+    const req = request({ host: '127.0.0.1', port, path, headers }, (res) => {
+      let body = '';
+      res.on('data', (d) => { body += d; });
+      res.on('end', () => ok({ status: res.statusCode ?? 0, headers: res.headers, body }));
+    });
+    req.on('error', ko);
+    req.end();
+  });
+}
+/** Abre o /ws e diz se o servidor aceitou ('open') ou recusou com o status HTTP. */
+function wsTry(port: number, cookie?: string): Promise<'open' | number> {
+  return new Promise((ok) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, cookie ? { headers: { cookie } } : {});
+    ws.on('open', () => { ws.close(); ok('open'); });
+    ws.on('unexpected-response', (_req, res) => { ok(res.statusCode ?? 0); ws.terminate(); });
+    ws.on('error', () => ok(-1));
+  });
+}
+const cookieOf = (r: Res) => String((r.headers['set-cookie'] as string[] | undefined)?.[0] ?? '').split(';')[0]!;
+
+describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
+  it('sem chave: 401 neutro em todas as paginas, sem nomes', async () => {
+    const s = await boot({ accessKey: KEY });
+    for (const p of ['/', '/arena/', '/play/', '/play/?room=ABCD', '/arena/index.html', '/nada']) {
+      const r = await get(s.port, p);
+      expect(r.status, p).toBe(401);
+      expect(r.body).not.toMatch(/Emilson|Fernando/);
+      expect(r.headers['x-robots-tag']).toBe('noindex, nofollow');
+    }
+    expect((await get(s.port, '/arena/?k=errada')).status).toBe(401);
+    expect((await get(s.port, '/arena/', { cookie: `${ACCESS_COOKIE}=errada` })).status).toBe(401);
+  });
+
+  it('?k= certo vira cookie HttpOnly SameSite=Lax e o cookie basta', async () => {
+    const s = await boot({ accessKey: KEY });
+    const r = await get(s.port, `/play/?k=${KEY}&room=ABCD`);
+    expect(r.status).toBe(302);
+    expect(r.headers.location).toBe('/play/?room=ABCD');
+    const set = String((r.headers['set-cookie'] as string[])[0]);
+    expect(set).toMatch(/HttpOnly/);
+    expect(set).toMatch(/SameSite=Lax/);
+    expect(set).not.toMatch(/Secure/);
+    const page = await get(s.port, '/play/?room=ABCD', { cookie: cookieOf(r) });
+    expect(page.status).toBe(200);
+    expect(page.body).toContain('<title>');
+    const https = await get(s.port, `/arena/?k=${KEY}`, { 'x-forwarded-proto': 'https' });
+    expect(String((https.headers['set-cookie'] as string[])[0])).toMatch(/; Secure/);
+  });
+
+  it('ws recusado sem cookie, aceito com cookie', async () => {
+    const s = await boot({ accessKey: KEY });
+    expect(await wsTry(s.port)).toBe(401);
+    expect(await wsTry(s.port, `${ACCESS_COOKIE}=errada`)).toBe(401);
+    const r = await get(s.port, `/arena/?k=${KEY}`);
+    expect(await wsTry(s.port, cookieOf(r))).toBe('open');
+  });
+
+  it('o link do QR leva a chave', async () => {
+    const s = await boot({ accessKey: KEY });
+    const cookie = cookieOf(await get(s.port, `/arena/?k=${KEY}`));
+    const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie } });
+    const url = await new Promise<string>((ok) => {
+      ws.on('message', (d) => { const m = JSON.parse(d.toString()); if (m.t === 'room') { ws.close(); ok(m.state.joinUrl); } });
+      ws.on('open', () => ws.send(JSON.stringify({ t: 'create' })));
+    });
+    expect(url).toMatch(new RegExp(`^https://sala\\.example/play/\\?k=${KEY}&room=[A-Z]{4}$`));
+  });
+
+  it('redirect do ?k= nunca sai do site', async () => {
+    const s = await boot({ accessKey: KEY });
+    for (const p of [`//evil.example/?k=${KEY}`, `/\\evil.example/?k=${KEY}`, `//evil.example?k=${KEY}&room=AB`]) {
+      const loc = String((await get(s.port, p)).headers.location);
+      expect(loc, p).toMatch(/^\/(?![/\\])/);
+    }
+  });
+
+  it('sem chave: HEAD, barra final, ../ e %2e nao passam', async () => {
+    const s = await boot({ accessKey: KEY });
+    for (const p of ['/arena', '/play', '/arena/../play/', '/arena/%2e%2e/play/', '/%61rena/', '/healthz/../arena/', '/robots.txt/../arena/']) {
+      expect((await get(s.port, p)).status, p).toBe(401);
+    }
+    const head = await new Promise<number>((ok, ko) => {
+      const req = request({ host: '127.0.0.1', port: s.port, path: '/arena/', method: 'HEAD' }, (res) => { res.resume(); ok(res.statusCode ?? 0); });
+      req.on('error', ko);
+      req.end();
+    });
+    expect(head).toBe(401);
+  });
+
+  it('/healthz e /robots.txt continuam abertos', async () => {
+    const s = await boot({ accessKey: KEY });
+    expect((await get(s.port, '/healthz')).status).toBe(200);
+    expect((await get(s.port, '/robots.txt')).status).toBe(200);
+  });
+
+  it('sem a env: comportamento igual ao de hoje', async () => {
+    const s = await boot();
+    expect((await get(s.port, '/arena/')).status).toBe(200);
+    expect((await get(s.port, '/play/?k=qualquer')).status).toBe(200);
+    expect(await wsTry(s.port)).toBe('open');
+  });
+});

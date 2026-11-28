@@ -13,6 +13,7 @@ const server = await startServer({
   port,
   ...(process.env.HOST ? { host: process.env.HOST } : {}),
   ...(process.env.PUBLIC_URL ? { publicUrl: process.env.PUBLIC_URL } : {}),
+  ...(process.env.SEPTOWER_ACCESS_KEY ? { accessKey: process.env.SEPTOWER_ACCESS_KEY } : {}),
   ...(dev ? { devGoalHeight: Number(dev) } : {}),
   ...(seed === undefined ? {} : { matchSeed: Number(seed) }),
   // No Fly todo pedido passa pelo proxy, que poe o IP real em Fly-Client-IP (FLY_APP_NAME so existe la).

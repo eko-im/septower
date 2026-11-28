@@ -96,7 +96,7 @@ export class Room {
         connected: s.peer !== null, bot: s.bot, matchIndex: s.matchIndex,
       });
     }
-    return { code: this.code, phase: this.phase, config: this.config, joinUrl: `${this.opts.joinUrl}?room=${this.code}`, seats };
+    return { code: this.code, phase: this.phase, config: this.config, joinUrl: `${this.opts.joinUrl}${this.opts.joinUrl.includes('?') ? '&' : '?'}room=${this.code}`, seats };
   }
 
   private everyone(): Peer[] {
