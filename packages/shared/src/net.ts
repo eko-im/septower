@@ -86,7 +86,7 @@ export interface ResultRow {
 
 export type ErrorCode =
   | 'bad_message' | 'no_room' | 'room_full' | 'not_host' | 'wrong_phase'
-  | 'character_taken' | 'bad_token' | 'not_seated' | 'not_ready' | 'no_seats';
+  | 'character_taken' | 'bad_token' | 'not_seated' | 'not_ready' | 'no_seats' | 'server_full';
 
 export type ServerMsg =
   | { t: 'room'; state: RoomState }

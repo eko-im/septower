@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -281,5 +281,34 @@ describe('servidor: limites e ciclo de vida', () => {
     expect((await httpGet(s.port, '/arena/%2e%2e/%2e%2e/package.json')).status).toBe(404);
     expect((await httpGet(s.port, '/arena/..%2f..%2fpackage.json')).status).toBe(404);
     expect((await httpGet(s.port, '/outra')).status).toBe(404);
+  });
+
+  it('teto de salas: create alem de maxRooms recebe server_full (review #3: DoS de CPU)', async () => {
+    const s = await boot({ maxRooms: 2 });
+    for (let i = 0; i < 2; i++) {
+      const c = await client(s);
+      c.send({ t: 'create' });
+      await c.next('room');
+    }
+    const over = await client(s);
+    over.send({ t: 'create' });
+    expect((await over.next('error')).code).toBe('server_full');
+    expect(s.stats().rooms).toBe(2);
+  });
+
+  it('devGoalHeight invalido e recusado no boot (NaN de env nao vira partida sem fim)', async () => {
+    await expect(startServer(base({ devGoalHeight: Number.NaN }))).rejects.toThrow(/devGoalHeight/);
+    await expect(startServer(base({ devGoalHeight: -1 }))).rejects.toThrow(/devGoalHeight/);
+  });
+
+  it('HTTP: arquivo ilegivel no build nao derruba o servidor', async () => {
+    if (process.getuid?.() === 0) return; // root le tudo: sem como provocar o EACCES
+    const dir = mkdtempSync(join(tmpdir(), 'septower-eacces-'));
+    writeFileSync(join(dir, 'index.html'), 'ok');
+    writeFileSync(join(dir, 'secret.js'), 'x');
+    chmodSync(join(dir, 'secret.js'), 0o000);
+    const s = await boot({ staticDirs: { arena: dir, play: dir } });
+    expect((await httpGet(s.port, '/arena/secret.js')).status).toBe(404);
+    expect((await httpGet(s.port, '/arena/')).status).toBe(200);
   });
 });

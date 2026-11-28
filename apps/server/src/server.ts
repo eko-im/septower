@@ -27,6 +27,8 @@ export interface ServerOptions {
   botEveryTicks?: number;
   /** So dev/E2E: meta de altura baixa para a partida acabar rapido. */
   devGoalHeight?: number;
+  /** Teto de salas vivas: cada sala em jogo custa CPU no mesmo loop de 120 Hz. */
+  maxRooms?: number;
 }
 
 export interface Stats {
@@ -77,8 +79,13 @@ function serveStatic(root: string, rel: string, res: ServerResponse): void {
   try {
     if (statSync(file).isDirectory()) file = join(file, 'index.html');
     const st = statSync(file);
-    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'content-length': st.size });
-    createReadStream(file).pipe(res);
+    const stream = createReadStream(file);
+    // Sem isto um EACCES/EISDIR depois do stat vira excecao nao tratada e derruba o servidor.
+    stream.on('error', () => { if (res.headersSent) res.destroy(); else res.writeHead(404).end(); });
+    stream.once('open', () => {
+      res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'content-length': st.size });
+      stream.pipe(res);
+    });
   } catch {
     const msg = rel === '/' || rel === '' ? 'build ausente: rode npm run build\n' : 'not found\n';
     res.writeHead(rel === '/' ? 503 : 404, { 'content-type': 'text/plain; charset=utf-8' }).end(msg);
@@ -94,7 +101,11 @@ interface Conn {
 }
 
 export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
+  if (o.devGoalHeight !== undefined && !(Number.isFinite(o.devGoalHeight) && o.devGoalHeight > 0)) {
+    throw new Error(`devGoalHeight invalido: ${o.devGoalHeight} (precisa ser numero > 0)`);
+  }
   await initPhysics();
+  const maxRooms = o.maxRooms ?? 8;
   const roomIdleMs = o.roomIdleMs ?? 10 * 60_000;
   const burst = o.rateBurst ?? 60;
   const perSec = o.ratePerSec ?? 40;
@@ -155,6 +166,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     switch (msg.t) {
       case 'create': {
         if (conn.room) return 'wrong_phase';
+        if (rooms.size >= maxRooms) return 'server_full';
         const base = publicBase ?? lanUrl(port);
         const room = new Room(newRoomCode((c) => rooms.has(c)), {
           joinUrl: `${base}/play/`,

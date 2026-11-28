@@ -34,7 +34,7 @@ Ambiente:
 | `PORT` | porta HTTP + WebSocket (padrao 8080) |
 | `HOST` | interface (padrao `0.0.0.0`) |
 | `PUBLIC_URL` | base do link/QR que o celular abre, ex. `https://sala.exemplo`. Sem ela, o servidor usa o primeiro IPv4 da LAN. |
-| `SEPTOWER_DEV_GOAL_HEIGHT` | so dev/E2E: meta de altura (m) baixa para a partida acabar rapido |
+| `SEPTOWER_DEV_GOAL_HEIGHT` | so dev/E2E: meta de altura (m) baixa para a partida acabar rapido; precisa ser numero > 0 (senao o servidor nao sobe) |
 
 O celular precisa alcancar o servidor. Num EC2 o IPv4 da "LAN" e privado da AWS: rode o servidor numa maquina da sala
 ou exponha por um tunel e passe o endereco publico em `PUBLIC_URL`.
