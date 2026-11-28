@@ -20,7 +20,7 @@ Numeros em `packages/shared/src/roster.ts` (SSOT). Tudo e funcao do estado do Ra
 | Pablo, Snap to Grid | **Pouso alinhado** = o deslocamento x e z da peca ate o corpo que a apoia fica a no maximo 0,05 m de um multiplo de 0,5 m. Apoio = 1o colisor logo abaixo de uma celula da peca, na ordem das celulas; sem apoio conta alinhado. Alinhado: atrito x1,4. | folga 0,05 m |
 | Pablo, Fora da Grade | Pouso torto: pulsos laterais em x, sinal alternado, em todos os corpos pousados da vaga. | 2 s, pulso a cada 15 ticks, 0,3 m/s por pulso |
 | Nelcael, Versatilidade | Abaixo de metade da meta (6 m sem meta): massa x1,2 no pouso. Torre a partir de metade da meta: espera entre mover/girar / 1,2. | 8 ticks -> 7 ticks |
-| Frederico, Revisão de ADR | As peças 5, 10, 15... ignoram a queda rápida nos primeiros 1,5 s depois de nascer. O comando é descartado, não adiado. | a cada 5, 1,5 s |
+| Frederico, Revisão de ADR | As peças 10, 20, 30... ignoram a queda rápida nos primeiros 0,5 s depois de nascer. O comando é descartado, não adiado. | a cada 10, 0,5 s |
 | Samuel, Terminal de Bolso | So flag: `json-terminal` sempre ligada na vaga dele. | `ticksLeft = -1` |
 | Aurelio, Raio-X de Qualidade | So flag: na vaga do Aurelio, `stress:<idDoCorpo>` para cada corpo pousado de qualquer torre com velocidade angular acima do limite. A marca dura 0,5 s depois do ultimo tick acima do limite. | 1,5 rad/s, 0,5 s |
 
@@ -62,7 +62,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 | Pablo | realinha x dos 2 blocos do topo a grade do apoio | flag `low-contrast` 6 s no alvo (so desenho) | - |
 | Fernando | a peca ativa atravessa a lateral do pedestal por 2 s sem cair (sem colisao lateral) | impulso lateral de 2 m/s no bloco do topo do alvo | - |
 | Samuel | ROLLBACK simples (secao 5) | congela inputs do alvo 1,5 s (`lockedTicks`) | - |
-| Nelcael | ponte: viga `I` fixa sobre o topo, centrada no pedestal por 3 s | flag `cors` 4 s: inputs do alvo descartados com 50% dos ticks (ticks pares) | sem sorteio |
+| Nelcael | ponte: viga `I` fixa sobre o topo, centrada no pedestal por 3 s | flag `cors` 2 s: inputs do alvo descartados nos ticks pares | sem sorteio |
 | Rogerio | linha-guia de queda 8 s (flag `laser`) | flag `status-modal` 3 s: inputs do alvo descartados | modal = trava de input |
 | Aurelio | Quality Gate: proximos 3 blocos perdidos nao contam | proxima peca do alvo pousa com atrito 0,1 (gelatina) | "no lider" vira o alvo escolhido |
 
