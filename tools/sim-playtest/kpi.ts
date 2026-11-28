@@ -11,9 +11,22 @@ const within = (v: number | null, lo: number, hi: number): Verdict => (v === nul
 const atMost = (v: number, hi: number): Verdict => (v <= hi ? 'pass' : 'fail');
 const atLeast = (v: number, lo: number): Verdict => (v >= lo ? 'pass' : 'fail');
 
+/**
+ * Faixa de duracao: SSOT unico. Vale para a SESSAO inteira (soma das rodadas de todos os episodios
+ * de uma serie), NAO para uma rodada.
+ * Fonte: reports/septower-gameplay-audit.md secao 1 (cita Jackbox, que fala de sessao) e
+ * reports/septower-r5-kpi-analysis.md secao 3 (aplicada a rodada estava errada; certa no nivel partida/copa,
+ * como a copa de Tricky Towers, >= 3 rodadas).
+ */
+export const SESSION_DURATION = {
+  seconds: [60, 180] as const,
+  level: 'sessao: soma das rodadas de todos os episodios da serie',
+  source: 'auditoria secao 1 + r5-kpi-analysis secao 3',
+} as const;
+
 /** Metas da auditoria (secao 1). Mudou la, muda aqui. */
 export const TARGETS = {
-  matchSeconds: [60, 180] as const,
+  sessionSeconds: SESSION_DURATION.seconds,
   lossPct: 25,
   castsPerPlayer: 2,
   zeroCastPct: 0,
@@ -36,13 +49,13 @@ export function runKpis(r: SimResult): Kpi[] {
   const survivals = r.seats.map((s) => s.eliminatedAtS ?? r.matchSeconds);
   const meanSurvival = +(survivals.reduce((a, b) => a + b, 0) / n).toFixed(1);
   const tickBar = r.options.difficulty === 'INTERN' || r.options.difficulty === 'PLENO' ? TARGETS.tickP99Ms25D : TARGETS.tickP99Ms3D;
-  const [lo, hi] = TARGETS.matchSeconds;
   const errs = Object.values(r.errors).reduce((a, b) => a + b, 0) + r.exceptions.length;
   return [
     { id: 'ended', value: r.reachedResults ? 1 : 0, target: '1 (results)', verdict: r.reachedResults ? 'pass' : 'fail' },
-    { id: 'matchSeconds', value: r.matchSeconds, target: `${lo}..${hi} s`, verdict: within(r.matchSeconds, lo, hi) },
-    { id: 'raceFinishS', value: r.raceFinishS, target: `${lo}..${hi} s`, verdict: r.options.mode === 'RACE' ? within(r.raceFinishS, lo, hi) : 'n/a' },
-    { id: 'survivalS', value: meanSurvival, target: `${lo}..${hi} s`, verdict: r.options.mode === 'SURVIVAL' ? within(meanSurvival, lo, hi) : 'n/a' },
+    // Duracao de UMA rodada: so informa. A faixa vale para a sessao (sessionKpis).
+    { id: 'matchSeconds', value: r.matchSeconds, target: ROUND_NOTE, verdict: 'info' },
+    { id: 'raceFinishS', value: r.raceFinishS, target: ROUND_NOTE, verdict: r.options.mode === 'RACE' ? 'info' : 'n/a' },
+    { id: 'survivalS', value: meanSurvival, target: ROUND_NOTE, verdict: r.options.mode === 'SURVIVAL' ? 'info' : 'n/a' },
     { id: 'lossPct', value: lossPct, target: `<= ${TARGETS.lossPct}%`, verdict: atMost(lossPct, TARGETS.lossPct) },
     { id: 'castsPerPlayer', value: cpp, target: `>= ${TARGETS.castsPerPlayer}`, verdict: atLeast(cpp, TARGETS.castsPerPlayer) },
     { id: 'zeroCastPct', value: zero, target: `${TARGETS.zeroCastPct}%`, verdict: atMost(zero, TARGETS.zeroCastPct) },
@@ -60,6 +73,29 @@ export function runKpis(r: SimResult): Kpi[] {
     { id: 'tickP99Ms', value: r.tickP99Ms, target: `< ${tickBar.toFixed(2)} ms (consultivo)`, verdict: r.tickP99Ms < tickBar ? 'pass' : 'warn' },
     { id: 'errors', value: errs, target: '0', verdict: errs === 0 ? 'pass' : 'fail' },
   ];
+}
+
+const ROUND_NOTE = 'por rodada, sem meta (faixa vale p/ sessao)';
+
+export interface SessionKpi { session: string; episodes: number[]; rounds: number; ended: boolean; seconds: number; target: string; verdict: Verdict }
+
+/** Chave da sessao: a de run.ts, ou modo/dificuldade/vagas quando a rodada nao traz uma. */
+export const sessionOf = (r: SimResult) => r.options.session ?? `${r.options.mode}/${r.options.difficulty}/${r.options.seats}p${r.options.noCast ? '/nocast' : ''}`;
+
+/**
+ * Duracao por sessao: soma de `matchSeconds` das rodadas (episodios) da mesma sessao, contra SESSION_DURATION.
+ * Rodada sem `results` reprova a sessao: sessao que nao termina nao esta na faixa.
+ * shortcut: nao soma a tela de resultado entre rodadas (o harness nao a mede); medir quando o servidor tiver copa.
+ */
+export function sessionKpis(rs: SimResult[]): SessionKpi[] {
+  const m = new Map<string, SimResult[]>();
+  for (const r of rs) m.set(sessionOf(r), [...(m.get(sessionOf(r)) ?? []), r]);
+  const [lo, hi] = SESSION_DURATION.seconds;
+  return [...m].map(([session, xs]) => {
+    const seconds = +xs.reduce((a, r) => a + r.matchSeconds, 0).toFixed(1);
+    const ended = xs.every((r) => r.reachedResults);
+    return { session, episodes: xs.map((r) => r.options.episode).sort(), rounds: xs.length, ended, seconds, target: `${lo}..${hi} s (sessao)`, verdict: ended ? within(seconds, lo, hi) : 'fail' };
+  });
 }
 
 /** Vitorias por personagem / vitorias esperadas (soma de 1/vagas por aparicao). Meta 0,5x..1,5x. */
@@ -96,6 +132,10 @@ export function markdown(rs: SimResult[]): string {
     return ks.length ? `${ks.filter((k) => k.verdict === 'pass').length}/${ks.length}` : '-';
   });
   out.push(`| **pass** | ${tally.join(' | ')} |`);
+  const ss = sessionKpis(rs);
+  out.push('', `Duracao por sessao (${SESSION_DURATION.level}; fonte: ${SESSION_DURATION.source}): ${ss.filter((x) => x.verdict === 'pass').length}/${ss.length} na faixa`, '',
+    '| sessao | episodios | terminou | segundos | meta | veredito |', '|---|---|---|---|---|---|');
+  for (const x of ss) out.push(`| ${x.session} | ${x.episodes.join(',')} | ${x.ended ? 'sim' : 'nao'} | ${x.seconds} | ${x.target} | ${x.verdict} |`);
   out.push('', '| personagem | jogou | venceu | razão vs média | veredito |', '|---|---|---|---|---|');
   for (const w of winRatios(rs)) out.push(`| ${w.character} | ${w.played} | ${w.wins} | ${w.ratio} | ${w.verdict} |`);
   return out.join('\n');

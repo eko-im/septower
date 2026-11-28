@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
 import {
   DIFFICULTIES, MODES, PHYSICS, ROSTER, Rng, bestPlacement,
-  type CharacterId, type DifficultyId, type Match, type ModeId, type SeatState, type ServerMsg,
+  type CharacterId, type DifficultyId, type EpisodeId, type Match, type ModeId, type SeatState, type ServerMsg,
 } from '@septower/shared';
 import type { BodyShape, BodySnapshot, Cell, MatchSnapshot, SelfSnapshot } from '@septower/shared';
 import { PROFILES, skillMix, type Profile, type SkillId } from './profiles.js';
@@ -17,9 +17,11 @@ import { PROFILES, skillMix, type Profile, type SkillId } from './profiles.js';
 export interface SimOptions {
   mode: ModeId;
   difficulty: DifficultyId;
-  episode: 1 | 2;
+  episode: EpisodeId;
   seats: 3 | 5 | 7;
   seed: number;
+  /** Sessao a que a rodada pertence (run.ts: mesmo modo, dificuldade, vagas e seed base, todos os episodios). */
+  session?: string;
   /** Teto de parede (s). Sem `results` ate la, a partida conta como nao terminada. */
   maxSeconds?: number;
   /** Quebra de proposito: ninguem lanca magia. */
