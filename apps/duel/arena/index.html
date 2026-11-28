@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101327">
+  <title>Septower · Arena do duelo</title>
+  <link rel="stylesheet" href="/arena/arena.css">
+  <script type="module" src="/arena/arena.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><h1>SEPTOWER</h1></div>
+      <span class="format">Duelo de torres</span>
+      <span class="network" id="network" role="status">Conectando</span>
+    </header>
+    <aside id="invite" aria-labelledby="join-title" hidden>
+      <img id="qr" alt="QR Code para abrir o controle no celular" hidden>
+      <div>
+        <h2 id="join-title">Entre pelo celular</h2>
+        <p id="join-help">No mesmo Wi-Fi da arena, escaneie o código ou abra este endereço no navegador. Cada celular ocupa uma vaga.</p>
+        <code id="address" hidden></code>
+        <label id="interface-choice" hidden>Outra interface de rede: <select id="interface"></select></label>
+        <p id="no-lan" hidden>Nenhum endereço de rede disponível. Verifique o Wi-Fi da arena.</p>
+      </div>
+    </aside>
+    <section class="stage" aria-label="Arena: duas pistas de empilhamento">
+      <div class="scores">
+        <section class="player p1" aria-labelledby="title1"><div><h2 id="title1">P1 <span>Turquesa</span></h2><span class="seat" id="seat1">Sem sinal</span></div><strong id="height1">—</strong></section>
+        <section class="player p2" aria-labelledby="title2"><div><h2 id="title2">P2 <span>Âmbar</span></h2><span class="seat" id="seat2">Sem sinal</span></div><strong id="height2">—</strong></section>
+      </div>
+      <div class="field"><canvas aria-label="Torres em perspectiva com pedestais e linha de chegada a 12 metros" role="img"></canvas></div>
+      <div class="race"><b id="phase" role="status">Conectando à arena</b><span class="rule">Meta: manter a torre a <strong>12 m</strong> por <strong>3 s</strong></span><button type="button" id="restart" hidden>Jogar revanche</button></div>
+    </section>
+    <noscript>Ative o JavaScript para conectar esta tela à partida.</noscript>
+  </main>
+</body>
+</html>
