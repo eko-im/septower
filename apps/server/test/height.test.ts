@@ -1,0 +1,36 @@
+// R3 race fix: a altura medida tem de ser uma torre de verdade, nao um corpo arremessado.
+// O playtest headless (PR #9) mediu 400 a 4406 m: blocos jogados para o alto pela peca em queda.
+import { describe, expect, it } from 'vitest';
+import { Match, PHYSICS, Rng, initPhysics, type CharacterId, type DifficultyId } from '@septower/shared';
+import { botTurn, type Bot } from '../src/room.js';
+
+const S = PHYSICS.tickHz;
+const CAST: CharacterId[] = ['samuel', 'rogerio', 'nelcael', 'suleiman', 'lauma', 'fernando', 'aurelio'];
+
+describe('altura plausivel (r3 race fix)', () => {
+  // STAFF so 30 s: com as torres de pe, o 3D custa ~7 ms por tick e o teste ficaria lento.
+  for (const [difficulty, seconds] of [['INTERN', 60], ['STAFF', 30]] as [DifficultyId, number][]) {
+    it(`${difficulty}, 7 bots com magia por ${seconds} s: altura <= celulas pousadas da vaga, todo tick`, async () => {
+      await initPhysics();
+      const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty, episode: 1, theme: 'vek' });
+      // Meta alta: ninguem termina, as torres crescem e tombam (onde um arremesso aparece).
+      (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
+      const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(1000 + i) }));
+      let worst = { over: -Infinity, h: 0, cells: 0, tick: 0, seat: 0 };
+      for (let t = 0; t < seconds * S; t++) {
+        for (const b of bots) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);
+        m.step();
+        for (const s of m.seats) {
+          // Topo fisico maximo: todas as celulas pousadas numa coluna so, 1 m cada
+          // (+ a viga do Nelcael, 1 m, que tambem fica no topo).
+          const cells = s.landed.reduce((n, b) => n + b.numColliders(), 0) + (s.bridge ? 1 : 0);
+          const h = m.towerHeight(s);
+          if (h - cells > worst.over) worst = { over: h - cells, h, cells, tick: m.tick, seat: s.index };
+        }
+      }
+      console.log(`${difficulty}: pior altura - celulas = ${worst.over.toFixed(2)} m (h ${worst.h.toFixed(1)}, celulas ${worst.cells}, tick ${worst.tick}, vaga ${worst.seat})`);
+      expect(worst.over).toBeLessThanOrEqual(0.05);
+      m.free();
+    }, 120_000);
+  }
+});
