@@ -3,7 +3,7 @@
 // de magia ficam presos a vaga certa.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MeshBuilder, NullEngine, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
-import { Match, initPhysics, PHYSICS } from '@septower/shared';
+import { DIFFICULTIES, EPISODES, Match, initPhysics, PHYSICS } from '@septower/shared';
 import { STAND } from '@septower/avatars/crew';
 import { VIEW_SEAT_SPACING, arcLayout, type SeatPlace } from '../src/layout.js';
 import { Arena } from '../src/scene.js';
@@ -20,8 +20,16 @@ function hull(ps: P2[]): P2[] {
 }
 
 /**
+ * Pior caso tirado das regras, nao de um nome fixo: a dificuldade de maior windMul (empate: a 3D, que
+ * anda em z tambem) e o episodio de maior vento. Se as regras mudarem, o teste segue no pior caso.
+ */
+const WORST_DIFFICULTY = Object.values(DIFFICULTIES).reduce((a, b) =>
+  b.windMul > a.windMul || (b.windMul === a.windMul && !b.lockZ && a.lockZ) ? b : a);
+const WORST_EPISODE = Object.values(EPISODES).reduce((a, b) => (b.windForcePerCell > a.windForcePerCell ? b : a));
+
+/**
  * Maior |x| e |z| locais (centro de celula + CUBE_REACH) de um bloco pousado acima do topo do pedestal.
- * FRIDAY_18H (vento x1,25, 3D) no episodio 1 (vento 1,875 por celula). Desde o R5 o vento mais forte e o do STAFF (x1,5 = 2,25).
+ * Na dificuldade e no episodio de WORST_DIFFICULTY / WORST_EPISODE (vento mais forte).
  * So conta bloco parado (|v| <= 0.05 m/s) por 1 s seguido, ou seja, a torre.
  * Cada peca anda k celulas para a direita ou esquerda (k = 0..6) e cai com hard drop.
  */
@@ -30,7 +38,7 @@ function measuredFootprint(): P2[] {
   let piece = 0;
   // RACE: vidas infinitas, a peca perdida nao encerra. 3 sementes, 90 s cada (ou ate a vaga terminar).
   for (const seed of [7, 8, 9]) {
-    const m = new Match({ seed, seats: [{ character: null }], mode: 'RACE', difficulty: 'FRIDAY_18H', episode: 1, theme: 'vek' });
+    const m = new Match({ seed, seats: [{ character: null }], mode: 'RACE', difficulty: WORST_DIFFICULTY.id, episode: WORST_EPISODE.id, theme: 'vek' });
     const s = m.seats[0]!;
     let moves = 0, seen = 0;
     const still = new Map<number, number>();
@@ -59,6 +67,8 @@ function measuredFootprint(): P2[] {
     m.free();
   }
   expect(piece, 'pecas jogadas').toBeGreaterThan(40);
+  // O pior caso tem que ser 3D: a pegada em z e parte da guarda.
+  expect(WORST_DIFFICULTY.lockZ, `${WORST_DIFFICULTY.id} e 2.5D`).toBe(false);
   return hull(pts);
 }
 
