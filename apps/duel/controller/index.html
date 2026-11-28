@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101322">
+  <title>Controle · Septower Duelo</title>
+  <link rel="stylesheet" href="/play/play.css">
+  <script src="/play/play.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><strong>SEPTOWER <i>Duelo</i></strong><span>Controle</span></header>
+    <section class="identity" aria-labelledby="tower">
+      <p>Sua torre na arena</p>
+      <h1 id="tower">Sem torre</h1>
+    </section>
+    <section class="readout" aria-label="Estado da partida">
+      <p id="status" role="status">Conectando à arena…</p>
+      <button type="button" id="retry" hidden>Tentar novamente</button>
+    </section>
+    <fieldset id="pad" disabled>
+      <legend>Controle da peça</legend>
+      <div class="keys">
+        <button type="button" data-command="left" aria-label="Mover para a esquerda"><b aria-hidden="true">←</b>Esquerda</button>
+        <button type="button" data-command="right" aria-label="Mover para a direita"><b aria-hidden="true">→</b>Direita</button>
+        <button type="button" data-command="rotate" aria-label="Girar no eixo Z"><b aria-hidden="true">↻</b>Girar Z</button>
+        <button type="button" data-command="hold" aria-label="Guardar ou trocar a peça"><b aria-hidden="true">⇄</b>Guardar</button>
+        <button type="button" data-command="hard" class="drop"><b aria-hidden="true">⤓</b>Queda rápida</button>
+      </div>
+    </fieldset>
+    <footer>Empilhe até <strong>12 m</strong> e mantenha a torre estável por <strong>3 s</strong> para vencer.</footer>
+    <noscript>Ative o JavaScript neste navegador para usar o controle.</noscript>
+  </main>
+</body>
+</html>

@@ -2,6 +2,14 @@
 
 Jogo de empilhamento fisico 3D: 1 tela de arena + ate 7 celulares como controle.
 
+## Jogar o duelo com dois celulares
+
+Com Node 22 ou superior, rode `npm ci` e `npm run duel`. Abra o endereço **Arena** do terminal no computador e escaneie **o mesmo QR** com a câmera dos dois celulares. Todos devem estar no mesmo Wi-Fi. Se o computador tiver VPN ou várias interfaces, selecione na arena o endereço do Wi-Fi antes de escanear. O link escrito continua disponível.
+
+O segundo celular inicia a corrida. Empilhe até 12 m e mantenha a torre estável por 3 s. Se um controle sair, a partida pausa até a vaga ser ocupada; se ambos saírem, a sala reinicia. O duelo usa uma sala local sem senha: não exponha sua porta na internet. O QR é gerado localmente, sem CDN. Use `Ctrl+C` para parar.
+
+O modo de **salas** abaixo continua disponível via `npm start`: cada sala mostra seu próprio QR, já com o código preenchido. Os dois servidores usam a porta 8080 por padrão; para executá-los ao mesmo tempo, escolha outra com `PORT=8090 npm run duel`.
+
 ## Estado (corte 2)
 
 - `packages/shared`: simulacao autoritativa (Rapier deterministico, 120 Hz), pecas, elenco, regras, protocolo,
