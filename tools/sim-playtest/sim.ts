@@ -1,0 +1,380 @@
+// Playtest SIMULADO: 3 a 7 "pessoas" no servidor REAL, via WebSocket, + 1 arena (a TV) que mede.
+// Nao sao humanos. Sao bots com reacao, ritmo de polegar, erro e distracao de gente (profiles.ts).
+// Cada pessoa olha a TV (snapshot da arena) e o proprio celular (`self`), como no sofa,
+// e mira com o mesmo planejador do bot do servidor (bestPlacement), lido so do que a TV mostra.
+// Acaso so pelo Rng do jogo com seed fixa; o relogio de parede ainda varia, entao a repeticao e estatistica.
+import { fork, type ChildProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import WebSocket from 'ws';
+import {
+  DIFFICULTIES, MODES, PHYSICS, ROSTER, Rng, bestPlacement,
+  type CharacterId, type DifficultyId, type Match, type ModeId, type SeatState, type ServerMsg,
+} from '@septower/shared';
+import type { BodyShape, BodySnapshot, Cell, MatchSnapshot, SelfSnapshot } from '@septower/shared';
+import { PROFILES, skillMix, type Profile, type SkillId } from './profiles.js';
+
+export interface SimOptions {
+  mode: ModeId;
+  difficulty: DifficultyId;
+  episode: 1 | 2;
+  seats: 3 | 5 | 7;
+  seed: number;
+  /** Teto de parede (s). Sem `results` ate la, a partida conta como nao terminada. */
+  maxSeconds?: number;
+  /** Quebra de proposito: ninguem lanca magia. */
+  noCast?: boolean;
+  /** So para o smoke: meta baixa no RACE. */
+  devGoalHeight?: number;
+}
+
+export interface SimSeat {
+  matchIndex: number;
+  character: CharacterId | null;
+  skill: SkillId;
+  spawned: number;
+  lostBlocks: number;
+  height: number;
+  finished: boolean;
+  eliminated: boolean;
+  /** s ate ser eliminado (SURVIVAL/PUZZLE), null se ficou ate o fim. */
+  eliminatedAtS: number | null;
+  casts: number;
+  hits: number;
+  lockedShare: number;
+  taps: number;
+  misplays: number;
+  idles: number;
+}
+
+export interface SimResult {
+  label: string;
+  options: SimOptions;
+  reachedResults: boolean;
+  matchSeconds: number;
+  /** RACE: s ate a primeira torre fechar a meta. */
+  raceFinishS: number | null;
+  winner: number | null;
+  winnerCharacter: CharacterId | null;
+  seats: SimSeat[];
+  leadChanges: number;
+  comebacks: number;
+  /** Hit dark no lider seguido de troca de lider em ate 5 s. */
+  leadChangingHits: number;
+  latencyMs: { n: number; p50: number; p99: number };
+  tickP99Ms: number;
+  errors: Record<string, number>;
+  exceptions: string[];
+  snapshots: number;
+}
+
+const HZ = PHYSICS.tickHz;
+
+class Client {
+  readonly ws: WebSocket;
+  readonly inbox: ServerMsg[] = [];
+  onMsg: (m: ServerMsg) => void = () => {};
+  constructor(port: number) { this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); this.ws.on('message', (d) => { const m = JSON.parse(d.toString()) as ServerMsg; this.inbox.push(m); if (this.inbox.length > 64) this.inbox.shift(); this.onMsg(m); }); }
+  open(): Promise<void> { return new Promise((ok, ko) => { this.ws.once('open', () => ok()); this.ws.once('error', ko); }); }
+  send(m: unknown): void { if (this.ws.readyState === this.ws.OPEN) this.ws.send(JSON.stringify(m)); }
+  async waitFor<T extends ServerMsg['t']>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 5000): Promise<Extract<ServerMsg, { t: T }>> {
+    const end = Date.now() + ms;
+    for (;;) {
+      const hit = this.inbox.find((m) => m.t === t && pred(m as Extract<ServerMsg, { t: T }>));
+      if (hit) return hit as Extract<ServerMsg, { t: T }>;
+      if (Date.now() > end) throw new Error(`timeout esperando ${t}`);
+      await sleep(10);
+    }
+  }
+  close(): void { this.ws.close(); }
+}
+
+const qrot = (q: { x: number; y: number; z: number; w: number }, v: { x: number; y: number; z: number }) => {
+  const ix = q.w * v.x + q.y * v.z - q.z * v.y, iy = q.w * v.y + q.z * v.x - q.x * v.z;
+  const iz = q.w * v.z + q.x * v.y - q.y * v.x, iw = -q.x * v.x - q.y * v.y - q.z * v.z;
+  return { x: ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y, y: iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z, z: iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x };
+};
+
+/** O que a TV mostra: ultimo snapshot e as formas dos corpos. */
+class Tv {
+  snap: MatchSnapshot | null = null;
+  readonly shapes = new Map<number, readonly Cell[]>();
+  /** Por vaga: ids vistos que ainda nao pousaram. Cada evento `land` pousa o mais velho (1 peca ativa por vez). */
+  private readonly flying = new Map<number, number[]>();
+  update(snap: MatchSnapshot): void {
+    this.snap = snap;
+    for (const s of snap.seats) {
+      const present = new Set(s.bodies.map((b) => b.id));
+      const known = (this.flying.get(s.index) ?? []).filter((id) => present.has(id));
+      const seen = this.seen.get(s.index) ?? new Set<number>();
+      for (const b of s.bodies) if (!seen.has(b.id)) { seen.add(b.id); known.push(b.id); }
+      this.seen.set(s.index, seen);
+      known.sort((a, b) => a - b);
+      for (const e of snap.events) if (e.type === 'land' && e.from === s.index) known.shift();
+      this.flying.set(s.index, known);
+    }
+  }
+  private readonly seen = new Map<number, Set<number>>();
+  /** Peca ativa: o id mais novo que ainda nao pousou. shortcut: a ponte do Nelcael conta como peca uma vez; trocar por id da ativa no protocolo se pesar. */
+  active(seat: number): BodySnapshot | null {
+    const id = this.flying.get(seat)?.at(-1);
+    return id === undefined ? null : (this.snap?.seats[seat]?.bodies.find((b) => b.id === id) ?? null);
+  }
+}
+
+const range = (rng: Rng, [a, b]: [number, number]) => a + rng.int(b - a + 1);
+
+/** Uma "pessoa": ve peca nova, reage, gira, anda, solta; erra, se distrai, lanca magia com atraso. */
+class Person {
+  self: SelfSnapshot | null = null;
+  stop = false;
+  taps = 0; misplays = 0; idles = 0;
+  private lastTap = 0;
+  private casting = false;
+  constructor(
+    private readonly c: Client, private readonly tv: Tv, private readonly rng: Rng, readonly p: Profile,
+    private readonly difficulty: DifficultyId, private readonly goal: number, private readonly noCast: boolean,
+    private readonly onMove: (seat: number, activeId: number, x0: number) => void,
+  ) {}
+
+  private async tap(cmd: unknown): Promise<void> {
+    const gap = 1000 / this.p.tapsPerSec;
+    const wait = this.lastTap + gap - performance.now();
+    if (wait > 0) await sleep(wait);
+    this.c.send({ t: 'cmd', cmd });
+    this.lastTap = performance.now();
+    this.taps++;
+  }
+
+  onSelf(s: SelfSnapshot): void {
+    this.self = s;
+    if (this.noCast || this.casting || s.magic.charge < 1) return;
+    this.casting = true;
+    if (this.rng.next() < this.p.castSkip) { void sleep(5000).then(() => { this.casting = false; }); return; }
+    void sleep(range(this.rng, this.p.castMs)).then(() => this.cast());
+  }
+
+  private cast(): void {
+    this.casting = false;
+    const s = this.self;
+    if (this.stop || !s || s.magic.charge < 1) return;
+    const darkOnly = s.character === 'suleiman';
+    if ((darkOnly || this.rng.next() < this.p.darkShare) && s.targets.length > 0) {
+      // Gente mira no lider: o alvo mais alto que a TV mostra.
+      const snap = this.tv.snap;
+      const t = snap ? [...s.targets].sort((a, b) => (snap.seats[b]?.height ?? 0) - (snap.seats[a]?.height ?? 0))[0]! : s.targets[0]!;
+      void this.tap({ t: 'magic', side: 'dark', target: t });
+    } else if (!darkOnly) void this.tap({ t: 'magic', side: 'light' });
+  }
+
+  private plan(seatIdx: number, active: BodySnapshot) {
+    const snap = this.tv.snap!;
+    const bodies = snap.seats[seatIdx]!.bodies.filter((b) => b.id !== active.id);
+    const cellsOf = (b: BodySnapshot) => this.tv.shapes.get(b.id) ?? [];
+    const fakeMatch = {
+      difficulty: DIFFICULTIES[this.difficulty],
+      cellCenters: (b: BodySnapshot) => cellsOf(b).map(([x, y, z]) => { const p = qrot(b.rot, { x, y, z }); return { x: b.pos.x + p.x, y: b.pos.y + p.y, z: b.pos.z + p.z }; }),
+    } as unknown as Match;
+    const fakeSeat = { active: { cells: cellsOf(active) }, landed: bodies, originX: 0 } as unknown as SeatState;
+    return bestPlacement(fakeMatch, fakeSeat);
+  }
+
+  async play(): Promise<void> {
+    let lastPiece = -1;
+    const axes = DIFFICULTIES[this.difficulty].rotationAxes;
+    while (!this.stop) {
+      await sleep(20);
+      const s = this.self;
+      if (!s || s.finished || s.eliminated) continue;
+      const active = this.tv.active(s.index);
+      if (!active || active.id === lastPiece || !this.tv.shapes.has(active.id)) continue;
+      lastPiece = active.id;
+      await sleep(range(this.rng, this.p.reactMs));
+      if (this.rng.next() < this.p.idle) { this.idles++; await sleep(range(this.rng, this.p.idleMs)); }
+      // Acima da meta: espera a torre firmar, como gente faz.
+      if ((this.tv.snap?.seats[s.index]?.height ?? 0) >= this.goal) continue;
+      const plan = this.rng.next() < this.p.sloppy ? null : this.plan(s.index, active);
+      const misplay = this.rng.next() < this.p.misplay ? this.rng.int(3) : -1;
+      if (misplay >= 0) this.misplays++;
+      const rot = plan ? [...plan.path] : Array.from({ length: this.rng.int(3) }, () => ({ t: 'rotate', axis: axes[this.rng.int(axes.length)]!, dir: 1 }));
+      if (misplay === 0) rot.push({ t: 'rotate', axis: axes[this.rng.int(axes.length)]!, dir: this.rng.next() < 0.5 ? 1 : -1 });
+      for (const r of rot) { if (this.stop) return; await this.tap(r); }
+      const targetX = plan ? plan.x + (misplay === 1 ? (this.rng.next() < 0.5 ? 0.5 : -0.5) : 0) : (this.rng.int(5) - 2) * 0.5;
+      const targetZ = plan && !DIFFICULTIES[this.difficulty].lockZ ? plan.z : null;
+      for (let step = 0; step < 16 && !this.stop; step++) {
+        const a = this.tv.active(s.index);
+        if (!a || a.id !== active.id) break;
+        const dx = Math.round((targetX - a.pos.x) / PHYSICS.gridStep);
+        const dz = targetZ === null ? 0 : Math.round((targetZ - a.pos.z) / PHYSICS.gridStep);
+        if (dx === 0 && dz === 0) break;
+        await this.tap({ t: 'move', dx: Math.sign(dx), dz: Math.sign(dz) });
+        this.onMove(s.index, a.id, a.pos.x);
+        await sleep(30); // espera a TV mostrar o passo
+      }
+      if (this.stop) return;
+      if (misplay === 2) await sleep(800 + this.rng.int(1200)); // soltou tarde
+      const a = this.tv.active(s.index);
+      if (a && a.id === active.id) await this.tap({ t: 'hard' });
+    }
+  }
+}
+
+const q = (xs: number[], p: number) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); return +s[Math.min(s.length - 1, Math.floor(p * s.length))]!.toFixed(1); };
+
+export async function runSim(o: SimOptions): Promise<SimResult> {
+  const label = `${o.mode}/${o.difficulty}/ep${o.episode}/${o.seats}p/s${o.seed}${o.noCast ? '/nocast' : ''}`;
+  const maxSeconds = o.maxSeconds ?? 240;
+  const exceptions: string[] = [];
+  const onExc = (e: unknown) => { exceptions.push(String((e as Error)?.stack ?? e).slice(0, 300)); };
+  process.on('uncaughtException', onExc);
+  process.on('unhandledRejection', onExc);
+  let server: ChildProcess | undefined;
+  const clients: Client[] = [];
+  const people: Person[] = [];
+  try {
+    const srv = fork(fileURLToPath(new URL('./server-proc.ts', import.meta.url)), [JSON.stringify({ seed: o.seed, devGoalHeight: o.devGoalHeight })], { execArgv: ['--import', 'tsx'], stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    server = srv;
+    const ask = <T>(pick: (m: Record<string, unknown>) => T | undefined, send?: string) => new Promise<T>((ok, ko) => {
+      const on = (m: unknown) => { const v = pick(m as Record<string, unknown>); if (v !== undefined) { srv.off('message', on); ok(v); } };
+      srv.on('message', on);
+      srv.once('exit', (c) => ko(new Error(`servidor saiu ${c}`)));
+      if (send) srv.send(send);
+    });
+    const port = await ask((m) => m.port as number | undefined);
+    const errors: Record<string, number> = {};
+    const tv = new Tv();
+    const arena = new Client(port);
+    clients.push(arena);
+    await arena.open();
+    arena.send({ t: 'create' });
+    const code = (await arena.waitFor('room')).state.code;
+    arena.send({ t: 'config', config: { mode: o.mode, difficulty: o.difficulty, episode: o.episode, theme: 'arcane', bots: 0 } });
+
+    const rng = new Rng(o.seed);
+    // Personagens: 7 de 12, girados pela seed, para a taxa de vitoria por personagem cobrir o elenco.
+    const off = o.seed % ROSTER.length;
+    const chars = Array.from({ length: o.seats }, (_, i) => ROSTER[(off + i * 5) % ROSTER.length]!.id);
+    const skills = skillMix(o.seats);
+    const goal = o.devGoalHeight ?? MODES[o.mode].goalHeight;
+    // Latencia: comando de passo -> primeiro snapshot da TV com a peca deslocada.
+    const pending: { seat: number; id: number; x0: number; t0: number }[] = [];
+    const lat: number[] = [];
+    for (let i = 0; i < o.seats; i++) {
+      const c = new Client(port);
+      clients.push(c);
+      await c.open();
+      c.send({ t: 'join', room: code, name: `sim ${i + 1}` });
+      await c.waitFor('seat');
+      c.send({ t: 'pick', character: chars[i] });
+      c.send({ t: 'ready', on: true });
+      await c.waitFor('room', (m) => m.state.seats.some((s) => s?.name === `sim ${i + 1}` && s.ready));
+      const person = new Person(c, tv, new Rng(rng.int(2 ** 31)), PROFILES[skills[i]!], o.difficulty, goal, !!o.noCast,
+        (seat, id, x0) => pending.push({ seat, id, x0, t0: performance.now() }));
+      c.onMsg = (m) => { if (m.t === 'error') errors[m.code] = (errors[m.code] ?? 0) + 1; if (m.t === 'self') person.onSelf(m.seat); };
+      people.push(person);
+    }
+
+    const per = new Map<number, { ids: Set<number>; cast: number; hit: number; alive: number; locked: number; elimAt: number | null }>();
+    const seatOf = (i: number) => { let s = per.get(i); if (!s) { s = { ids: new Set(), cast: 0, hit: 0, alive: 0, locked: 0, elimAt: null }; per.set(i, s); } return s; };
+    let results: Extract<ServerMsg, { t: 'results' }> | null = null;
+    let raceFinishTick: number | null = null;
+    let snapshots = 0;
+    let leader: number | null = null;
+    let leadChanges = 0, comebacks = 0, leadChangingHits = 0;
+    const lastAt = new Map<number, number>(); // vaga -> ultimo tick em que esteve em ultimo
+    const hitsOnLeader: { tick: number; to: number }[] = [];
+    const t0Tick = { v: -1 };
+    const done = new AbortController();
+    const score = (s: MatchSnapshot['seats'][number]) => (o.mode === 'SURVIVAL' ? (s.lives ?? 0) * 1000 : 0) + s.height;
+    arena.onMsg = (m) => {
+      if (m.t === 'shapes') for (const sh of m.shapes as BodyShape[]) tv.shapes.set(sh.id, sh.cells);
+      if (m.t === 'results') { results = m; done.abort(); }
+      if (m.t !== 'snapshot') return;
+      const snap = m.snap;
+      const prev = tv.snap;
+      tv.update(snap);
+      snapshots++;
+      if (t0Tick.v < 0) t0Tick.v = snap.tick;
+      const now = performance.now();
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const pe = pending[i]!;
+        const a = tv.active(pe.seat);
+        if (!a || a.id !== pe.id || now - pe.t0 > 500) { pending.splice(i, 1); continue; }
+        if (Math.abs(a.pos.x - pe.x0) > 0.25) { lat.push(now - pe.t0); pending.splice(i, 1); }
+      }
+      const span = prev ? snap.tick - prev.tick : 4;
+      for (const e of snap.events) {
+        if (e.type === 'cast') seatOf(e.from).cast++;
+        if (e.type === 'hit') { seatOf(e.from).hit++; if (e.to !== undefined && e.to === leader) hitsOnLeader.push({ tick: e.tick, to: e.to }); }
+      }
+      const alive = snap.seats.filter((s) => !s.eliminated);
+      for (const s of snap.seats) {
+        const st = seatOf(s.index);
+        for (const b of s.bodies) st.ids.add(b.id);
+        if (s.eliminated) { st.elimAt ??= (snap.tick - t0Tick.v) / HZ; continue; }
+        if (s.finished) { raceFinishTick ??= snap.tick; continue; }
+        st.alive += span;
+        const modal = s.effects.some((f) => f.id === 'status-modal');
+        const cors = s.effects.some((f) => f.id === 'cors');
+        st.locked += (s.lockedTicks > 0 || modal ? 1 : cors ? 0.5 : 0) * span;
+      }
+      // Lider com folga de 0,5 m, ignorando os 5 s iniciais (todo mundo a 0 m).
+      if (alive.length >= 2 && snap.tick - t0Tick.v > 5 * HZ) {
+        const ranked = [...alive].sort((a, b) => score(b) - score(a));
+        const top = ranked[0]!;
+        const last = ranked.at(-1)!;
+        if (score(top) - score(last) > 0.5) lastAt.set(last.index, snap.tick);
+        const curScore = leader === null ? -Infinity : score(snap.seats[leader]!);
+        if (leader === null) leader = top.index;
+        else if (top.index !== leader && score(top) > curScore + 0.5) {
+          leadChanges++;
+          const wasLast = lastAt.get(top.index);
+          if (wasLast !== undefined && snap.tick - wasLast < 30 * HZ) comebacks++;
+          const old = leader;
+          if (hitsOnLeader.some((h) => h.to === old && snap.tick - h.tick <= 5 * HZ)) leadChangingHits++;
+          leader = top.index;
+        }
+      }
+    };
+
+    arena.send({ t: 'start' });
+    const plays = people.map((p) => p.play());
+    try { await sleep(maxSeconds * 1000, undefined, { signal: done.signal }); }
+    catch (e) { if (!done.signal.aborted) throw e; }
+    const st = await ask((m) => m.stats as { tickP99Ms: number } | undefined, 'stats');
+    for (const p of people) p.stop = true;
+    await Promise.all(plays);
+
+    const res = results as Extract<ServerMsg, { t: 'results' }> | null;
+    const snap = tv.snap as MatchSnapshot | null;
+    const seats: SimSeat[] = (snap?.seats ?? []).map((s, i) => {
+      const x = seatOf(s.index);
+      const row = res?.rows.find((r) => r.matchIndex === s.index);
+      const person = people[i]!;
+      return {
+        matchIndex: s.index, character: s.character, skill: person.p.skill, spawned: x.ids.size,
+        lostBlocks: row?.lostBlocks ?? s.lostBlocks, height: +(row?.height ?? s.height).toFixed(2),
+        finished: row?.finished ?? s.finished, eliminated: row?.eliminated ?? s.eliminated,
+        eliminatedAtS: x.elimAt === null ? null : +x.elimAt.toFixed(1),
+        casts: row?.magicCast ?? x.cast, hits: x.hit, lockedShare: x.alive ? +(x.locked / x.alive).toFixed(3) : 0,
+        taps: person.taps, misplays: person.misplays, idles: person.idles,
+      };
+    });
+    const winner = res?.winner ?? null;
+    return {
+      label, options: o, reachedResults: res !== null,
+      matchSeconds: snap && t0Tick.v >= 0 ? +((snap.tick - t0Tick.v) / HZ).toFixed(1) : 0,
+      raceFinishS: raceFinishTick === null ? null : +((raceFinishTick - t0Tick.v) / HZ).toFixed(1),
+      winner, winnerCharacter: winner === null ? null : (snap?.seats[winner]?.character ?? null),
+      seats, leadChanges, comebacks, leadChangingHits,
+      latencyMs: { n: lat.length, p50: q(lat, 0.5), p99: q(lat, 0.99) },
+      tickP99Ms: +st.tickP99Ms.toFixed(3), errors, exceptions, snapshots,
+    };
+  } finally {
+    for (const p of people) p.stop = true;
+    for (const c of clients) c.close();
+    if (server && server.exitCode === null) { const s = server; await new Promise((ok) => { s.once('exit', ok); s.send('close'); setTimeout(() => s.kill(), 3000); }); }
+    process.off('uncaughtException', onExc);
+    process.off('unhandledRejection', onExc);
+  }
+}
