@@ -57,6 +57,7 @@ Ambiente:
 | `HOST` | interface (padrao `0.0.0.0`) |
 | `PUBLIC_URL` | base do link/QR que o celular abre, ex. `https://sala.exemplo`. Sem ela, o servidor usa o primeiro IPv4 da LAN. |
 | `SEPTOWER_DEV_GOAL_HEIGHT` | so dev/E2E: meta de altura (m) baixa para a partida acabar rapido; precisa ser numero > 0 (senao o servidor nao sobe) |
+| `SEPTOWER_DEV_MATCH_SEED` | Opcional para reprodução em desenvolvimento: inteiro de 0 a 2147483647. Sem ele, cada partida usa uma seed aleatória. No ensaio de oito telas, `E2E_SEED` seleciona a sequência das peças (padrão 42); ações de jogadores e tempo de rede não são simulados pela seed. |
 
 O celular precisa alcancar o servidor. Num EC2 o IPv4 da "LAN" e privado da AWS: rode o servidor numa maquina da sala
 ou exponha por um tunel e passe o endereco publico em `PUBLIC_URL`.

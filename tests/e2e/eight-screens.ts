@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ResultRow, RoomState, SelfSnapshot, ServerMsg } from '@septower/shared/net';
-import type { CharacterId, GameEvent } from '@septower/shared/view';
+import type { CharacterId, GameEvent, SeatSnapshot } from '@septower/shared/view';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = resolve(process.env.OUT ?? join(tmpdir(), 'septower-e2e'));
@@ -22,7 +22,8 @@ const { chromium, devices } = pw.chromium ? pw : pw.default;
 
 /** Meta da RACE: a de verdade (12 m, rules.ts). E2E_GOAL troca via SEPTOWER_DEV_GOAL_HEIGHT, so para depurar. */
 const GOAL = Number(process.env.E2E_GOAL ?? 12);
-/** Quem vai lancar para de SOLTAR a esta distancia da meta ate lancar (a magia pede 8 pousos). */
+const MATCH_SEED = process.env.E2E_SEED ?? '42';
+/** Quem não precisa mais carregar evita empilhar perto da meta até ambas as magias saírem. */
 const HOLD_BACK_M = 6;
 /** Teto de cada espera por estado. Passou disso, e falha (nunca "segue assim mesmo"). */
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 60_000);
@@ -47,7 +48,7 @@ const check = (ok: boolean, what: string) => { if (!ok) failures.push(what); log
 // ---- servidor real, processo separado ----
 const server = spawn(join(root, 'node_modules/.bin/tsx'), [join(root, 'apps/server/src/main.ts')], {
   cwd: root,
-  env: { ...process.env, PORT: '0', HOST: '127.0.0.1', PUBLIC_URL: 'http://127.0.0.1', ...(process.env.E2E_GOAL ? { SEPTOWER_DEV_GOAL_HEIGHT: process.env.E2E_GOAL } : {}) },
+  env: { ...process.env, PORT: '0', HOST: '127.0.0.1', PUBLIC_URL: 'http://127.0.0.1', SEPTOWER_DEV_MATCH_SEED: MATCH_SEED, ...(process.env.E2E_GOAL ? { SEPTOWER_DEV_GOAL_HEIGHT: process.env.E2E_GOAL } : {}) },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -116,6 +117,11 @@ function events(arena: Screen, from = 0): GameEvent[] {
   }
   return evs;
 }
+function activeBody(s: SeatSnapshot | undefined) {
+  if (!s || s.eliminated || s.finished) return undefined;
+  return s.bodies.at(s.effects.some((e) => e.id === 'bridge') ? -2 : -1);
+}
+
 /**
  * Queda mais rapida (m/s) da peca ativa da vaga `seat` na partida, vista nos snapshots da arena.
  * A peca ativa e o ultimo corpo da vaga (a ponte de Pablo, se houver, vem depois dela) e cai em
@@ -126,8 +132,7 @@ function fastestActive(arena: Screen, seat: number): number {
   let max = 0;
   for (const m of arena.msgs) {
     if (m.t !== 'snapshot') continue;
-    const s = m.snap.seats.find((x) => x.index === seat);
-    const b = s?.bodies[s.bodies.length - 1 - (s.effects.some((e) => e.id === 'bridge') ? 1 : 0)];
+    const b = activeBody(m.snap.seats.find((x) => x.index === seat));
     if (!b) { prev = undefined; continue; }
     if (prev && prev.id === b.id && m.snap.tick > prev.tick) max = Math.max(max, ((prev.y - b.pos.y) / (m.snap.tick - prev.tick)) * TICK_HZ);
     prev = { tick: m.snap.tick, id: b.id, y: b.pos.y };
@@ -269,6 +274,34 @@ try {
     await page.mouse.down();
     await page.mouse.up();
   }
+  // Parar de apertar SOLTAR não pausa a gravidade. Quem já não precisa de carga pode
+  // descartar uma peça usando o mesmo botão direcional do jogador, até vê-la sair do pedestal.
+  async function steerOff(p: Screen, seat: number): Promise<boolean> {
+    const active = () => activeBody(lastOf(arena.msgs, 'snapshot')?.snap.seats.find((s) => s.index === seat));
+    const first = active();
+    if (!first) {
+      const n = arena.msgs.length;
+      await until(arena, `novo estado para ${p.name}`, (msgs) => msgs.length > n || over());
+      return false;
+    }
+    if (over()) return false;
+    if (Math.abs(first.pos.x) >= 5) return true;
+    const side = first.pos.x < 0 ? 'left' : 'right';
+    const key = p.page.locator(`#pad-move button[data-action="${side}"]`);
+    const box = await key.boundingBox({ timeout: WAIT_MS });
+    if (!box) { if (over()) return false; throw Error(`${p.name}: botão ${side} não visível`); }
+    await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await p.page.mouse.down();
+    try {
+      await until(arena, `movimento de ${p.name} fora do pedestal`, () => {
+        const b = active();
+        return over() || (cast.light && cast.dark) || !b || b.id !== first.id || Math.abs(b.pos.x) >= 5;
+      });
+    } finally { await p.page.mouse.up(); }
+    const b = active();
+    return !!b && b.id === first.id && Math.abs(b.pos.x) >= 5;
+  }
+
   async function play(p: (typeof phones)[number]): Promise<number> {
     const me = matchOf.get(p.character)!;
     const caster = p.character === LIGHT || p.character === DARK;
@@ -282,16 +315,18 @@ try {
       const self = selfOf(p);
       const tick = lastOf(arena.msgs, 'snapshot')?.snap.tick ?? 0;
       if (self && self.magic.charge >= 1 && p.character === LIGHT && !cast.light) {
+        const mark = arena.msgs.length;
+        const sent = () => events(arena, mark).some((e) => e.type === 'cast' && e.side === 'light' && e.from === me);
         if (!(await press('#magic-light:not(:disabled)'))) break;
+        await until(arena, `cast light de ${p.name}`, () => sent() || over());
+        if (!sent()) break;
         cast.light = true;
-        log(`${p.name}: magia light`);
+        log(`${p.name}: magia light confirmada pela arena`);
       }
       if (self && self.magic.charge >= 1 && p.character === DARK && !cast.dark) {
         const mark = arena.msgs.length;
         const sent = () => events(arena, mark).some((e) => e.type === 'cast' && e.side === 'dark' && e.from === me);
-        // A lista do seletor e refeita a cada snapshot (~30/s): o botao nunca fica "estavel" para o click do
-        // Playwright e pode sumir entre achar e medir. Toque de verdade (mouse no centro, hit test do navegador),
-        // repetido ate a arena ver o cast; no maximo 10 tentativas.
+        // Faça o toque no alvo e espere a confirmação da arena, não só o fechamento do seletor.
         for (let tries = 0; !sent(); tries++) {
           if (tries === 10) throw new Error(`${p.name}: magia dark nao saiu em 10 toques`);
           if (over()) break;
@@ -304,24 +339,27 @@ try {
         log(`${p.name}: magia dark em ${TARGET}`);
       }
       const locked = self && (self.lockedTicks > 0 || self.effects.some((e) => e.id === 'cors' || e.id === 'status-modal'));
-      // Quem ainda vai lancar nao corre para a meta: perto dela, so a queda normal (sem SOLTAR) ate lancar.
-      const holdBack = caster && self && self.height >= GOAL - HOLD_BACK_M && !(p.character === LIGHT ? cast.light : cast.dark);
-      if (!self || self.height >= GOAL || self.finished || locked || holdBack) {
+      const spellsDone = cast.light && cast.dark;
+      const needsCharge = caster && !(p.character === LIGHT ? cast.light : cast.dark);
+      if (!self || self.finished || locked || (spellsDone && self.height >= GOAL)) {
         // Nada a fazer agora: espera a proxima mensagem de estado desta vaga.
         const n = p.msgs.length;
         await until(p, 'estado novo', (m) => m.length > n, WAIT_MS).catch(() => undefined);
         continue;
       }
-      // Ritmo: 2 s de jogo (ticks do servidor) entre pecas. So quem ainda vai lancar solta sem esperar:
-      // depois do lance, soltar sem parar so derruba a torre (medido: 300 solturas, 317 perdas, partida > 240 s).
-      const rushing = caster && !(p.character === LIGHT ? cast.light : cast.dark);
-      if (!rushing) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
-      if (over()) break;
-      const mv = moves[drops % moves.length]!;
-      if (drops % 2 === 1 && !(await press('#pad-act button[data-action="rotZn"]'))) break;
-      let moved = true;
-      for (let k = 0; k < Math.abs(mv) && moved; k++) moved = await press(`#pad-move button[data-action="${mv < 0 ? 'left' : 'right'}"]`);
-      if (!moved) break;
+      if (!spellsDone && !needsCharge && self.height >= GOAL - HOLD_BACK_M) {
+        if (!(await steerOff(p, me))) continue;
+      } else {
+        // Os lançadores continuam conquistando a carga por pousos; o antigo holdBack os parava
+        // já a 6 m. Depois da prova de magia, todos voltam a disputar a meta real no ritmo normal.
+        if (!needsCharge) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
+        if (over()) break;
+        const mv = moves[drops % moves.length]!;
+        if (drops % 2 === 1 && !(await press('#pad-act button[data-action="rotZn"]'))) break;
+        let moved = true;
+        for (let k = 0; k < Math.abs(mv) && moved; k++) moved = await press(`#pad-move button[data-action="${mv < 0 ? 'left' : 'right'}"]`);
+        if (!moved) break;
+      }
       const mark = arena.msgs.length;
       if (!(await press('#pad-act button[data-action="hard"]'))) break;
       drops++;
@@ -350,6 +388,7 @@ try {
   const light = evs.find((e) => e.type === 'cast' && e.side === 'light' && e.from === matchOf.get(LIGHT));
   const dark = evs.find((e) => e.type === 'hit' && e.side === 'dark' && e.from === matchOf.get(DARK) && e.to === matchOf.get(TARGET));
   check(!!light, `arena recebeu cast light de ${LIGHT}`);
+  check(cast.dark, `arena recebeu cast dark de ${DARK}`);
   check(!!dark, `arena recebeu hit dark de ${DARK} em ${TARGET}`);
   const frames = await arenaPage.evaluate(() => { const m = (window as any).__arena.meter; return { fps: m.fps(600), p95Ms: m.p95(600) }; });
   log(`arena durante a partida: ${frames.fps.toFixed(1)} fps, p95 ${frames.p95Ms.toFixed(0)} ms por quadro`);
@@ -378,6 +417,7 @@ try {
   const arenaNames = await arenaPage.locator('.results tr td:nth-child(2):visible').allInnerTexts();
   check(JSON.stringify(arenaNames.sort()) === expectedNames, `arena: placar mostra os sete jogadores (${arenaNames.join(', ')})`);
   const arenaSeats = JSON.stringify(roomOf(arena)!.seats);
+  const scoreboards: Record<string, string[]> = { arena: arenaNames };
   for (const p of phones) {
     await p.page.waitForSelector('#s-results:not([hidden]) #rows li.win');
     const win = await p.page.textContent('#rows li.win');
@@ -386,13 +426,21 @@ try {
     check(JSON.stringify(roomOf(p)?.seats) === arenaSeats, `${p.name}: mesma lista de vagas que a arena`);
     const rows: string[] = await p.page.locator('#rows li:visible').allInnerTexts();
     const names = rows.map((row) => row.split(' - ', 1)[0]!).sort();
+    scoreboards[p.name] = names;
     check(JSON.stringify(names) === expectedNames, `${p.name}: placar mostra os sete jogadores (${names.join(', ')})`);
     await p.page.screenshot({ path: join(out, `${p.name.replace(':', '-')}-results.png`) });
   }
 
   for (const s of screens) check(s.errors.length === 0, `${s.name}: sem erro de console/pagina${s.errors.length ? ` (${s.errors.join(' | ')})` : ''}`);
   writeFileSync(join(out, 'e2e-8screens.json'), JSON.stringify({
-    goal: GOAL, matchSeconds: matchMs / 1000, totalSeconds: (Date.now() - t0) / 1000, drops, winner: winnerRow,
+    goal: GOAL, seed: Number(MATCH_SEED), matchSeconds: matchMs / 1000, totalSeconds: (Date.now() - t0) / 1000, drops, winner: winnerRow,
+    scoreboards,
+    spellEvidence: [LIGHT, DARK].map((character) => {
+      const me = matchOf.get(character)!;
+      return { character, lands: evs.filter((e) => e.from === me && e.type === 'land').length,
+        charges: evs.filter((e) => e.from === me && e.type === 'charge').length,
+        casts: evs.filter((e) => e.from === me && e.type === 'cast').map((e) => e.side) };
+    }),
     rows: res.rows, gl, frames, events: Object.fromEntries(['cast', 'hit', 'blocked', 'land', 'lost', 'charge'].map((t) => [t, evs.filter((e) => e.type === t).length])),
   }, null, 2));
 } catch (e) {

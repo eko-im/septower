@@ -5,11 +5,16 @@ import { startServer } from './server.js';
 const apps = fileURLToPath(new URL('../../', import.meta.url));
 const port = Number(process.env.PORT ?? 8080);
 const dev = process.env.SEPTOWER_DEV_GOAL_HEIGHT;
+const seed = process.env.SEPTOWER_DEV_MATCH_SEED;
+if (seed !== undefined && (!/^\d{1,10}$/.test(seed) || Number(seed) > 0x7fffffff)) {
+  throw new Error('SEPTOWER_DEV_MATCH_SEED deve ser um inteiro entre 0 e 2147483647');
+}
 const server = await startServer({
   port,
   ...(process.env.HOST ? { host: process.env.HOST } : {}),
   ...(process.env.PUBLIC_URL ? { publicUrl: process.env.PUBLIC_URL } : {}),
   ...(dev ? { devGoalHeight: Number(dev) } : {}),
+  ...(seed === undefined ? {} : { matchSeed: Number(seed) }),
   staticDirs: { arena: `${apps}arena/dist`, play: `${apps}controller/dist` },
 });
 console.log(`septower: arena ${server.url}/arena/  controle ${server.url}/play/  ws ${server.url.replace('http', 'ws')}/ws`);
