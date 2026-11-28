@@ -1,7 +1,7 @@
 import { Rng } from './rng.js';
 
 export type Cell = readonly [x: number, y: number, z: number];
-export type PieceKind = 'I' | 'O' | 'T' | 'S' | 'Z' | 'L' | 'J' | 'MEGA6';
+export type PieceKind = 'I' | 'O' | 'T' | 'S' | 'Z' | 'L' | 'J' | 'MEGA6' | 'NFR8';
 
 /** Celulas inteiras (unidade = 1 cubo). Origem perto do centro da peca. */
 export const PIECE_CELLS: Readonly<Record<PieceKind, readonly Cell[]>> = {
@@ -14,6 +14,8 @@ export const PIECE_CELLS: Readonly<Record<PieceKind, readonly Cell[]>> = {
   J: [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [-1, 1, 0]],
   /** "Aproveita que ja ta mexendo ai": dois tetraminos soldados (deficiencia do Nelcael). */
   MEGA6: [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [2, 0, 0], [-1, 1, 0], [2, 1, 0]],
+  /** "NFR" (Frederico, supremo dark): cubo 2x2x2. */
+  NFR8: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]],
 };
 
 export const STANDARD_KINDS: readonly PieceKind[] = ['I', 'O', 'T', 'S', 'Z', 'L', 'J'];

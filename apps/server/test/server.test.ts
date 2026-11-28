@@ -147,6 +147,22 @@ describe('servidor: sala com 1 arena + 7 controles', () => {
     expect(phones[2]!.inbox.some((x) => x.t === 'snapshot' || x.t === 'shapes')).toBe(false);
   });
 
+  it('self traz os alvos validos; magia dark fora deles volta bad_target (review r3 #6)', async () => {
+    const self = await phones[2]!.next('self', undefined, 5000, phones[2]!.mark());
+    expect(self.seat.targets).toEqual([0, 1, 3, 4, 5, 6]);
+    expect(self.seat.magic).toEqual({ charge: 0, progress: 0, cooldownTicks: 0, shield: false });
+    const m = phones[2]!.mark();
+    phones[2]!.send({ t: 'cmd', cmd: { t: 'magic', side: 'dark', target: 2 } });
+    expect((await phones[2]!.next('error', undefined, 5000, m)).code).toBe('bad_target');
+    // Alvo valido e light nao geram erro: o proximo self chega sem erro no meio.
+    const ok = phones[2]!.mark();
+    phones[2]!.send({ t: 'cmd', cmd: { t: 'magic', side: 'dark', target: 6 } });
+    phones[2]!.send({ t: 'cmd', cmd: { t: 'magic', side: 'light' } });
+    await phones[2]!.next('self', undefined, 5000, ok);
+    await phones[2]!.next('self', undefined, 5000, phones[2]!.mark());
+    expect(phones[2]!.inbox.slice(ok).some((x) => x.t === 'error')).toBe(false);
+  });
+
   it('join durante a partida e recusado (vaga fixa ao iniciar)', async () => {
     const late = await client(s);
     late.send({ t: 'join', room: code, name: 'tarde' });

@@ -48,3 +48,12 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
   SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3 },
   PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1 },
 };
+
+/** Economia de magia (docs/0002 secao 3). */
+export const MAGIC = {
+  /** Pousos (sem os que caem no abismo) para ganhar 1 carga. */
+  piecesPerCharge: 8,
+  maxCharges: 1,
+  /** Depois do uso, pousos nao contam por este tempo. */
+  cooldownSeconds: 20,
+} as const;

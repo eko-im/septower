@@ -496,7 +496,8 @@ export class Match {
 
   /** Estado da partida para a rede: so pose por corpo; a forma vai em shapes(). */
   snapshot(): MatchSnapshot {
-    return { tick: this.tick, winner: this.winner, seats: this.seats.map((s) => this.seatSnapshot(s)) };
+    // shortcut: events ainda vazio; o PR do sim de magia (round 3) acumula e esvazia aqui.
+    return { tick: this.tick, winner: this.winner, seats: this.seats.map((s) => this.seatSnapshot(s)), events: [] };
   }
 
   private seatSnapshot(seat: SeatState): SeatSnapshot {
@@ -518,6 +519,7 @@ export class Match {
       eliminated: seat.eliminated,
       lockedTicks: seat.lockedTicks,
       effects: this.effectsOf(seat),
+      magic: { charge: 0, progress: 0, cooldownTicks: 0, shield: false },
       bodies,
     };
   }
@@ -533,6 +535,14 @@ export class Match {
       for (const [id, ticksLeft] of this.stress) out.push({ id: `stress:${id}`, ticksLeft });
     }
     return out;
+  }
+
+  /**
+   * Alvos validos de magia dark para a vaga (docs/0002 secao 3): outra vaga, nao eliminada e
+   * nao finalizada. O servidor manda isto ao celular e recusa o resto com `bad_target`.
+   */
+  targetsOf(index: number): number[] {
+    return this.seats.filter((s) => s.index !== index && !s.eliminated && !s.finished).map((s) => s.index);
   }
 
   /** Formas novas ou mudadas desde a ultima chamada (corpo novo ou giro). */

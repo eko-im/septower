@@ -1,0 +1,527 @@
+{
+  "tick": 1204,
+  "winner": null,
+  "seats": [
+    {
+      "index": 0,
+      "character": "lauma",
+      "lives": null,
+      "lostBlocks": 0,
+      "height": 2.0,
+      "queue": [
+        "L"
+      ],
+      "holds": [
+        null
+      ],
+      "finished": false,
+      "eliminated": false,
+      "lockedTicks": 0,
+      "effects": [
+        {
+          "id": "crisis",
+          "ticksLeft": 240
+        },
+        {
+          "id": "context-switch",
+          "ticksLeft": 120
+        },
+        {
+          "id": "rotation-lock",
+          "ticksLeft": 400
+        }
+      ],
+      "magic": {
+        "charge": 1,
+        "progress": 0,
+        "cooldownTicks": 0,
+        "shield": false
+      },
+      "bodies": [
+        {
+          "id": 1,
+          "kind": "O",
+          "pos": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        },
+        {
+          "id": 2,
+          "kind": "T",
+          "pos": {
+            "x": 0.5,
+            "y": 8.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "character": "pablo",
+      "lives": null,
+      "lostBlocks": 1,
+      "height": 3.0,
+      "queue": [
+        "L"
+      ],
+      "holds": [
+        null
+      ],
+      "finished": false,
+      "eliminated": false,
+      "lockedTicks": 0,
+      "effects": [
+        {
+          "id": "pixel-tremor",
+          "ticksLeft": 200
+        },
+        {
+          "id": "low-contrast",
+          "ticksLeft": 700
+        }
+      ],
+      "magic": {
+        "charge": 0,
+        "progress": 1,
+        "cooldownTicks": 2400,
+        "shield": false
+      },
+      "bodies": [
+        {
+          "id": 3,
+          "kind": "O",
+          "pos": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        },
+        {
+          "id": 4,
+          "kind": "T",
+          "pos": {
+            "x": 0.5,
+            "y": 8.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "character": "frederico",
+      "lives": null,
+      "lostBlocks": 2,
+      "height": 4.0,
+      "queue": [
+        "L"
+      ],
+      "holds": [
+        null,
+        null
+      ],
+      "finished": false,
+      "eliminated": false,
+      "lockedTicks": 0,
+      "effects": [
+        {
+          "id": "adr-review",
+          "ticksLeft": 180
+        },
+        {
+          "id": "fake-preview",
+          "ticksLeft": 720
+        }
+      ],
+      "magic": {
+        "charge": 0,
+        "progress": 2,
+        "cooldownTicks": 0,
+        "shield": false
+      },
+      "bodies": [
+        {
+          "id": 5,
+          "kind": "O",
+          "pos": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        },
+        {
+          "id": 6,
+          "kind": "NFR8",
+          "pos": {
+            "x": 0.5,
+            "y": 8.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "character": "samuel",
+      "lives": null,
+      "lostBlocks": 0,
+      "height": 5.0,
+      "queue": [
+        "L"
+      ],
+      "holds": [
+        null
+      ],
+      "finished": false,
+      "eliminated": false,
+      "lockedTicks": 180,
+      "effects": [
+        {
+          "id": "json-terminal",
+          "ticksLeft": -1
+        },
+        {
+          "id": "status-modal",
+          "ticksLeft": 300
+        },
+        {
+          "id": "jelly",
+          "ticksLeft": -1
+        }
+      ],
+      "magic": {
+        "charge": 0,
+        "progress": 3,
+        "cooldownTicks": 0,
+        "shield": false
+      },
+      "bodies": [
+        {
+          "id": 7,
+          "kind": "O",
+          "pos": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "snap": true
+        },
+        {
+          "id": 8,
+          "kind": "T",
+          "pos": {
+            "x": 0.5,
+            "y": 8.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "character": "aurelio",
+      "lives": null,
+      "lostBlocks": 1,
+      "height": 6.0,
+      "queue": [
+        "L"
+      ],
+      "holds": [
+        null
+      ],
+      "finished": false,
+      "eliminated": false,
+      "lockedTicks": 0,
+      "effects": [
+        {
+          "id": "stress:9",
+          "ticksLeft": 60
+        },
+        {
+          "id": "quality-gate",
+          "ticksLeft": -1
+        },
+        {
+          "id": "laser",
+          "ticksLeft": 900
+        }
+      ],
+      "magic": {
+        "charge": 1,
+        "progress": 4,
+        "cooldownTicks": 0,
+        "shield": false
+      },
+      "bodies": [
+        {
+          "id": 9,
+          "kind": "O",
+          "pos": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        },
+        {
+          "id": 10,
+          "kind": "T",
+          "pos": {
+            "x": 0.5,
+            "y": 8.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "character": "nelcael",
+      "lives": null,
+      "lostBlocks": 2,
+      "height": 7.0,
+      "queue": [
+        "L"
+      ],
+      "holds": [
+        null
+      ],
+      "finished": false,
+      "eliminated": false,
+      "lockedTicks": 0,
+      "effects": [
+        {
+          "id": "bridge",
+          "ticksLeft": 600
+        },
+        {
+          "id": "cors",
+          "ticksLeft": 480
+        }
+      ],
+      "magic": {
+        "charge": 0,
+        "progress": 5,
+        "cooldownTicks": 0,
+        "shield": false
+      },
+      "bodies": [
+        {
+          "id": 11,
+          "kind": "O",
+          "pos": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        },
+        {
+          "id": 12,
+          "kind": "T",
+          "pos": {
+            "x": 0.5,
+            "y": 8.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        },
+        {
+          "id": 13,
+          "kind": "I",
+          "pos": {
+            "x": -0.5,
+            "y": 2.5,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "character": "fernando",
+      "lives": null,
+      "lostBlocks": 0,
+      "height": 8.0,
+      "queue": [
+        "L"
+      ],
+      "holds": [
+        null
+      ],
+      "finished": false,
+      "eliminated": true,
+      "lockedTicks": 0,
+      "effects": [
+        {
+          "id": "z-index",
+          "ticksLeft": 200
+        }
+      ],
+      "magic": {
+        "charge": 0,
+        "progress": 6,
+        "cooldownTicks": 0,
+        "shield": false
+      },
+      "bodies": [
+        {
+          "id": 14,
+          "kind": "O",
+          "pos": {
+            "x": 0.0,
+            "y": 1.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        },
+        {
+          "id": 15,
+          "kind": "T",
+          "pos": {
+            "x": 0.5,
+            "y": 8.0,
+            "z": 0
+          },
+          "rot": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "tick": 1200,
+      "type": "land",
+      "from": 0
+    },
+    {
+      "tick": 1200,
+      "type": "charge",
+      "from": 0
+    },
+    {
+      "tick": 1201,
+      "type": "cast",
+      "from": 1,
+      "to": 3,
+      "side": "dark",
+      "character": "pablo"
+    },
+    {
+      "tick": 1201,
+      "type": "hit",
+      "from": 1,
+      "to": 3,
+      "side": "dark",
+      "character": "pablo"
+    },
+    {
+      "tick": 1202,
+      "type": "cast",
+      "from": 4,
+      "side": "light",
+      "character": "aurelio"
+    },
+    {
+      "tick": 1202,
+      "type": "blocked",
+      "from": 2,
+      "to": 5,
+      "side": "dark",
+      "character": "frederico"
+    },
+    {
+      "tick": 1203,
+      "type": "lost",
+      "from": 6
+    }
+  ]
+}
