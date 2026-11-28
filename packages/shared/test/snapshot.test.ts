@@ -126,7 +126,9 @@ describe('Emilson: Copiloto Heuristico', () => {
     const pos = plate.translation();
     plate.setTranslation({ x: pos.x, y: pos.y + 2, z: pos.z }, true);
     m.step();
-    const top = m.towerHeight(s);
+    // #82: a placa erguida fica no ar, sem apoio, e towerHeight nao a conta mais. O que o teste
+    // mede e o topo da placa, onde a dica nova tem de encostar.
+    const top = Math.max(...m.cellCenters(plate).map((c) => c.y)) + 0.5;
     expect(top - bottom(cached)).toBeGreaterThan(1);
     expect(m.snapshot(false).seats[0]!.placementHint).toBe(cached);
     m.push(0, { t: 'hold', slot: 0 });
