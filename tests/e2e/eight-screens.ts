@@ -27,6 +27,10 @@ const HOLD_BACK_M = 6;
 /** Teto de cada espera por estado. Passou disso, e falha (nunca "segue assim mesmo"). */
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 60_000);
 const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 240_000);
+/** PHYSICS.tickHz (o "." de @septower/shared carrega o Rapier; aqui so tipos). */
+const TICK_HZ = 120;
+/** Queda acima disto so com SOLTAR (hardDropSpeed 30 m/s; a mais rapida sem ele: 2 x 1,15 x 1,25 x 3 soft = 8,6). */
+const HARD_MIN_MS = 15;
 // Quem lanca o que: Rogerio light (linha-guia na propria torre), Nelcael dark (CORS no alvo).
 const LIGHT: CharacterId = 'rogerio';
 const DARK: CharacterId = 'nelcael';
@@ -111,14 +115,28 @@ function events(arena: Screen, from = 0): GameEvent[] {
   }
   return evs;
 }
+/** Pior queda (m/s) do corpo `id` da vaga `seat` entre snapshots da arena a partir de `from`, ate o tick `until`. */
+function maxFall(arena: Screen, from: number, seat: number, id: number, untilTick: number): number {
+  let prev: { tick: number; y: number } | undefined;
+  let max = 0;
+  for (let i = from; i < arena.msgs.length; i++) {
+    const m = arena.msgs[i]!;
+    if (m.t !== 'snapshot' || m.snap.tick > untilTick) continue;
+    const b = m.snap.seats.find((s) => s.index === seat)?.bodies.find((x) => x.id === id);
+    if (!b) continue;
+    if (prev && m.snap.tick > prev.tick) max = Math.max(max, ((prev.y - b.pos.y) / (m.snap.tick - prev.tick)) * TICK_HZ);
+    prev = { tick: m.snap.tick, y: b.pos.y };
+  }
+  return max;
+}
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const screens: Screen[] = [];
 let exitCode = 0;
 try {
   // 1) Arena cria a sala.
-  const arenaCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
-  // shortcut: 1920x1080 (TV Full HD). Em 1280x720 o lobby com 7 jogadores empurra o Iniciar para fora da tela (bug achado neste E2E, fora do escopo daqui).
+  // 1280x720 (TV HD): o Iniciar com 7 jogadores tem de caber (corrigido no #19).
+  const arenaCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const arenaPage = await arenaCtx.newPage();
   const arena = watch('arena', arenaPage);
   screens.push(arena);
@@ -226,10 +244,11 @@ try {
     await page.mouse.down();
     await page.mouse.up();
   }
-  async function play(p: (typeof phones)[number]): Promise<number> {
+  async function play(p: (typeof phones)[number]): Promise<{ drops: number; fastest: number }> {
     const me = matchOf.get(p.character)!;
     const caster = p.character === LIGHT || p.character === DARK;
     let drops = 0;
+    let fastest = 0;
     // A partida pode acabar entre a leitura do estado e o toque: o botao some com a tela de resultado.
     const press = (sel: string) => Promise.race([
       p.page.click(sel).then(() => true),
@@ -278,19 +297,27 @@ try {
       for (let k = 0; k < Math.abs(mv) && moved; k++) moved = await press(`#pad-move button[data-action="${mv < 0 ? 'left' : 'right'}"]`);
       if (!moved) break;
       const mark = arena.msgs.length;
+      // Peca ativa = ultimo corpo da vaga (a ponte de Pablo, se houver, vem depois dela).
+      const mine = lastOf(arena.msgs, 'snapshot')?.snap.seats.find((s) => s.index === me);
+      const active = mine?.bodies[mine.bodies.length - 1 - (mine.effects.some((e) => e.id === 'bridge') ? 1 : 0)]?.id;
       if (!(await press('#pad-act button[data-action="hard"]'))) break;
       drops++;
       // Pouso ou perda desta peca, visto pela arena; ou o fim da partida.
       await until(arena, `pouso de ${p.name}`, (m) => over() || events(arena, mark).some((e) => (e.type === 'land' || e.type === 'lost') && e.from === me), WAIT_MS)
         .catch((e) => { if (!over()) throw e; });
+      // Prova de que o SOLTAR do celular chegou ao jogo: sem ele a peca cai sozinha e o E2E passaria igual.
+      const land = events(arena, mark).find((e) => e.type === 'land' && e.from === me);
+      if (land && active !== undefined) fastest = Math.max(fastest, maxFall(arena, mark, me, active, land.tick));
     }
-    return drops;
+    return { drops, fastest };
   }
-  const drops = await Promise.race([
+  const played = await Promise.race([
     Promise.all(phones.map((p) => play(p))),
     new Promise<never>((_, fail) => setTimeout(() => fail(new Error(`partida nao acabou em ${MATCH_MS} ms`)), MATCH_MS)),
   ]);
   const matchMs = Date.now() - startAt;
+  const drops = played.map((r) => r.drops);
+  for (const [i, r] of played.entries()) check(r.fastest > HARD_MIN_MS, `${phones[i]!.name}: SOLTAR chegou ao jogo (queda mais rapida ${r.fastest.toFixed(1)} m/s > ${HARD_MIN_MS})`);
   log(`partida acabou em ${(matchMs / 1000).toFixed(1)} s; solturas por celular: ${drops.join(',')}`);
 
   // 6) Magia vista na arena (evento e HUD) e no celular alvo.
