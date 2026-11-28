@@ -21,7 +21,7 @@ function hull(ps: P2[]): P2[] {
 
 /**
  * Maior |x| e |z| locais (centro de celula + CUBE_REACH) de um bloco pousado acima do topo do pedestal.
- * FRIDAY_18H (vento x2, 3D) no episodio 1 (vento 1.5 por celula): o vento mais forte das regras.
+ * FRIDAY_18H (vento x1,25, 3D) no episodio 1 (vento 1,875 por celula). Desde o R5 o vento mais forte e o do STAFF (x1,5 = 2,25).
  * So conta bloco parado (|v| <= 0.05 m/s) por 1 s seguido, ou seja, a torre.
  * Cada peca anda k celulas para a direita ou esquerda (k = 0..6) e cai com hard drop.
  */
