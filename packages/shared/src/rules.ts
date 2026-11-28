@@ -36,19 +36,6 @@ export const EPISODES: Readonly<Record<EpisodeId, Episode>> = {
   4: { id: 4, names: { arcane: 'Vortice Astral', vek: 'Tempestade de Webhooks' }, windForcePerCell: 0.5, frictionMul: 1 },
 };
 
-export interface ModeRules {
-  id: ModeId;
-  goalHeight: number;
-  finishHoldSeconds: number;
-  lives: number;
-}
-
-export const MODES: Readonly<Record<ModeId, ModeRules>> = {
-  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity },
-  SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3 },
-  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1 },
-};
-
 /** Economia de magia (docs/0002 secao 3). */
 export const MAGIC = {
   /** Pousos (sem os que caem no abismo) para ganhar 1 carga. */
@@ -57,3 +44,24 @@ export const MAGIC = {
   /** Depois do uso, pousos nao contam por este tempo. */
   cooldownSeconds: 20,
 } as const;
+
+export interface ModeRules {
+  id: ModeId;
+  goalHeight: number;
+  finishHoldSeconds: number;
+  lives: number;
+  /** Cargas de magia no inicio da partida (0..MAGIC.maxCharges). */
+  startCharges: number;
+  /** Quanto cada pouso soma ao progresso da carga (carga cheia = MAGIC.piecesPerCharge). */
+  chargePerLand: number;
+  /** Recarga depois do uso, em s; pousos nao contam neste tempo. */
+  magicCooldownSeconds: number;
+}
+
+export const MODES: Readonly<Record<ModeId, ModeRules>> = {
+  // RACE dura ~13 s: com 20 s de recarga cada jogador lancava ~1 magia (auditoria r4).
+  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 3, magicCooldownSeconds: 2 },
+  SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds },
+  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds },
+};
+
