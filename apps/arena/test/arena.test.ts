@@ -5,7 +5,7 @@ import { ARC_STEP_DEG, arcLayout, frameCamera } from '../src/layout.js';
 import { SnapshotBuffer, nlerpQuat, tickAlpha } from '../src/interp.js';
 import { GROUP_OF, InstanceBatch, KIND_COLOR, STRESS_COLOR, collectStress, collectTints, fillInstances, indexBodies, isJump } from '../src/instances.js';
 import { effectVisual } from '../src/look.js';
-import { react, wonNow, type JuiceSink } from '../src/juice.js';
+import { HudFeedback, react, wonNow, type JuiceSink } from '../src/juice.js';
 import { cueEvents, FIXTURE, shapesOf, towerize } from '../src/demo.js';
 import { PHYSICS, PIECE_CELLS } from '../src/shared.js';
 
@@ -200,6 +200,20 @@ describe('efeitos', () => {
 });
 
 describe('eventos -> resposta (espiao no lugar do renderer)', () => {
+  it('um quadro lento ou uma perda não consome o nome do lançador antes de o alvo vê-lo', () => {
+    const hud = new HudFeedback();
+    hud.push(2, 'hit', 'nelcael', 1600);
+    hud.push(2, 'lost', null, 600);
+    expect(hud.paint(1, 2500)).toBeUndefined();
+    expect(hud.paint(2, 2500)).toMatchObject({ magic: { kind: 'hit', by: 'nelcael' }, loss: { duration: 600 } });
+    expect(hud.paint(2, 3100)?.loss).toBeUndefined();
+    expect(hud.paint(2, 4099)?.magic?.by).toBe('nelcael');
+    expect(hud.paint(2, 4100)).toBeUndefined();
+    hud.push(2, 'blocked', 'fernando', 1600);
+    hud.clear();
+    expect(hud.paint(2, 4101)).toBeUndefined();
+  });
+
   const spy = () => {
     const calls: string[] = [];
     const sink: JuiceSink = {

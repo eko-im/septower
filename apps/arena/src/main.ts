@@ -48,6 +48,7 @@ function applyRoom(next: RoomState): void {
   // Outra sala pode estar na mesma fase e recomecar os ticks: nao reaproveite o snapshot anterior.
   if (room?.code !== next.code || (room?.phase !== next.phase && next.phase !== 'results')) {
     arena.reset();
+    hud.reset();
     results = null;
   }
   room = next;
