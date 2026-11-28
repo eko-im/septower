@@ -234,16 +234,21 @@ try {
   await arenaPage.screenshot({ path: join(out, 'arena-match.png') });
 
   // Vigias de magia, ligados antes de qualquer lance.
-  // HUD: um MutationObserver grava todo texto de "atingido por" que a arena escreveu. No swiftshader do CI
+  // HUD: observa o destaque na vaga visivel do alvo, sem confundir raio com escudo. No swiftshader do CI
   // um quadro pode levar mais que os 1,6 s do destaque; o observador nao perde o quadro que o mostrou.
-  await arenaPage.evaluate(() => {
-    const seen: string[] = ((window as any).__hitby = []);
+  const targetHitTexts = await arenaPage.evaluateHandle((targetCharacter: string) => {
+    const seen: string[] = [];
     new MutationObserver(() => {
-      for (const e of document.querySelectorAll('.hud .seat.hit .hitby')) if (e.textContent) seen.push(e.textContent);
+      for (const seat of document.querySelectorAll('.hud .seat.hit')) {
+        if (!seat.checkVisibility() || seat.querySelector('.char')?.textContent?.toLowerCase() !== targetCharacter) continue;
+        const text = seat.querySelector('.hitby')?.textContent;
+        if (text && text !== seen.at(-1)) seen.push(text);
+      }
     }).observe(document.querySelector('.hud')!, { subtree: true, childList: true, characterData: true, attributes: true });
-  });
-  const hitOnArena = arenaPage.waitForFunction((who: string) => ((window as any).__hitby as string[]).some((t) => t.includes(who)),
-    'Nelcael', { timeout: MATCH_MS, polling: 250 }).then(() => true, () => false);
+    return seen;
+  }, TARGET);
+  const hitOnArena = arenaPage.waitForFunction((seen: string[]) => seen.includes('⚡ Nelcael'),
+    targetHitTexts, { timeout: MATCH_MS, polling: 250 }).then(() => true, () => false);
   const target = phones.find((p) => p.character === TARGET)!;
   const lightPhone = phones.find((p) => p.character === LIGHT)!;
   const corsOnTarget = target.page.waitForSelector('#status [data-lock="cors"]', { timeout: MATCH_MS }).then(() => true, () => false);
@@ -352,7 +357,7 @@ try {
   if (!hudHit && dark) {
     // Diagnostico: o que mais aconteceu na vaga alvo nos 1,6 s do destaque (um flash de perda troca o do raio).
     const near = evs.filter((e) => (e.from === dark.to || e.to === dark.to) && e.tick >= dark.tick && e.tick <= dark.tick + 192);
-    log(`vaga alvo depois do hit (tick ${dark.tick}): ${near.map((e) => `${e.type}@+${e.tick - dark.tick}`).join(' ')}; HUD viu: ${JSON.stringify(await arenaPage.evaluate(() => (window as any).__hitby))}`);
+    log(`vaga alvo depois do hit (tick ${dark.tick}): ${near.map((e) => `${e.type}@+${e.tick - dark.tick}`).join(' ')}; HUD do alvo viu: ${JSON.stringify(await targetHitTexts.jsonValue())}`);
     const t = await arenaPage.evaluate(() => ({ hitAt: (window as any).__hitAt, longFrames: (window as any).__longFrames }));
     log(`arena: hit recebido em ${JSON.stringify(t.hitAt)} ms; quadros > 1 s [inicio, duracao]: ${JSON.stringify(t.longFrames)}`);
   }
@@ -366,7 +371,11 @@ try {
   const res = resultsOf(arena)!;
   check(res.winner !== null, `ha vencedor: ${res.winner} (${title})`);
   const winnerRow = res.rows.find((r: ResultRow) => r.matchIndex === res.winner);
+  check(winnerRow?.finished === true && winnerRow.height >= GOAL, `vencedor terminou a RACE acima da meta de ${GOAL} m: ${winnerRow?.height} m`);
   check(!!winnerRow && title === `${winnerRow.name} venceu!`, `titulo da arena bate com o vencedor: "${title}"`);
+  const expectedNames = JSON.stringify(phones.map((_, i) => `P${i + 1}`));
+  const arenaNames = await arenaPage.locator('.results tr td:nth-child(2):visible').allInnerTexts();
+  check(JSON.stringify(arenaNames.sort()) === expectedNames, `arena: placar mostra os sete jogadores (${arenaNames.join(', ')})`);
   const arenaSeats = JSON.stringify(roomOf(arena)!.seats);
   for (const p of phones) {
     await p.page.waitForSelector('#s-results:not([hidden]) #rows li.win');
@@ -374,6 +383,9 @@ try {
     const r = resultsOf(p);
     check(r?.winner === res.winner && !!win?.startsWith(`${winnerRow?.name} `), `${p.name}: mesmo vencedor (${win})`);
     check(JSON.stringify(roomOf(p)?.seats) === arenaSeats, `${p.name}: mesma lista de vagas que a arena`);
+    const rows: string[] = await p.page.locator('#rows li:visible').allInnerTexts();
+    const names = rows.map((row) => row.split(' - ', 1)[0]!).sort();
+    check(JSON.stringify(names) === expectedNames, `${p.name}: placar mostra os sete jogadores (${names.join(', ')})`);
     await p.page.screenshot({ path: join(out, `${p.name.replace(':', '-')}-results.png`) });
   }
 
