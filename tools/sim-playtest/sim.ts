@@ -98,7 +98,7 @@ const qrot = (q: { x: number; y: number; z: number; w: number }, v: { x: number;
 };
 
 /** O que a TV mostra: ultimo snapshot e as formas dos corpos. */
-class Tv {
+export class Tv {
   snap: MatchSnapshot | null = null;
   readonly shapes = new Map<number, readonly Cell[]>();
   /** Por vaga: ids vistos que ainda nao pousaram. Cada evento `land` pousa o mais velho (1 peca ativa por vez). */
@@ -126,8 +126,14 @@ class Tv {
 
 const range = (rng: Rng, [a, b]: [number, number]) => a + rng.int(b - a + 1);
 
+/** Gente mira no lider: o alvo valido mais alto que a TV mostra. null sem alvo. */
+export function darkTarget(targets: readonly number[], snap: MatchSnapshot | null): number | null {
+  if (targets.length === 0) return null;
+  return snap ? [...targets].sort((a, b) => (snap.seats[b]?.height ?? 0) - (snap.seats[a]?.height ?? 0))[0]! : targets[0]!;
+}
+
 /** Uma "pessoa": ve peca nova, reage, gira, anda, solta; erra, se distrai, lanca magia com atraso. */
-class Person {
+export class Person {
   self: SelfSnapshot | null = null;
   stop = false;
   taps = 0; misplays = 0; idles = 0;
@@ -141,11 +147,14 @@ class Person {
 
   /** Um polegar so: magia e movimento passam pela mesma fila, entao o teto de toques vale para os dois. */
   private queue: Promise<void> = Promise.resolve();
-  private tap(cmd: unknown): Promise<void> {
+  /** `cmd` como funcao: resolvida na hora do toque (o alvo da magia sai do `self` mais novo, nao do de quando entrou na fila). */
+  tap(cmd: unknown): Promise<void> {
     const run = async () => {
       const wait = this.lastTap + 1000 / this.p.tapsPerSec - performance.now();
       if (wait > 0) await sleep(wait);
-      this.c.send({ t: 'cmd', cmd });
+      const c = typeof cmd === 'function' ? (cmd as () => unknown)() : cmd;
+      if (c === null || this.stop) return;
+      this.c.send({ t: 'cmd', cmd: c });
       this.lastTap = performance.now();
       this.taps++;
     };
@@ -161,16 +170,18 @@ class Person {
     void sleep(range(this.rng, this.p.castMs)).then(() => this.cast());
   }
 
-  private cast(): void {
+  cast(): void {
     this.casting = false;
     const s = this.self;
     if (this.stop || !s || s.magic.charge < 1) return;
     const darkOnly = s.character === 'suleiman';
     if ((darkOnly || this.rng.next() < this.p.darkShare) && s.targets.length > 0) {
-      // Gente mira no lider: o alvo mais alto que a TV mostra.
-      const snap = this.tv.snap;
-      const t = snap ? [...s.targets].sort((a, b) => (snap.seats[b]?.height ?? 0) - (snap.seats[a]?.height ?? 0))[0]! : s.targets[0]!;
-      void this.tap({ t: 'magic', side: 'dark', target: t });
+      // O toque pode esperar na fila do polegar; o alvo sai do `self` mais novo, como o celular,
+      // que so mostra alvos validos. Sem alvo valido na hora: a pessoa nao lanca.
+      void this.tap(() => {
+        const t = darkTarget(this.self?.targets ?? [], this.tv.snap);
+        return t === null ? null : { t: 'magic', side: 'dark', target: t };
+      });
     } else if (!darkOnly) void this.tap({ t: 'magic', side: 'light' });
   }
 

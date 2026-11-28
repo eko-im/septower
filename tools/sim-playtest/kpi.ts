@@ -3,7 +3,8 @@
 import type { CharacterId } from '@septower/shared';
 import type { SimResult } from './sim.js';
 
-export type Verdict = 'pass' | 'fail' | 'info' | 'n/a';
+// `warn`: medida so consultiva (nunca reprova). O p99 do tick depende da carga do host, entao nao e gate.
+export type Verdict = 'pass' | 'fail' | 'warn' | 'info' | 'n/a';
 export interface Kpi { id: string; value: number | null; target: string; verdict: Verdict }
 
 const within = (v: number | null, lo: number, hi: number): Verdict => (v === null ? 'fail' : v >= lo && v <= hi ? 'pass' : 'fail');
@@ -51,7 +52,8 @@ export function runKpis(r: SimResult): Kpi[] {
     { id: 'lockedMaxPct', value: locked, target: `<= ${TARGETS.lockedPct}%`, verdict: atMost(locked, TARGETS.lockedPct) },
     { id: 'latencyP50Ms', value: r.latencyMs.p50, target: `<= ${TARGETS.latencyMs} ms`, verdict: r.latencyMs.n ? atMost(r.latencyMs.p50, TARGETS.latencyMs) : 'fail' },
     { id: 'latencyP99Ms', value: r.latencyMs.p99, target: `<= ${TARGETS.latencyMs} ms`, verdict: r.latencyMs.n ? atMost(r.latencyMs.p99, TARGETS.latencyMs) : 'fail' },
-    { id: 'tickP99Ms', value: r.tickP99Ms, target: `< ${tickBar.toFixed(2)} ms`, verdict: r.tickP99Ms < tickBar ? 'pass' : 'fail' },
+    // Consultivo: host carregado (CI, matriz em paralelo) estoura o p99 sem defeito no jogo. Gate de perf e o staff-perf.test.
+    { id: 'tickP99Ms', value: r.tickP99Ms, target: `< ${tickBar.toFixed(2)} ms (consultivo)`, verdict: r.tickP99Ms < tickBar ? 'pass' : 'warn' },
     { id: 'errors', value: errs, target: '0', verdict: errs === 0 ? 'pass' : 'fail' },
   ];
 }
@@ -77,7 +79,7 @@ export function winRatios(rs: SimResult[]): { character: CharacterId; played: nu
   }).sort((a, b) => b.ratio - a.ratio);
 }
 
-const cell = (k: Kpi) => (k.value === null ? '-' : String(k.value)) + (k.verdict === 'fail' ? ' ❌' : k.verdict === 'pass' ? ' ✅' : '');
+const cell = (k: Kpi) => (k.value === null ? '-' : String(k.value)) + (k.verdict === 'fail' ? ' ❌' : k.verdict === 'pass' ? ' ✅' : k.verdict === 'warn' ? ' ⚠️' : '');
 
 export function markdown(rs: SimResult[]): string {
   if (rs.length === 0) return '(nenhuma partida)';
@@ -86,7 +88,7 @@ export function markdown(rs: SimResult[]): string {
   out.push(`| meta | ${runKpis(rs[0]!).map((k) => k.target).join(' | ')} |`);
   for (const r of rs) out.push(`| ${r.label} | ${runKpis(r).map(cell).join(' | ')} |`);
   const tally = ids.map((id) => {
-    const ks = rs.map((r) => runKpis(r).find((k) => k.id === id)!).filter((k) => k.verdict === 'pass' || k.verdict === 'fail');
+    const ks = rs.map((r) => runKpis(r).find((k) => k.id === id)!).filter((k) => k.verdict === 'pass' || k.verdict === 'fail' || k.verdict === 'warn');
     return ks.length ? `${ks.filter((k) => k.verdict === 'pass').length}/${ks.length}` : '-';
   });
   out.push(`| **pass** | ${tally.join(' | ')} |`);

@@ -18,6 +18,8 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     expect(r.errors).toEqual({});
     expect(r.exceptions).toEqual([]);
     expect(runKpis(r).map((k) => k.id)).toContain('castsPerPlayer');
+    // p99 do tick e consultivo: host carregado nao pode deixar o CI vermelho.
+    expect(verdict(r, 'tickP99Ms')).not.toBe('fail');
   }, 90_000);
 
   it('quebra de proposito: ninguem lanca, casts vai a 0 e o KPI reprova', async () => {
