@@ -335,6 +335,12 @@ describe('servidor: limites e ciclo de vida', () => {
     expect((await httpGet(s.port, '/outra')).status).toBe(404);
   });
 
+  it('HTTP: /healthz responde 200 ok (checagem do host em producao)', async () => {
+    const s = await boot();
+    expect(await httpGet(s.port, '/healthz')).toEqual({ status: 200, body: 'ok\n' });
+    expect((await httpGet(s.port, '/healthz?x=1')).status).toBe(200);
+  });
+
   it('teto de salas: create alem de maxRooms recebe server_full (review #3: DoS de CPU)', async () => {
     const s = await boot({ maxRooms: 2 });
     for (let i = 0; i < 2; i++) {

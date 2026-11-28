@@ -1,0 +1,64 @@
+name: deploy
+
+# image: constroi a imagem de producao e roda a fumaca (/healthz + /ws ate um snapshot).
+# fly: na main, publica no Fly.io (gru, 1 maquina). Sem o secret FLY_API_TOKEN, pula sem falhar.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - fly.toml
+      - .github/workflows/deploy.yml
+      - apps/server/**
+      - packages/shared/**
+      - package-lock.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t septower:ci .
+      - name: smoke no container
+        run: |
+          docker run -d --name sp -p 8080:8080 -e PUBLIC_URL=https://septower.example septower:ci
+          for i in $(seq 1 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' sp)" = healthy ] && break; sleep 2; done
+          docker inspect -f 'health={{.State.Health.Status}} user={{.Config.User}}' sp
+          docker cp apps/server/scripts/smoke.mjs sp:/app/smoke.mjs
+          docker exec sp node /app/smoke.mjs http://127.0.0.1:8080
+          docker stats --no-stream --format 'mem={{.MemUsage}}' sp
+      - if: failure()
+        run: docker logs sp || true
+
+  fly:
+    needs: image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: fly-production
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - name: sem FLY_API_TOKEN, pula
+        if: env.FLY_API_TOKEN == ''
+        run: echo "::notice::FLY_API_TOKEN ausente; deploy pulado."
+      - if: env.FLY_API_TOKEN != ''
+        uses: actions/checkout@v4
+      - if: env.FLY_API_TOKEN != ''
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1
+      # --ha=false: uma maquina so (as salas ficam na memoria de um processo).
+      - if: env.FLY_API_TOKEN != ''
+        run: flyctl deploy --remote-only --ha=false
+      - if: env.FLY_API_TOKEN != ''
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors https://septower.fly.dev/healthz

@@ -1,0 +1,46 @@
+# Producao do septower no Fly.io, regiao gru (Sao Paulo).
+# UMA maquina: as salas vivem na memoria do processo. Nao escale para 2+.
+# Primeiro deploy (uma vez): fly apps create <nome>; troque `app` e PUBLIC_URL se o nome mudar.
+app = "septower"
+primary_region = "gru"
+kill_signal = "SIGTERM"
+kill_timeout = 10
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  HOST = "0.0.0.0"
+  # Base do QR que os celulares abrem. HTTPS do proprio Fly.
+  PUBLIC_URL = "https://septower.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Para a maquina so sem conexoes abertas (um WebSocket conta como conexao).
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 100
+    hard_limit = 200
+
+  [http_service.http_options]
+    # WebSocket parado no lobby nao cai antes de 10 min.
+    idle_timeout = 600
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+    [http_service.checks.headers]
+      X-Forwarded-Proto = "https"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
