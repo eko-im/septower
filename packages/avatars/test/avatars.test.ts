@@ -1,5 +1,5 @@
 // Os 10 bonequinhos montam sem erro no NullEngine (sem GPU), cada um com silhueta, cor e acessorios proprios.
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 import { Mesh, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { ROSTER } from '../../shared/src/roster.js';
 import { CHARACTER_COLOR } from '../../../apps/arena/src/look.js';
@@ -221,7 +221,8 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
     expect(lum(AVATARS.lauma.hair), 'cabelo escuro').toBeLessThan(0.2);
     const figure = buildAvatar(scene, 'lauma', mats);
     try {
-      const band = figure.props.get('chevron-knit')![0]!;
+      const band = figure.props.get('chevron-knit')?.[0];
+      assert.isDefined(band, 'Lauma: a malha 3D precisa conter as faixas em V');
       const xyz = band.getVerticesData('position')!, colors = band.getVerticesData('color')!;
       for (const stripe of Object.values(KNIT_STRIPES)) {
         const [r, g, b] = rgb(stripe), middle: number[] = [], sides: number[] = [];
