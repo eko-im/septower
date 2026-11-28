@@ -25,12 +25,21 @@ export interface ServerOptions {
   rateBurst?: number;
   ratePerSec?: number;
   botEveryTicks?: number;
+  /** Ritmo do bot em sala com humano (CA-04). Padrao 330 ticks = 2,75 s; so bots usam botEveryTicks. */
+  humanBotEveryTicks?: number;
   /** Replay local: fixa as pecas, o elenco e as decisoes dos bots; nunca vai pelo protocolo. */
   matchSeed?: number;
   /** So dev/E2E: meta de altura baixa para a partida acabar rapido. */
   devGoalHeight?: number;
   /** Teto de salas vivas: cada sala em jogo custa CPU no mesmo loop de 120 Hz. */
   maxRooms?: number;
+  /** Teto de salas vivas criadas pelo mesmo IP (CA-02): 8 abas de uma pessoa nao travam o servidor. */
+  maxRoomsPerIp?: number;
+  /**
+   * Cabecalho com o IP do cliente, posto pelo proxy (ex. fly-client-ip). So use atras de um proxy
+   * que sobrescreve o cabecalho: direto na internet ele e falsificavel. Sem isto: IP do socket.
+   */
+  clientIpHeader?: string;
   /** Chave do time: paginas e /ws exigem ?k= ou o cookie. Sem ela o site fica aberto (dev, CI). */
   accessKey?: string;
 }
@@ -196,6 +205,7 @@ interface Conn {
   ws: WebSocket;
   peer: Peer;
   room: Room | null;
+  ip: string;
   tokens: number;
   last: number;
 }
@@ -206,12 +216,15 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   }
   await initPhysics();
   const maxRooms = o.maxRooms ?? 8;
+  const maxRoomsPerIp = o.maxRoomsPerIp ?? 2;
   const roomIdleMs = o.roomIdleMs ?? 10 * 60_000;
   const burst = o.rateBurst ?? 60;
   const perSec = o.ratePerSec ?? 40;
   const dirs = { arena: resolve(o.staticDirs.arena), play: resolve(o.staticDirs.play) };
 
   const rooms = new Map<string, Room>();
+  /** Codigo da sala -> IP de quem criou (teto por IP). */
+  const roomIp = new Map<string, string>();
   /** seatToken -> sala + vaga. O token so existe aqui e no celular dono dele. */
   const seatTokens = new Map<string, { room: Room; seat: number }>();
   const scheduler = new TickScheduler();
@@ -270,16 +283,22 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws));
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req)));
   });
 
-  function onConnection(ws: WebSocket): void {
+  function clientIp(req: IncomingMessage): string {
+    const h = o.clientIpHeader ? req.headers[o.clientIpHeader.toLowerCase()] : undefined;
+    const v = Array.isArray(h) ? h[0] : h;
+    return v?.trim() || req.socket.remoteAddress || '?';
+  }
+
+  function onConnection(ws: WebSocket, ip: string): void {
     const peer: Peer = {
       send: (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
       sendRaw: (d: string) => { if (ws.readyState === ws.OPEN) ws.send(d); },
       close: (code, reason) => ws.close(code, reason),
     };
-    const conn: Conn = { ws, peer, room: null, tokens: burst, last: performance.now() };
+    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: performance.now() };
     ws.on('message', (data, isBinary) => {
       const now = performance.now();
       conn.tokens = Math.min(burst, conn.tokens + ((now - conn.last) / 1000) * perSec);
@@ -301,15 +320,20 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       case 'create': {
         if (conn.room) return 'wrong_phase';
         if (rooms.size >= maxRooms) return 'server_full';
+        let mine = 0;
+        for (const ip of roomIp.values()) if (ip === conn.ip) mine++;
+        if (mine >= maxRoomsPerIp) return 'server_full';
         const base = publicBase ?? lanUrl(port);
         const room = new Room(newRoomCode((c) => rooms.has(c)), {
           // O QR leva a chave: o celular entra como hoje, quem nao tem o link nao ve nada.
           joinUrl: `${base}/play/${accessKeyRaw ? `?k=${encodeURIComponent(accessKeyRaw)}` : ''}`,
           botEveryTicks: o.botEveryTicks ?? 90,
+          humanBotEveryTicks: o.humanBotEveryTicks ?? 330,
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
           ...(o.matchSeed !== undefined ? { matchSeed: o.matchSeed } : {}),
         });
         rooms.set(room.code, room);
+        roomIp.set(room.code, conn.ip);
         conn.room = room;
         room.addArena(peer);
         return null;
@@ -365,11 +389,14 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const [code, room] of rooms) {
-      if (room.connected > 0) { room.lastActive = now; continue; }
+      // CA-02: no lobby so celular conta; a TV aberta sozinha nao segura a sala para sempre.
+      const busy = room.phase === 'lobby' ? room.players > 0 : room.connected > 0;
+      if (busy) { room.lastActive = now; continue; }
       if (now - room.lastActive < roomIdleMs) continue;
       for (const t of room.tokens()) seatTokens.delete(t);
       room.dispose();
       rooms.delete(code);
+      roomIp.delete(code);
     }
   }, Math.min(30_000, Math.max(50, roomIdleMs / 4)));
 
