@@ -12,14 +12,13 @@ describe('7 bots com magia por 120 s', () => {
     const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'vek' });
     // Meta alta: ninguem termina e a partida roda os 120 s inteiros.
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
-    const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, rng: new Rng(1000 + i) }));
-    const every = 90; // botEveryTicks padrao do servidor
+    const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(1000 + i) })); // 90 = botEveryTicks padrao
     const locked = CAST.map(() => 0);
     const alive = CAST.map(() => 0);
     const times: number[] = [];
     let maxHistory = 0;
     for (let tick = 0; tick < 120 * S; tick++) {
-      for (const b of bots) if (m.tick % every === b.matchIndex % every) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);
+      for (const b of bots) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);
       const t0 = performance.now();
       m.step();
       times.push(performance.now() - t0);

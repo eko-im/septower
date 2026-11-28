@@ -29,7 +29,8 @@ describe('snapshot (review #2, #15, #25, #26)', () => {
     m.run(PHYSICS.tickHz * 3);
     const [a, ...rest] = m.snapshot().seats.map((s) => s.bodies.map((b) => b.pos.x));
     // Igual a menos de arredondamento: cada vaga roda com x absoluto diferente.
-    for (const xs of rest) xs.forEach((x, i) => expect(x).toBeCloseTo(a![i]!, 3));
+    // Medido ate 0,004 m de diferenca: o pouso agora assenta pela fisica e o x absoluto muda o arredondamento.
+    for (const xs of rest) xs.forEach((x, i) => expect(x).toBeCloseTo(a![i]!, 2));
     expect(a!.every((x) => Math.abs(x) < PHYSICS.pedestalHalfWidth + 1)).toBe(true);
     expect(m.seats[2]!.originX).toBe(2 * PHYSICS.seatSpacing);
     m.free();

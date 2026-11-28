@@ -7,6 +7,12 @@ export const PHYSICS = {
   gridStep: 0.5,
   /** Meia aresta usada nas consultas de colisao da peca ativa (folga p/ encostar de lado). */
   queryHalfExtent: 0.48,
+  /**
+   * Meia aresta lateral (x/z) da mesma consulta. Menor que a vertical: blocos pousados derivam
+   * alguns cm e, com 0.48, um vizinho 0.03 m fora da grade travava a peca no ar ao passar
+   * do lado (medido: L parou 1.2 m acima do pedestal e caiu solta).
+   */
+  querySideHalfExtent: 0.4,
   baseFallSpeed: 2.0,
   softDropMultiplier: 3,
   hardDropSpeed: 30,
