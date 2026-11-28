@@ -20,15 +20,16 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
   suleiman: {
     // "Ve 3 pecas na fila; blocos nos primeiros 3 m pesam +15%."
     passive: [m('suleiman').previewCount, m('suleiman').lowMassBelowY, up(m('suleiman').lowMassMul)],
-    supreme: [],
+    // "... vira um MEGA6, o monólito.": o 6 do nome sao os cubos da peca.
+    supreme: [PIECE_CELLS.MEGA6.length],
     // "Pecas descem 15% mais rapido."
     deficiency: [up(m('suleiman').fallSpeedMul)],
   },
   lauma: {
     // "Torre inclinada > 12 graus ganha amortecimento por 2 s."
     passive: [m('lauma').tiltGuard!.maxTiltDeg, m('lauma').tiltGuard!.seconds],
-    // "Solda os 3 ultimos blocos ou trava a rotacao dos 2 lideres."
-    // A magia dark acerta 1 alvo so (sim.ts dark 'lauma', fixo no codigo): o texto diz 2.
+    // "Solda os 3 últimos blocos ou trava o giro de 1 líder."
+    // A magia dark acerta 1 alvo so (sim.ts dark 'lauma', fixo no codigo).
     supreme: [SUPREME.lauma.weldCount, 1],
     // "Duas magias em < 8 s invertem esquerda/direita por 2 s."
     deficiency: [m('lauma').contextSwitch!.windowSeconds, m('lauma').contextSwitch!.seconds],
@@ -113,7 +114,6 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
  */
 /** chave -> posicao do numero divergente; os outros numeros do texto seguem conferidos. */
 const KNOWN_MISMATCH = new Map<string, number>([
-  ['lauma.supreme', 1], // "2 lideres": a magia dark acerta 1 alvo so
 ]);
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */
