@@ -27,7 +27,9 @@ const MATCH_SEED = process.env.E2E_SEED ?? '42';
 const HOLD_BACK_M = 6;
 /** Teto de cada espera por estado. Passou disso, e falha (nunca "segue assim mesmo"). */
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 60_000);
-// Medido em 8 runs locais: 78 a 176 s (pior antes do ritmo pos-lance: 234 s). 360 s da folga sem estourar os 12 min do job.
+// Partida no CI (log "partida acabou em"), #64: antes, 16 runs verdes de 29,9 a 257,1 s e 1 estouro dos 360 s;
+// com o Copiloto do Emilson e a espera que acorda pelo fim, 45,2 / 48,4 / 60,9 s (3 runs do PR #70).
+// 360 s ficam como estao (ordem do review do #63), sem estourar os 12 min do job.
 const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 360_000);
 /** PHYSICS.tickHz (o "." de @septower/shared carrega o Rapier; aqui so tipos). */
 const TICK_HZ = 120;
