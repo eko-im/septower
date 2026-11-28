@@ -3,12 +3,12 @@ import { MAX_SEATS, PHYSICS } from './constants.js';
 import { PIECE_CELLS, PieceBag, rotateCells, type Cell, type PieceKind } from './pieces.js';
 import type { Command } from './protocol.js';
 import { Rng } from './rng.js';
-import { resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
+import { SUPREME, resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
 import {
-  DIFFICULTIES, EPISODES, MODES,
+  DIFFICULTIES, EPISODES, MAGIC, MODES,
   type Difficulty, type DifficultyId, type Episode, type EpisodeId, type ModeId, type ModeRules, type ThemeId,
 } from './rules.js';
-import type { BodyShape, BodySnapshot, EffectFlag, MatchSnapshot, SeatSnapshot } from './view.js';
+import type { BodyShape, BodySnapshot, EffectFlag, EffectId, GameEvent, MatchSnapshot, SeatSnapshot } from './view.js';
 
 let ready: Promise<void> | null = null;
 /** Carrega o WASM do Rapier (build deterministico) uma vez. */
@@ -36,7 +36,26 @@ interface ActivePiece {
   penalized: boolean;
   /** Frederico: ticks em que o hard drop desta peca e ignorado. */
   hardLockTicks: number;
+  /** Aurelio dark: pousa com atrito baixo. */
+  jelly: boolean;
 }
+
+type Vec = { x: number; y: number; z: number };
+type Quat = { x: number; y: number; z: number; w: number };
+interface Pose { body: RAPIER.RigidBody; pos: Vec; rot: Quat }
+
+const qmul = (a: Quat, b: Quat): Quat => ({
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+});
+const qconj = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+const qrot = (q: Quat, v: Vec): Vec => {
+  const r = qmul(qmul(q, { ...v, w: 0 }), qconj(q));
+  return { x: r.x, y: r.y, z: r.z };
+};
+const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
 
 export interface SeatState {
   readonly index: number;
@@ -64,6 +83,31 @@ export interface SeatState {
   tiltCooldown: number;
   /** Pablo: ticks restantes de tremor. */
   tremorTicks: number;
+  /** Magia (docs/0002 secao 3): carga guardada, pousos contados para a proxima, recarga em ticks. */
+  charge: number;
+  chargeProgress: number;
+  magicCooldown: number;
+  /** Efeitos com prazo, por id (ticks restantes). Vao para `effects` no snapshot. */
+  fx: Map<EffectId, number>;
+  /** Supremo que troca a proxima peca (Suleiman, Frederico). */
+  forcedNext: PieceKind | null;
+  /** Aurelio dark: a proxima peca nasce gelatina. */
+  jellyNext: boolean;
+  /** Aurelio light: blocos perdidos que ainda nao contam. */
+  gateLeft: number;
+  /** Rogerio: escudos contra magia dark. */
+  shields: number;
+  /** Tick da ultima magia dark recebida (Lauma). */
+  lastDark: number | null;
+  /** Nelcael light: viga fixa temporaria. */
+  bridge: RAPIER.RigidBody | null;
+  /** Fernando light: ultima posicao livre da peca durante o z-index. */
+  phaseClear: Vec | null;
+  /** Samuel: poses dos corpos pousados nos ultimos 3 s (1 entrada por tick). */
+  history: Pose[][];
+  /** Placar: supremos lancados e magias dark recebidas (sem as anuladas). */
+  casts: number;
+  hitsTaken: number;
 }
 
 export interface BodyView {
@@ -89,6 +133,10 @@ export class Match {
   private readonly cellShape: RAPIER.Cuboid;
   /** Aurelio: ticks restantes da marca de stress, por id de corpo. */
   private readonly stress = new Map<number, number>();
+  /** Eventos desde o ultimo snapshot() (review r3 #3). */
+  private events: GameEvent[] = [];
+  /** Ids de corpo teleportados desde o ultimo snapshot() (review r3 #7). */
+  private snapped = new Set<number>();
 
   constructor(readonly config: MatchConfig) {
     if (config.seats.length < 1 || config.seats.length > MAX_SEATS) {
@@ -126,6 +174,9 @@ export class Match {
       soft: false, hard: false, penaltyPiecesLeft: 0,
       finishTicks: 0, finished: false, eliminated: false,
       tiltTicks: 0, tiltCooldown: 0, tremorTicks: 0,
+      charge: 0, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
+      forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
+      bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
     };
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
     return seat;
@@ -165,6 +216,11 @@ export class Match {
   }
 
   private nextKind(seat: SeatState): PieceKind {
+    if (seat.forcedNext) {
+      const k = seat.forcedNext;
+      seat.forcedNext = null;
+      return k;
+    }
     const every = seat.mods.megaPieceEvery;
     if (every > 0 && (seat.piecesSpawned + 1) % every === 0) return 'MEGA6';
     seat.queue.push(seat.bag.next());
@@ -183,8 +239,17 @@ export class Match {
     if (penalized) seat.penaltyPiecesLeft--;
     const lock = seat.mods.hardDropLock;
     const hardLockTicks = lock && seat.piecesSpawned % lock.every === 0 ? Math.round(lock.seconds * PHYSICS.tickHz) : 0;
-    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks };
+    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, jelly: seat.jellyNext };
+    seat.jellyNext = false;
     this.buildColliders(seat.active);
+  }
+
+  /**
+   * Fernando light: peca em z-index vira sensor e nao empurra os blocos que atravessa.
+   * shortcut: peca nova que nasce por hold durante o z-index nao fica sensor; tratar se aparecer.
+   */
+  private phase(p: ActivePiece, on: boolean): void {
+    for (const c of p.colliders) c.setSensor(on);
   }
 
   private buildColliders(p: ActivePiece): void {
@@ -246,22 +311,28 @@ export class Match {
 
   private apply(seat: SeatState, cmd: Command): void {
     const p = seat.active;
-    if (!p || seat.lockedTicks > 0) return;
+    if (!p || seat.lockedTicks > 0 || seat.fx.has('status-modal')) return;
+    // CORS (Nelcael dark): metade dos ticks sem input e nenhuma magia.
+    if (seat.fx.has('cors') && (cmd.t === 'magic' || this.tick % 2 === 0)) return;
     switch (cmd.t) {
+      case 'magic': return this.magic(seat, cmd.side, cmd.target);
       case 'soft': seat.soft = cmd.on; return;
       case 'hard': if (p.hardLockTicks === 0) seat.hard = true; return;
       case 'hold': return this.hold(seat, cmd.slot);
       case 'move': {
         if (seat.cooldown > 0) return;
         const dz = this.difficulty.lockZ ? 0 : cmd.dz;
+        const dx = seat.fx.has('context-switch') ? -cmd.dx : cmd.dx;
         const t = p.body.translation();
-        const next = { x: t.x + cmd.dx * PHYSICS.gridStep, y: t.y, z: t.z + dz * PHYSICS.gridStep };
-        if (this.canPlace(p.cells, next, p.body)) p.body.setTranslation(next, true);
+        const next = { x: t.x + dx * PHYSICS.gridStep, y: t.y, z: t.z + dz * PHYSICS.gridStep };
+        const free = this.canPlace(p.cells, next, p.body);
+        if (free || seat.fx.has('z-index')) p.body.setTranslation(next, true);
+        if (free && seat.fx.has('z-index')) seat.phaseClear = next;
         seat.cooldown = this.cooldownTicks(seat);
         return;
       }
       case 'rotate': {
-        if (seat.cooldown > 0 || !this.difficulty.rotationAxes.includes(cmd.axis)) return;
+        if (seat.cooldown > 0 || !this.difficulty.rotationAxes.includes(cmd.axis) || seat.fx.has('rotation-lock')) return;
         p.rotations++;
         const limit = seat.mods.rotationRateLimit;
         if (limit > 0 && p.rotations > limit) {
@@ -272,6 +343,7 @@ export class Match {
         if (this.canPlace(cells, p.body.translation(), p.body)) {
           p.cells = cells;
           this.buildColliders(p);
+          if (seat.fx.has('z-index')) this.phase(p, true);
         }
         seat.cooldown = this.cooldownTicks(seat);
         return;
@@ -291,6 +363,7 @@ export class Match {
     if (!p || p.holdUsed || slot >= seat.holds.length) return;
     const stored = seat.holds[slot] ?? null;
     seat.holds[slot] = p.kind;
+    if (p.jelly) seat.jellyNext = true; // a gelatina do Aurelio segue para a peca que entra
     this.removeBody(p.body);
     seat.piecesSpawned--; // a troca nao conta como peca nova
     this.spawn(seat, stored ?? undefined);
@@ -314,11 +387,18 @@ export class Match {
       if (this.alignedToSupport(p, snap.tolerance)) frictionMul *= snap.frictionMul;
       else seat.tremorTicks = Math.round(snap.tremorSeconds * PHYSICS.tickHz);
     }
+    const friction = p.jelly ? SUPREME.aurelio.jellyFriction : PHYSICS.baseFriction * frictionMul;
     for (const c of p.colliders) {
       c.setDensity(density);
-      c.setFriction(PHYSICS.baseFriction * frictionMul);
+      c.setFriction(friction);
     }
     seat.landed.push(p.body);
+    this.events.push({ tick: this.tick, type: 'land', from: seat.index });
+    if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && ++seat.chargeProgress >= MAGIC.piecesPerCharge) {
+      seat.charge++;
+      seat.chargeProgress = 0;
+      this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
+    }
     seat.active = null;
     seat.hard = false;
     this.spawn(seat);
@@ -331,21 +411,27 @@ export class Match {
    * shortcut: ignora o giro do apoio; trocar por pose relativa completa se apoio girado contar.
    */
   private alignedToSupport(p: ActivePiece, tol: number): boolean {
+    const support = this.supportOf(p.body, p.cells);
+    if (!support) return true;
     const t = p.body.translation();
-    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const s = support.translation();
+    const off = (d: number) => Math.abs(d - Math.round(d / PHYSICS.gridStep) * PHYSICS.gridStep);
+    return off(t.x - s.x) <= tol && off(t.z - s.z) <= tol;
+  }
+
+  /** 1o corpo logo abaixo de uma celula (na ordem das celulas). Ignora o giro de `body`. */
+  private supportOf(body: RAPIER.RigidBody, cells: readonly Cell[]): RAPIER.RigidBody | null {
+    const t = body.translation();
     let support: RAPIER.RigidBody | null = null;
-    for (const [cx, cy, cz] of p.cells) {
+    for (const [cx, cy, cz] of cells) {
       this.world.intersectionsWithShape(
-        { x: t.x + cx, y: t.y + cy - 0.5, z: t.z + cz }, rot, this.cellShape,
+        { x: t.x + cx, y: t.y + cy - 0.5, z: t.z + cz }, IDENTITY, this.cellShape,
         (c) => { support = c.parent(); return support === null; },
-        undefined, undefined, undefined, p.body,
+        undefined, undefined, undefined, body,
       );
       if (support) break;
     }
-    if (!support) return true;
-    const s = (support as RAPIER.RigidBody).translation();
-    const off = (d: number) => Math.abs(d - Math.round(d / PHYSICS.gridStep) * PHYSICS.gridStep);
-    return off(t.x - s.x) <= tol && off(t.z - s.z) <= tol;
+    return support;
   }
 
   /** Lauma: liga/mantem/desliga o amortecimento da torre. */
@@ -394,8 +480,232 @@ export class Match {
     }
   }
 
+  private ticks(seconds: number): number {
+    return Math.round(seconds * PHYSICS.tickHz);
+  }
+
+  /** Conta os efeitos com prazo para baixo; ao vencer, desfaz o que precisa. */
+  private tickFx(seat: SeatState): void {
+    for (const [id, left] of seat.fx) {
+      if (left > 1) {
+        seat.fx.set(id, left - 1);
+        continue;
+      }
+      seat.fx.delete(id);
+      if (id === 'bridge' && seat.bridge) {
+        this.removeBody(seat.bridge);
+        seat.bridge = null;
+      }
+      const p = seat.active;
+      if (id === 'z-index' && p && seat.phaseClear && !this.canPlace(p.cells, p.body.translation(), p.body)) {
+        // Terminou dentro de outro bloco: volta para a ultima posicao livre.
+        p.body.setTranslation(seat.phaseClear, true);
+        this.teleported(p.body);
+      }
+      if (id === 'z-index') {
+        seat.phaseClear = null;
+        if (p) this.phase(p, false);
+      }
+    }
+  }
+
+  /**
+   * Supremo (docs/0002 secoes 3 e 4). Sem carga, alvo invalido ou metade inexistente:
+   * comando descartado e carga mantida (review #14).
+   */
+  private magic(seat: SeatState, side: 'light' | 'dark', target: number | undefined): void {
+    const id = seat.character;
+    if (!id || seat.charge < 1) return;
+    const ev = { tick: this.tick, from: seat.index, side, character: id };
+    if (side === 'light') {
+      if (id === 'suleiman') return; // so tem a metade dark
+      this.events.push({ ...ev, type: 'cast' });
+      this.light(seat, id);
+    } else {
+      if (target === undefined || !this.targetsOf(seat.index).includes(target)) return;
+      const t = this.seats[target]!;
+      this.events.push({ ...ev, type: 'cast', to: target });
+      if (t.shields > 0) {
+        t.shields--; // Rogerio: anula sem contar como magia recebida
+        this.events.push({ ...ev, type: 'blocked', to: target });
+      } else {
+        this.dark(t, id);
+        this.darkReceived(t);
+        t.hitsTaken++;
+        this.events.push({ ...ev, type: 'hit', to: target });
+      }
+    }
+    seat.charge--;
+    seat.casts++;
+    seat.chargeProgress = 0;
+    seat.magicCooldown = this.ticks(MAGIC.cooldownSeconds);
+  }
+
+  private light(seat: SeatState, id: Exclude<CharacterId, 'suleiman'>): void {
+    switch (id) {
+      case 'lauma': return this.weld(seat.landed.slice(-SUPREME.lauma.weldCount));
+      case 'emilson': {
+        let worst: RAPIER.RigidBody | null = null;
+        let max = -1;
+        for (const b of seat.landed) {
+          const r = b.rotation();
+          const a = Math.acos(Math.min(1, Math.max(-1, 1 - 2 * (r.x * r.x + r.z * r.z))));
+          if (a > max) { max = a; worst = b; }
+        }
+        if (!worst) return;
+        const t = worst.translation();
+        worst.setTranslation({ x: t.x, y: t.y, z: 0 }, true);
+        worst.setRotation(IDENTITY, true);
+        worst.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        worst.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        this.teleported(worst);
+        return;
+      }
+      case 'frederico': seat.forcedNext = 'I'; return;
+      case 'pablo': {
+        const top = [...seat.landed].sort((a, b) => b.translation().y - a.translation().y)
+          .slice(0, SUPREME.pablo.realignCount);
+        for (const b of top) {
+          const s = this.supportOf(b, this.shapeOf(b).cells);
+          if (!s) continue;
+          const t = b.translation();
+          const sx = s.translation().x;
+          const x = sx + Math.round((t.x - sx) / PHYSICS.gridStep) * PHYSICS.gridStep;
+          b.setTranslation({ x, y: t.y, z: t.z }, true);
+          const v = b.linvel();
+          b.setLinvel({ x: 0, y: v.y, z: v.z }, true);
+          this.teleported(b);
+        }
+        return;
+      }
+      case 'fernando':
+        seat.fx.set('z-index', this.ticks(SUPREME.fernando.phaseSeconds));
+        seat.phaseClear = seat.active ? { ...seat.active.body.translation() } : null;
+        if (seat.active) this.phase(seat.active, true);
+        return;
+      case 'samuel': {
+        const old = seat.history[0];
+        if (!old) return;
+        for (const { body, pos, rot } of old) {
+          if (!seat.landed.includes(body)) continue; // bloco perdido nao volta
+          body.setTranslation(pos, true);
+          body.setRotation(rot, true);
+          body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+          this.teleported(body);
+        }
+        return;
+      }
+      case 'nelcael': {
+        // shortcut: viga no topo, centrada no pedestal, em vez de "entre as 2 colunas mais altas"; medir colunas se o jogo pedir.
+        if (seat.bridge) this.removeBody(seat.bridge);
+        const body = this.world.createRigidBody(
+          RAPIER.RigidBodyDesc.fixed().setTranslation(seat.originX - 0.5, this.towerHeight(seat) + 0.5, 0),
+        );
+        const cells = [...PIECE_CELLS.I];
+        for (const [x, y, z] of cells) {
+          this.world.createCollider(
+            RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5).setTranslation(x, y, z).setFriction(PHYSICS.baseFriction), body,
+          );
+        }
+        const shape: BodyShape = { id: this.nextBodyId++, kind: 'I', cells };
+        this.meta.set(body.handle, shape);
+        this.shapeEvents.push(shape);
+        seat.bridge = body;
+        seat.fx.set('bridge', this.ticks(SUPREME.nelcael.bridgeSeconds));
+        return;
+      }
+      case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
+      case 'aurelio': seat.gateLeft = SUPREME.aurelio.qualityGateBlocks; return;
+    }
+  }
+
+  /** Lauma light: junta fixa entre cada par seguido de corpos. */
+  private weld(bodies: RAPIER.RigidBody[]): void {
+    for (let i = 1; i < bodies.length; i++) {
+      const a = bodies[i - 1]!;
+      const b = bodies[i]!;
+      const pa = a.translation();
+      const pb = b.translation();
+      // 2,5D: com os eixos travados nos DOIS corpos as linhas da junta ficam sem massa e o
+      // solver explode quando outra peca empurra o par. O 1o corpo segue travado e a junta
+      // mantem os outros no plano.
+      if (this.difficulty.lockZ) {
+        b.setEnabledTranslations(true, true, true, true);
+        b.setEnabledRotations(true, true, true, true);
+      }
+      const inv = qconj(b.rotation());
+      const anchor = qrot(inv, { x: pa.x - pb.x, y: pa.y - pb.y, z: pa.z - pb.z });
+      this.world.createImpulseJoint(
+        RAPIER.JointData.fixed({ x: 0, y: 0, z: 0 }, IDENTITY, anchor, qmul(inv, a.rotation())), a, b, true,
+      );
+    }
+  }
+
+  private dark(t: SeatState, id: CharacterId): void {
+    switch (id) {
+      case 'suleiman': t.forcedNext = 'MEGA6'; return;
+      case 'lauma': t.fx.set('rotation-lock', this.ticks(SUPREME.lauma.rotationLockSeconds)); return;
+      case 'emilson': t.fx.set('fake-preview', this.ticks(SUPREME.emilson.fakePreviewSeconds)); return;
+      case 'frederico': t.forcedNext = 'NFR8'; return;
+      case 'pablo': t.fx.set('low-contrast', this.ticks(SUPREME.pablo.lowContrastSeconds)); return;
+      case 'fernando': {
+        let top: RAPIER.RigidBody | null = null;
+        for (const b of t.landed) if (!top || b.translation().y > top.translation().y) top = b;
+        top?.applyImpulse({ x: SUPREME.fernando.pushSpeed * top.mass(), y: 0, z: 0 }, true);
+        return;
+      }
+      case 'samuel': t.lockedTicks = Math.max(t.lockedTicks, this.ticks(SUPREME.samuel.freezeSeconds)); return;
+      case 'nelcael': t.fx.set('cors', this.ticks(SUPREME.nelcael.corsSeconds)); return;
+      case 'rogerio': t.fx.set('status-modal', this.ticks(SUPREME.rogerio.statusModalSeconds)); return;
+      case 'aurelio': t.jellyNext = true; return;
+    }
+  }
+
+  /** Evento "magia dark recebida" (docs/0002 secao 6). */
+  private darkReceived(t: SeatState): void {
+    const cs = t.mods.contextSwitch;
+    if (cs && t.lastDark !== null && this.tick - t.lastDark < this.ticks(cs.windowSeconds)) {
+      t.fx.set('context-switch', this.ticks(cs.seconds));
+    }
+    t.lastDark = this.tick;
+    const shift = t.mods.layoutShift;
+    const p = t.active;
+    if (shift > 0 && p) {
+      const pos = p.body.translation();
+      for (const dx of [shift, -shift]) {
+        const next = { x: pos.x + dx, y: pos.y, z: pos.z };
+        if (this.canPlace(p.cells, next, p.body)) {
+          p.body.setTranslation(next, true);
+          this.teleported(p.body);
+          return;
+        }
+      }
+    }
+  }
+
+  /** Marca o corpo para o proximo snapshot sair com `snap: true` (o cliente nao interpola). */
+  private teleported(b: RAPIER.RigidBody): void {
+    this.snapped.add(this.shapeOf(b).id);
+  }
+
+  /** Samuel: guarda a pose dos corpos pousados, 1 entrada por tick, ate 3 s. */
+  private recordHistory(): void {
+    const keep = this.ticks(SUPREME.samuel.rollbackSeconds);
+    for (const seat of this.seats) {
+      if (seat.character !== 'samuel') continue;
+      seat.history.push(seat.landed.map((body) => ({ body, pos: { ...body.translation() }, rot: { ...body.rotation() } })));
+      if (seat.history.length > keep) seat.history.shift();
+    }
+  }
+
   private loseBlock(seat: SeatState): void {
+    if (seat.gateLeft > 0) {
+      seat.gateLeft--;
+      return;
+    }
     seat.lostBlocks++;
+    this.events.push({ tick: this.tick, type: 'lost', from: seat.index });
     if (Number.isFinite(seat.lives)) {
       seat.lives--;
       if (seat.lives <= 0) seat.eliminated = true;
@@ -406,9 +716,11 @@ export class Match {
   step(): void {
     const dt = PHYSICS.dt;
     const wind = this.episode.windForcePerCell * this.difficulty.windMul;
+    for (const seat of this.seats) this.tickFx(seat);
     for (const seat of this.seats) {
       if (seat.finished || seat.eliminated) continue;
       if (seat.lockedTicks > 0) seat.lockedTicks--;
+      if (seat.magicCooldown > 0) seat.magicCooldown--;
       if (seat.cooldown > 0) seat.cooldown--;
       for (const cmd of this.pending[seat.index]!.splice(0)) this.apply(seat, cmd);
 
@@ -417,7 +729,9 @@ export class Match {
         if (p.hardLockTicks > 0) p.hardLockTicks--;
         const t = p.body.translation();
         const target = { x: t.x, y: t.y - this.fallSpeed(seat) * dt, z: t.z };
-        if (target.y < PHYSICS.killPlaneY) {
+        if (seat.fx.has('z-index')) {
+          // Fernando light: a peca para no ar enquanto atravessa.
+        } else if (target.y < PHYSICS.killPlaneY) {
           this.removeBody(p.body);
           seat.active = null;
           this.loseBlock(seat);
@@ -444,6 +758,7 @@ export class Match {
     }
 
     this.trackStress();
+    this.recordHistory();
     this.world.step();
     this.tick++;
     this.checkFinish();
@@ -491,13 +806,24 @@ export class Match {
   }
 
   private bodiesOf(seat: SeatState): RAPIER.RigidBody[] {
-    return seat.active ? [...seat.landed, seat.active.body] : seat.landed;
+    const out = seat.active ? [...seat.landed, seat.active.body] : [...seat.landed];
+    if (seat.bridge) out.push(seat.bridge);
+    return out;
   }
 
   /** Estado da partida para a rede: so pose por corpo; a forma vai em shapes(). */
-  snapshot(): MatchSnapshot {
-    // shortcut: events ainda vazio; o PR do sim de magia (round 3) acumula e esvazia aqui.
-    return { tick: this.tick, winner: this.winner, seats: this.seats.map((s) => this.seatSnapshot(s)), events: [] };
+  /**
+   * `consume = false`: copia para quem chega no meio (arena nova) sem esvaziar os eventos
+   * e as marcas de teleporte que o proximo broadcast ainda vai levar.
+   */
+  snapshot(consume = true): MatchSnapshot {
+    const seats = this.seats.map((s) => this.seatSnapshot(s));
+    const events = consume ? this.events : [];
+    if (consume) {
+      this.events = [];
+      this.snapped.clear();
+    }
+    return { tick: this.tick, winner: this.winner, seats, events };
   }
 
   private seatSnapshot(seat: SeatState): SeatSnapshot {
@@ -505,7 +831,9 @@ export class Match {
       const t = b.translation();
       const r = b.rotation();
       const { id, kind } = this.shapeOf(b);
-      return { id, kind, pos: { x: t.x - seat.originX, y: t.y, z: t.z }, rot: { x: r.x, y: r.y, z: r.z, w: r.w } };
+      const out: BodySnapshot = { id, kind, pos: { x: t.x - seat.originX, y: t.y, z: t.z }, rot: { x: r.x, y: r.y, z: r.z, w: r.w } };
+      if (this.snapped.has(id)) out.snap = true;
+      return out;
     });
     return {
       index: seat.index,
@@ -519,7 +847,7 @@ export class Match {
       eliminated: seat.eliminated,
       lockedTicks: seat.lockedTicks,
       effects: this.effectsOf(seat),
-      magic: { charge: 0, progress: 0, cooldownTicks: 0, shield: false },
+      magic: { charge: seat.charge, progress: seat.chargeProgress, cooldownTicks: seat.magicCooldown, shield: seat.shields > 0 },
       bodies,
     };
   }
@@ -534,6 +862,9 @@ export class Match {
     if (seat.mods.stressVision) {
       for (const [id, ticksLeft] of this.stress) out.push({ id: `stress:${id}`, ticksLeft });
     }
+    for (const [id, ticksLeft] of seat.fx) out.push({ id, ticksLeft });
+    if (seat.gateLeft > 0) out.push({ id: 'quality-gate', ticksLeft: -1 });
+    if (seat.jellyNext || seat.active?.jelly) out.push({ id: 'jelly', ticksLeft: -1 });
     return out;
   }
 

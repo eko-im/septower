@@ -24,9 +24,29 @@ interface Seat {
   matchIndex: number | null;
 }
 
-interface Bot {
+export interface Bot {
   matchIndex: number;
   rng: Rng;
+}
+
+/**
+ * Uma jogada de bot: giros, hard drop e, com carga, um supremo (30% light, senao dark num alvo
+ * valido sorteado pelo Rng do bot). Exportado para o teste de balanceamento usar a mesma regra.
+ */
+export function botTurn(match: Match, bot: Bot): Command[] {
+  const out: Command[] = [];
+  const axes = match.difficulty.rotationAxes;
+  const turns = bot.rng.int(4);
+  for (let i = 0; i < turns; i++) out.push({ t: 'rotate', axis: axes[bot.rng.int(axes.length)]!, dir: bot.rng.next() < 0.5 ? 1 : -1 });
+  out.push({ t: 'hard' });
+  if (match.seats[bot.matchIndex]!.charge > 0) {
+    const targets = match.targetsOf(bot.matchIndex);
+    const darkOnly = match.seats[bot.matchIndex]!.character === 'suleiman'; // Suleiman nao tem light
+    const light = !darkOnly && (bot.rng.next() < 0.3 || targets.length === 0);
+    if (light) out.push({ t: 'magic', side: 'light' });
+    else if (targets.length > 0) out.push({ t: 'magic', side: 'dark', target: targets[bot.rng.int(targets.length)]! });
+  }
+  return out;
 }
 
 export interface RoomOptions {
@@ -85,7 +105,7 @@ export class Room {
     peer.send({ t: 'room', state: this.state() });
     if (this.match) {
       peer.send({ t: 'shapes', shapes: this.match.allShapes() });
-      peer.send({ t: 'snapshot', snap: this.match.snapshot() });
+      peer.send({ t: 'snapshot', snap: this.match.snapshot(false) });
     }
   }
 
@@ -231,13 +251,7 @@ export class Room {
     if (this.phase !== 'playing' || !match) return;
     for (const bot of this.bots) {
       if (match.tick % this.opts.botEveryTicks !== bot.matchIndex % this.opts.botEveryTicks) continue;
-      const axes = match.difficulty.rotationAxes;
-      const turns = bot.rng.int(4);
-      for (let i = 0; i < turns; i++) {
-        const cmd: Command = { t: 'rotate', axis: axes[bot.rng.int(axes.length)]!, dir: bot.rng.next() < 0.5 ? 1 : -1 };
-        match.push(bot.matchIndex, cmd);
-      }
-      match.push(bot.matchIndex, { t: 'hard' });
+      for (const cmd of botTurn(match, bot)) match.push(bot.matchIndex, cmd);
     }
     const t0 = performance.now();
     match.step();
@@ -275,6 +289,7 @@ export class Room {
       rows.push({
         matchIndex: seat.matchIndex, name: seat.name, character: seat.character, bot: seat.bot,
         height: s.height, lostBlocks: s.lostBlocks, finished: s.finished, eliminated: s.eliminated,
+        magicCast: match.seats[seat.matchIndex]!.casts, magicTaken: match.seats[seat.matchIndex]!.hitsTaken,
       });
     }
     this.phase = 'results';

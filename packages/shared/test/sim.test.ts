@@ -202,6 +202,10 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
       // roster-mechanics.test.ts (round 2)
       'lauma.passive', 'pablo.passive', 'pablo.deficiency', 'nelcael.passive', 'frederico.deficiency',
       'samuel.deficiency', 'aurelio.passive',
+      // magic.test.ts (round 3): os 10 supremos, magia dark recebida e o escudo do Rogerio
+      ...(['suleiman', 'lauma', 'emilson', 'frederico', 'pablo', 'fernando', 'samuel', 'nelcael', 'rogerio', 'aurelio'] as const)
+        .map((id) => `${id}.supreme`),
+      'lauma.deficiency', 'fernando.deficiency', 'rogerio.passive',
     ]);
     const claimed = (field: 'sim' | 'ui') => new Set(ROSTER.flatMap((c) =>
       (['passive', 'supreme', 'deficiency'] as const).filter((k) => c[k].implemented[field]).map((k) => `${c.id}.${k}`),
