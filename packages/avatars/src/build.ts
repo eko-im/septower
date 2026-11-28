@@ -238,7 +238,7 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
     case 'retro-pc': {
       // PC bege antigo no chao, tela verde de terminal e teclado.
       const o = { prop: id, part: 'body' as const };
-      k.box(o, 'matte', '#d8cfb4', [0.5, 0.42, 0.44], [0.85, 0.21, 0.1]);
+      k.box(o, 'matte', '#ff00ff', [0.5, 0.42, 0.44], [0.85, 0.21, 0.1]);
       k.box(o, 'glow', '#7fe39a', [0.36, 0.26, 0.02], [0.85, 0.24, 0.33], undefined, 1.6);
       k.box(o, 'matte', '#cfc6aa', [0.5, 0.05, 0.18], [0.85, 0.025, 0.48]);
       return;
