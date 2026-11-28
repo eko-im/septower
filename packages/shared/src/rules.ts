@@ -60,7 +60,7 @@ export interface ModeRules {
 
 export const MODES: Readonly<Record<ModeId, ModeRules>> = {
   // RACE dura ~13 s: com 20 s de recarga cada jogador lancava ~1 magia (auditoria r4).
-  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 3, magicCooldownSeconds: 2 },
+  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 },
   SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds },
   PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds },
 };

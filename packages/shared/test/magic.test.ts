@@ -64,7 +64,7 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     m.free();
   });
 
-  it('RACE: comeca com 1 carga, enche em 3 pousos, recarga de 2 s (corrida de ~13 s, auditoria r4)', () => {
+  it('RACE: comeca com 1 carga, enche em 4 pousos, recarga de 1 s (corrida de ~13 s, auditoria r4)', () => {
     const R = MODES.RACE;
     const m = make(['rogerio'], { mode: 'RACE' });
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
@@ -78,7 +78,7 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     expect(s.charge).toBe(0);
     nextPiece(m, 0);
     expect(s.charge).toBe(1);
-    expect(R).toMatchObject({ startCharges: 1, chargePerLand: 3, magicCooldownSeconds: 2 });
+    expect(R).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
     expect([MODES.SURVIVAL, MODES.PUZZLE].map((x) => [x.startCharges, x.chargePerLand, x.magicCooldownSeconds]))
       .toEqual([[0, 1, MAGIC.cooldownSeconds], [0, 1, MAGIC.cooldownSeconds]]);
     m.free();
