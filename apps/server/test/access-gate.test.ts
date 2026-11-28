@@ -90,6 +90,27 @@ describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
     expect(url).toMatch(new RegExp(`^https://sala\\.example/play/\\?k=${KEY}&room=[A-Z]{4}$`));
   });
 
+  it('redirect do ?k= nunca sai do site', async () => {
+    const s = await boot({ accessKey: KEY });
+    for (const p of [`//evil.example/?k=${KEY}`, `/\\evil.example/?k=${KEY}`, `//evil.example?k=${KEY}&room=AB`]) {
+      const loc = String((await get(s.port, p)).headers.location);
+      expect(loc, p).toMatch(/^\/(?![/\\])/);
+    }
+  });
+
+  it('sem chave: HEAD, barra final, ../ e %2e nao passam', async () => {
+    const s = await boot({ accessKey: KEY });
+    for (const p of ['/arena', '/play', '/arena/../play/', '/arena/%2e%2e/play/', '/%61rena/', '/healthz/../arena/', '/robots.txt/../arena/']) {
+      expect((await get(s.port, p)).status, p).toBe(401);
+    }
+    const head = await new Promise<number>((ok, ko) => {
+      const req = request({ host: '127.0.0.1', port: s.port, path: '/arena/', method: 'HEAD' }, (res) => { res.resume(); ok(res.statusCode ?? 0); });
+      req.on('error', ko);
+      req.end();
+    });
+    expect(head).toBe(401);
+  });
+
   it('/healthz e /robots.txt continuam abertos', async () => {
     const s = await boot({ accessKey: KEY });
     expect((await get(s.port, '/healthz')).status).toBe(200);

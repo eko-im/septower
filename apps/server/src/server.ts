@@ -240,10 +240,13 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         // A chave do link vira cookie e sai da barra de endereco; o resto (ex. ?room=) fica.
         params.delete('k');
         const rest = params.toString();
+        // So caminho local: //host ou /\host viraria redirect para outro site.
+        const here = q < 0 ? raw : raw.slice(0, q);
+        const target = /^\/(?![/\\])/.test(here) ? here : '/';
         const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
         res.writeHead(302, {
           'set-cookie': `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`,
-          location: (q < 0 ? raw : raw.slice(0, q)) + (rest ? `?${rest}` : ''),
+          location: target + (rest ? `?${rest}` : ''),
           'cache-control': 'no-store',
         }).end();
         return;
