@@ -95,3 +95,20 @@ Numeros em `roster.ts` (`SUPREME`, `contextSwitch`, `layoutShift`, `shields`) e 
 - Teleportes (Emilson, Pablo, Samuel, CLS, volta do z-index) saem com `snap: true` no proximo snapshot.
 - Placar: `ResultRow.magicCast` e `magicTaken`. Bots do servidor usam magia (`botTurn` em `apps/server/src/room.ts`).
 - Medido (7 bots, 120 s, `apps/server/test/balance.test.ts`): p99 do tick ~0,7-1,2 ms; input travado por vaga 0-4,6%; historico do ROLLBACK no maximo 360 entradas.
+
+## 8. Rafael e Rose (elenco 12)
+
+Numeros em `roster.ts` (`lasso`, `helpDesk`, `landFrictionMul`, `hardDropMul`, `SUPREME.rafael`, `SUPREME.rose`). Testes em `packages/shared/test/roster-rafael-rose.test.ts`. Nenhum id novo em `EFFECT_IDS`: a arena desenha pelos eventos `land`, `cast`, `hit`, pelo `snap` e pela queda da peca ativa (`apps/arena/src/cues.ts`).
+
+| Efeito | Definicao | Numeros |
+| --- | --- | --- |
+| Rafael, Laco Certeiro | Pouso numero 4, 8, 12... da vaga: aquele bloco ganha amortecimento linear e angular. | a cada 4 pousos, 1,5 s, 2 / 6 |
+| Rafael, Rodeio no Rack (light) | Amortecimento em todos os blocos pousados da vaga. | 3 s, 2 / 6 |
+| Rafael, Rodeio no Rack (dark) | A peca ativa do alvo vai para x = centro do pedestal, z = 0, se couber; senao nada. Sai com `snap`. | - |
+| Rafael, Saudade do Help Desk | Pouso numero 10, 20, 30...: `lockedTicks` da vaga. | a cada 10 pousos, 0,8 s |
+| Rose, Mao Firme | Atrito do bloco no pouso x1,25 (soma com o episodio e o Pablo). | x1,25 |
+| Rose, Porto Seguro (light) | +1 escudo, maximo 1. O escudo e o mesmo do Rogerio. | max 1 |
+| Rose, Porto Seguro (dark) | Proxima peca do alvo vira `S` (forcedNext). | `S` |
+| Rose, Passo a Passo | Velocidade do hard drop x0,7. | 30 -> 21 m/s |
+
+Medido (`apps/server/test/balance.test.ts`, 7 bots, 120 s, mesa com Rafael e Rose): p99 do tick ~0,7 ms; Rafael 9,6% do tempo com input travado (bots pousam ~1 peca/s; com 1 s / 7 pousos dava 15%).

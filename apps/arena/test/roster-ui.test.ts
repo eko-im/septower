@@ -92,7 +92,7 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
   rafael: {
     passive: [felt('a cada 4 pousos, bloco amortecido 1,5 s', A('lasso'), C('trait:lasso'))],
     supreme: [felt('light: rodeio amortece a torre 3 s', A('spell:light')), seen('dark: peca do alvo puxada pro meio (teleporte)', A('spell:dark'), A('teleport'))],
-    deficiency: [seen('a cada 7 pousos, comandos travados 1 s', A('help-desk'), C('locked'))],
+    deficiency: [seen('a cada 10 pousos, comandos travados 0,8 s', A('help-desk'), C('locked'))],
   },
   rose: {
     passive: [felt('+25% de atrito no pouso', A('firm-hand'), C('trait:landFrictionMul'))],

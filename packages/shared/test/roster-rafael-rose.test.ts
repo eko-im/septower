@@ -48,25 +48,25 @@ describe('Rafael: Laco Certeiro (a cada 4 pousos)', () => {
   });
 });
 
-describe('Rafael: Saudade do Help Desk (a cada 7 pousos)', () => {
+describe('Rafael: Saudade do Help Desk (a cada 10 pousos)', () => {
   const d = mods('rafael').helpDesk!;
 
-  it('no 7o pouso os comandos travam 1 s; no 6o nao', () => {
+  it('no 10o pouso os comandos travam 0,8 s; no 9o nao', () => {
     const m = make(['rafael']);
     const s = m.seats[0]!;
     landTo(m, 0, d.every - 1);
     expect(s.lockedTicks).toBe(0);
     landTo(m, 0, d.every);
-    expect(s.lockedTicks).toBe(d.seconds * S);
+    expect(s.lockedTicks).toBe(Math.round(d.seconds * S));
     const x = s.active!.body.translation().x;
     send(m, 0, { t: 'move', dx: 1, dz: 0 });
     expect(s.active!.body.translation().x).toBe(x);
-    m.run(d.seconds * S);
+    m.run(Math.round(d.seconds * S));
     expect(s.lockedTicks).toBe(0);
     m.free();
   });
 
-  it('sem Rafael o 7o pouso nao trava', () => {
+  it('sem Rafael o 10o pouso nao trava', () => {
     const m = make([null]);
     landTo(m, 0, d.every);
     expect(m.seats[0]!.lockedTicks).toBe(0);

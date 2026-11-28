@@ -200,10 +200,10 @@ export const ROSTER: readonly Character[] = [
     id: 'rafael', name: 'Rafael', role: 'ex-TI', title: 'O Cowboy do Data Center',
     passive: { name: 'Laco Certeiro', text: 'A cada 4 pousos, o laco firma o bloco por 1,5 s.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Rodeio no Rack', text: 'Doma a propria torre por 3 s ou laca a peca do rival pro meio.', implemented: { sim: true, ui: true } },
-    deficiency: { name: 'Saudade do Help Desk', text: 'A cada 7 pousos, toca o telefone do suporte: comandos travados por 1 s.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Saudade do Help Desk', text: 'A cada 10 pousos, toca o telefone do suporte: comandos travados por 0,8 s.', implemented: { sim: true, ui: true } },
     modifiers: {
       lasso: { every: 4, seconds: 1.5, linearDamping: 2, angularDamping: 6 },
-      helpDesk: { every: 7, seconds: 1 },
+      helpDesk: { every: 10, seconds: 0.8 },
     },
   },
   {
