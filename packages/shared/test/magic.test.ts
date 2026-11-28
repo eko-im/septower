@@ -378,11 +378,17 @@ describe('supremos: light e dark', () => {
 
   it('Rogerio light: flag laser de 8 s; dark: status-modal descarta inputs por 3 s', () => {
     const m = make(['rogerio', null]);
+    send(m, 1, { t: 'soft', on: true });
+    expect(m.seats[1]!.soft).toBe(true);
     charged(m, 0);
     light(m, 0);
     expect(flag(m, 0, 'laser')?.ticksLeft).toBe(SUPREME.rogerio.laserSeconds * S);
     charged(m, 0);
     dark(m, 0, 1);
+    send(m, 1, { t: 'soft', on: false });
+    expect(m.seats[1]!.soft).toBe(false);
+    send(m, 1, { t: 'soft', on: true });
+    expect(m.seats[1]!.soft).toBe(false);
     const p = m.seats[1]!.active!;
     const x = p.body.translation().x;
     send(m, 1, { t: 'move', dx: 1, dz: 0 });

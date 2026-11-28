@@ -209,6 +209,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         conn.room = hit.room;
         peer.send({ t: 'seat', index: seat.index, seatToken: msg.seatToken });
         hit.room.broadcastState();
+        hit.room.replayResults(peer);
         return null;
       }
       default:

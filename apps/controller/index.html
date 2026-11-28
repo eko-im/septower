@@ -2,17 +2,58 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#14121f" />
     <title>septower - controle</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <h1>septower controle</h1>
-    <form id="join">
-      <input id="room" maxlength="4" autocomplete="off" placeholder="SALA" />
-      <input id="name" maxlength="16" autocomplete="off" placeholder="seu nome" />
-      <button type="submit">entrar</button>
-    </form>
-    <pre id="state">desconectado</pre>
+    <p id="net" class="net">conectando...</p>
+
+    <section id="s-join" class="screen">
+      <h1>septower</h1>
+      <form id="join">
+        <label>sala <input id="room" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" /></label>
+        <label>nome <input id="name" maxlength="16" autocomplete="nickname" placeholder="seu nome" /></label>
+        <button type="submit" class="big">entrar</button>
+      </form>
+      <p id="join-msg" class="msg" role="alert"></p>
+    </section>
+
+    <section id="s-pick" class="screen" hidden>
+      <header class="bar"><span id="pick-room"></span><span id="pick-me"></span></header>
+      <div id="cards" class="cards"></div>
+      <p id="pick-msg" class="msg" role="alert"></p>
+      <button id="ready" type="button" class="big ready">pronto</button>
+    </section>
+
+    <section id="s-wait" class="screen" hidden>
+      <h2>partida em andamento</h2>
+      <p>Voce entra na proxima rodada.</p>
+    </section>
+
+    <section id="s-play" class="screen play" hidden>
+      <header id="status" class="status" aria-live="polite"></header>
+      <div class="magic-row">
+        <button id="magic-light" type="button" class="magic-btn light" disabled>✦ luz</button>
+        <button id="magic-dark" type="button" class="magic-btn dark" disabled>✦ sombra: alvo</button>
+        <p id="play-msg" class="msg" role="alert"></p>
+      </div>
+      <div id="pad-move" class="pad pad-move"></div>
+      <div id="pad-act" class="pad pad-act"></div>
+      <div id="picker" class="picker" hidden>
+        <h2>sombra em quem?</h2>
+        <div id="picker-list" class="picker-list"></div>
+        <button id="picker-cancel" type="button" class="big">cancelar</button>
+      </div>
+    </section>
+
+    <section id="s-results" class="screen" hidden>
+      <h2>fim da partida</h2>
+      <ol id="rows" class="rows"></ol>
+      <p>A arena comeca a proxima.</p>
+    </section>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
