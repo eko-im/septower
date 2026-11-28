@@ -1,0 +1,285 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { get } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { ROSTER, type ServerMsg } from '@septower/shared';
+import { startServer, type SeptowerServer, type ServerOptions } from '../src/server.js';
+
+type Msg = ServerMsg;
+
+/** Cliente de teste: guarda tudo que chega e espera por predicado. */
+class Client {
+  readonly ws: WebSocket;
+  readonly inbox: Msg[] = [];
+  closed: { code: number } | null = null;
+  private waiters: (() => void)[] = [];
+  constructor(port: number) {
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    this.ws.on('message', (d) => { this.inbox.push(JSON.parse(d.toString())); this.wake(); });
+    this.ws.on('close', (code) => { this.closed = { code }; this.wake(); });
+  }
+  private wake() { for (const w of this.waiters.splice(0)) w(); }
+  open() { return new Promise<void>((ok, ko) => { this.ws.once('open', () => ok()); this.ws.once('error', ko); }); }
+  send(m: unknown) { this.ws.send(typeof m === 'string' ? m : JSON.stringify(m)); }
+  /** Espera uma mensagem nova (a partir de `from`) que passe no predicado. */
+  async next<T extends Msg['t']>(t: T, pred: (m: Extract<Msg, { t: T }>) => boolean = () => true, ms = 5000, from = 0): Promise<Extract<Msg, { t: T }>> {
+    const deadline = Date.now() + ms;
+    for (;;) {
+      const hit = this.inbox.slice(from).find((m) => m.t === t && pred(m as Extract<Msg, { t: T }>));
+      if (hit) return hit as Extract<Msg, { t: T }>;
+      if (Date.now() > deadline) throw new Error(`timeout esperando ${t}; ultimas: ${JSON.stringify(this.inbox.slice(-3)).slice(0, 400)}`);
+      await new Promise<void>((ok) => { this.waiters.push(ok); setTimeout(ok, 50); });
+    }
+  }
+  async closedWith(ms = 3000): Promise<number> {
+    const deadline = Date.now() + ms;
+    while (!this.closed && Date.now() < deadline) await new Promise((ok) => setTimeout(ok, 20));
+    if (!this.closed) throw new Error('socket nao fechou');
+    return this.closed.code;
+  }
+  mark() { return this.inbox.length; }
+}
+
+const dist = mkdtempSync(join(tmpdir(), 'septower-dist-'));
+writeFileSync(join(dist, 'index.html'), '<!doctype html><title>ok</title>');
+const base = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist }, ...extra });
+const servers: SeptowerServer[] = [];
+async function boot(extra: Partial<ServerOptions> = {}) {
+  const s = await startServer(base(extra));
+  servers.push(s);
+  return s;
+}
+async function client(s: SeptowerServer) {
+  const c = new Client(s.port);
+  await c.open();
+  return c;
+}
+afterAll(async () => { for (const s of servers) await s.close(); });
+
+const httpGet = (port: number, path: string) => new Promise<{ status: number; body: string }>((ok, ko) => {
+  get({ host: '127.0.0.1', port, path }, (res) => {
+    let body = '';
+    res.on('data', (d) => { body += d; });
+    res.on('end', () => ok({ status: res.statusCode ?? 0, body }));
+  }).on('error', ko);
+});
+
+describe('servidor: sala com 1 arena + 7 controles', () => {
+  let s: SeptowerServer;
+  let arena: Client;
+  let code: string;
+  const phones: Client[] = [];
+  const tokens: string[] = [];
+
+  beforeAll(async () => {
+    s = await boot();
+    arena = await client(s);
+    arena.send({ t: 'create' });
+    code = (await arena.next('room')).state.code;
+  });
+
+  it('cria sala com codigo de 4 letras e joinUrl do PUBLIC_URL', async () => {
+    expect(code).toMatch(/^[A-Z]{4}$/);
+    expect((await arena.next('role')).role).toBe('host');
+    expect((await arena.next('room')).state.joinUrl).toBe(`https://sala.example/play/?room=${code}`);
+  });
+
+  it('7 controles entram com vagas 0..6 e tokens distintos; o 8o recebe room_full', async () => {
+    for (let i = 0; i < 7; i++) {
+      const c = await client(s);
+      c.send({ t: 'join', room: code, name: `p${i}` });
+      const seat = await c.next('seat');
+      phones.push(c);
+      tokens.push(seat.seatToken);
+      expect(seat.index).toBe(i);
+    }
+    expect(new Set(tokens).size).toBe(7);
+    const extra = await client(s);
+    extra.send({ t: 'join', room: code, name: 'oitavo' });
+    expect((await extra.next('error')).code).toBe('room_full');
+    const ghost = await client(s);
+    ghost.send({ t: 'join', room: 'ZZZZ', name: 'x' });
+    expect((await ghost.next('error')).code).toBe('no_room');
+  });
+
+  it('escolhe 7 personagens distintos; repetido e recusado; ready exige personagem', async () => {
+    const m = phones[0]!.mark();
+    phones[0]!.send({ t: 'ready', on: true });
+    expect((await phones[0]!.next('error', undefined, 5000, m)).code).toBe('not_ready');
+    for (const [i, c] of phones.entries()) c.send({ t: 'pick', character: ROSTER[i]!.id });
+    const m1 = phones[1]!.mark();
+    phones[1]!.send({ t: 'pick', character: ROSTER[0]!.id });
+    expect((await phones[1]!.next('error', undefined, 5000, m1)).code).toBe('character_taken');
+    const st = await arena.next('room', (r) => r.state.seats.filter((x) => x.character).length === 7);
+    expect(new Set(st.state.seats.map((x) => x.character)).size).toBe(7);
+  });
+
+  it('start: so o host; precisa de todos prontos', async () => {
+    const m = phones[0]!.mark();
+    phones[0]!.send({ t: 'start' });
+    expect((await phones[0]!.next('error', undefined, 5000, m)).code).toBe('not_host');
+    const a = arena.mark();
+    arena.send({ t: 'start' });
+    expect((await arena.next('error', undefined, 5000, a)).code).toBe('not_ready');
+    for (const c of phones) c.send({ t: 'ready', on: true });
+    await arena.next('room', (r) => r.state.seats.every((x) => x.ready));
+    arena.send({ t: 'start' });
+    const st = await arena.next('room', (r) => r.state.phase === 'playing');
+    expect(st.state.seats.map((x) => x.matchIndex)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('comandos entram e snapshots chegam com tick crescente; celular so ve a propria vaga', async () => {
+    for (const c of phones) c.send({ t: 'cmd', cmd: { t: 'hard' } });
+    const m = arena.mark();
+    const snaps: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const sn = await arena.next('snapshot', (x) => x.snap.tick > (snaps.at(-1) ?? 0), 5000, m);
+      expect(sn.snap.seats).toHaveLength(7);
+      snaps.push(sn.snap.tick);
+    }
+    expect(snaps[0]! < snaps[1]! && snaps[1]! < snaps[2]!).toBe(true);
+    expect(arena.inbox.some((x) => x.t === 'shapes' && x.shapes.length >= 7)).toBe(true);
+    const self = await phones[2]!.next('self');
+    expect(self.seat.index).toBe(2);
+    expect('bodies' in self.seat).toBe(false);
+    expect(phones[2]!.inbox.some((x) => x.t === 'snapshot' || x.t === 'shapes')).toBe(false);
+  });
+
+  it('join durante a partida e recusado (vaga fixa ao iniciar)', async () => {
+    const late = await client(s);
+    late.send({ t: 'join', room: code, name: 'tarde' });
+    expect((await late.next('error')).code).toBe('wrong_phase');
+  });
+
+  it('reconnect com seatToken devolve a mesma vaga; token errado nao', async () => {
+    phones[3]!.ws.close();
+    await arena.next('room', (r) => r.state.seats[3]?.connected === false);
+    const back = await client(s);
+    back.send({ t: 'resume', seatToken: tokens[3] });
+    expect((await back.next('seat')).index).toBe(3);
+    expect((await back.next('self')).seat.index).toBe(3);
+    const fake = await client(s);
+    fake.send({ t: 'resume', seatToken: 'A'.repeat(24) });
+    expect((await fake.next('error')).code).toBe('bad_token');
+    // Mesmo token com o dono ainda ligado: o socket velho cai, a vaga continua 3.
+    const twin = await client(s);
+    twin.send({ t: 'resume', seatToken: tokens[3] });
+    expect((await twin.next('seat')).index).toBe(3);
+    expect(await back.closedWith()).toBe(4001);
+    phones[3] = twin;
+  });
+
+  it('mensagem ruim e descartada com erro e o socket segue vivo', async () => {
+    const before = s.stats().dropped.bad;
+    const m = phones[4]!.mark();
+    phones[4]!.send('isto nao e json');
+    phones[4]!.send({ t: 'cmd', cmd: { t: 'move', dx: 9, dz: 0 } });
+    phones[4]!.ws.send(Buffer.from([1, 2, 3]), { binary: true });
+    await phones[4]!.next('error', (e) => e.code === 'bad_message', 5000, m);
+    await phones[4]!.next('self', undefined, 5000, phones[4]!.mark());
+    expect(s.stats().dropped.bad - before).toBe(3);
+  });
+
+  it('mensagem acima de 1 KB fecha o socket (1009) e o servidor segue', async () => {
+    const c = phones[5]!;
+    c.send({ t: 'cmd', pad: 'x'.repeat(2048) });
+    expect(await c.closedWith()).toBe(1009);
+    const st = await arena.next('room', (r) => r.state.seats[5]?.connected === false);
+    expect(st.state.phase).toBe('playing');
+  });
+
+  it('p99 do tick com 7 vagas fica medido (3 s de partida)', async () => {
+    await arena.next('snapshot', (x) => x.snap.tick >= 360, 10000, arena.mark());
+    const st = s.stats();
+    expect(st.ticks).toBeGreaterThanOrEqual(360);
+    console.log(`tick 7 vagas: n=${st.ticks} p50=${st.tickP50Ms.toFixed(3)}ms p99=${st.tickP99Ms.toFixed(3)}ms max=${st.tickMaxMs.toFixed(3)}ms`);
+  });
+});
+
+describe('servidor: limites e ciclo de vida', () => {
+  it('limite de mensagens por socket', async () => {
+    const s = await boot({ rateBurst: 5, ratePerSec: 1 });
+    const c = await client(s);
+    c.send({ t: 'create' });
+    for (let i = 0; i < 20; i++) c.send({ t: 'config', config: { mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'arcane', bots: 1 } });
+    await new Promise((ok) => setTimeout(ok, 300));
+    expect(s.stats().dropped.rate).toBeGreaterThanOrEqual(15);
+    // create + 4 configs passaram: 1 room do create + 4 do config.
+    expect(c.inbox.filter((m) => m.t === 'room')).toHaveLength(5);
+  });
+
+  it('lobby -> playing -> results -> lobby com meta de teste e bots', async () => {
+    const s = await boot({ devGoalHeight: 0.5, botEveryTicks: 30 });
+    const arena = await client(s);
+    arena.send({ t: 'create' });
+    const code = (await arena.next('room')).state.code;
+    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'vek', bots: 2 } });
+    const p = await client(s);
+    p.send({ t: 'join', room: code, name: 'solo' });
+    await p.next('seat');
+    p.send({ t: 'pick', character: 'suleiman' });
+    p.send({ t: 'ready', on: true });
+    await arena.next('room', (r) => r.state.seats[0]?.ready === true);
+    arena.send({ t: 'start' });
+    const playing = await arena.next('room', (r) => r.state.phase === 'playing');
+    const bots = playing.state.seats.filter((x) => x.bot);
+    expect(bots).toHaveLength(2);
+    expect(new Set(playing.state.seats.map((x) => x.character)).size).toBe(3);
+    const res = await arena.next('results', undefined, 15000);
+    expect(res.rows).toHaveLength(3);
+    expect(res.winner).not.toBeNull();
+    expect((await p.next('results')).winner).toBe(res.winner);
+    p.send({ t: 'cmd', cmd: { t: 'hard' } }); // fora da partida: ignorado sem erro
+    const before = arena.mark();
+    arena.send({ t: 'again' });
+    const lobby = await arena.next('room', (r) => r.state.phase === 'lobby', 5000, before);
+    expect(lobby.state.seats).toHaveLength(1);
+    expect(lobby.state.seats[0]).toMatchObject({ ready: false, matchIndex: null, character: 'suleiman' });
+  }, 20000);
+
+  it('arena espectadora recebe formas e snapshots; vira host se o host sai', async () => {
+    const s = await boot();
+    const host = await client(s);
+    host.send({ t: 'create' });
+    const code = (await host.next('room')).state.code;
+    host.send({ t: 'config', config: { mode: 'SURVIVAL', difficulty: 'PLENO', episode: 1, theme: 'arcane', bots: 7 } });
+    host.send({ t: 'start' });
+    await host.next('room', (r) => r.state.phase === 'playing');
+    const tv = await client(s);
+    tv.send({ t: 'watch', room: code });
+    expect((await tv.next('role')).role).toBe('spectator');
+    expect((await tv.next('shapes')).shapes.length).toBeGreaterThanOrEqual(7);
+    expect((await tv.next('snapshot')).snap.seats).toHaveLength(7);
+    host.ws.close();
+    expect((await tv.next('role', (r) => r.role === 'host')).role).toBe('host');
+  });
+
+  it('sala sem ninguem expira; o token morre junto', async () => {
+    const s = await boot({ roomIdleMs: 100 });
+    const arena = await client(s);
+    arena.send({ t: 'create' });
+    const code = (await arena.next('room')).state.code;
+    const p = await client(s);
+    p.send({ t: 'join', room: code, name: 'x' });
+    const token = (await p.next('seat')).seatToken;
+    arena.ws.close();
+    p.ws.close();
+    await new Promise((ok) => setTimeout(ok, 500));
+    expect(s.stats().rooms).toBe(0);
+    const again = await client(s);
+    again.send({ t: 'resume', seatToken: token });
+    expect((await again.next('error')).code).toBe('bad_token');
+  });
+
+  it('HTTP: /arena/ e /play/ servem o build; path traversal nao sai da pasta', async () => {
+    const s = await boot();
+    expect((await httpGet(s.port, '/arena/')).body).toContain('<title>ok</title>');
+    expect((await httpGet(s.port, '/play/')).status).toBe(200);
+    expect((await httpGet(s.port, '/')).status).toBe(302);
+    expect((await httpGet(s.port, '/arena/%2e%2e/%2e%2e/package.json')).status).toBe(404);
+    expect((await httpGet(s.port, '/arena/..%2f..%2fpackage.json')).status).toBe(404);
+    expect((await httpGet(s.port, '/outra')).status).toBe(404);
+  });
+});
