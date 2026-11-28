@@ -1,0 +1,25 @@
+SEPTOWER — inventário de arte offline
+Ordem da lista de seleção, não assentos simultâneos. Grafia da folha: Rogerio → Rogério; Aurelio → Áurelio.
+Fonte: arquivos do checkout no instante da exportação; não implica implantação ou publicação.
+LISTA: packages/shared/src/roster.ts [ROSTER]. Controle: apps/controller/src/main.ts seleciona por ROSTER e usa portraitUrl(c.id).
+ARENA: apps/arena/src/main.ts e scene.ts → packages/avatars/src/crew.ts → buildAvatar. Refere-se à arena de salas, não ao duelo LAN independente.
+ARTE: packages/avatars/src/spec.ts (AVATARS), build.ts (malhas), portrait.ts (retrato). Sem alteração nas regras.
+MÉTODO: projeção em CPU dos índices/cores/posições das malhas reais e inclusão do SVG gerado pelo controle. Luz, câmera e pose de estúdio, sem WebGL/PBR da arena.
+PAPEL e PIADA são ficção do elenco, não biografias, realizações profissionais ou relatos de incidentes reais.
+
+SLOT | ID | NOME | PAPEL NO JOGO | PIADA DO JOGO | MALHAS 3D | PROPS (IDs do jogo) | LEGENDA
+01 | suleiman | Suleiman | CEO | Pivot de Segunda de Manha | 10 | suit, kpi-aura, espresso, retro-pc | terno · aura de KPI · espresso · PC retrô
+02 | lauma | Lauma | Manager | Daily Surpresa | 10 | headset-left, headset-right, holo-tablet | headset E · headset D · tablet holográfico
+03 | emilson | Emilson | ai-ops | Orquestracao Swarm | 15 | hoodie, thin-glasses, goatee, grey-temples, drone-anima, drone-forge, drone-advisor | moletom · óculos finos · cavanhaque · têmporas grisalhas · drone Anima · drone Forge · drone Advisor
+04 | frederico | Frederico | PO, SA | Mudanca de Criterio de Aceite | 11 | plaid-shirt, stubble, wired-earbuds, half-blazer, architect-helmet | camisa xadrez · barba estilizada · fone com fio · meio blazer · meio capacete
+05 | pablo | Pablo | UX/UI | Auto-Layout | 8 | turtleneck, neon-ruler | gola alta · régua neon
+06 | fernando | Fernando | dev-fe | z-index: 99999 | 8 | rgb-glasses, hoverboard | óculos RGB · hoverboard
+07 | samuel | Samuel | dev-be | ROLLBACK | 11 | silicon-armor, pg-shield, hammer | armadura de silício · escudo PostgreSQL · martelo
+08 | nelcael | Nelcael | dev-fs | Hotfix em Producao | 10 | utility-belt, angular-badge, sql-badge | cinto de utilidades · emblema Angular · emblema SQL
+09 | rogerio | Rogério | PM, SA | Cobranca de Status | 8 | holo-stopwatch, aws-clipboard | cronômetro holográfico · prancheta AWS
+10 | aurelio | Áurelio | BA, QA | Bug Critico na Vespera | 10 | cyber-magnifier, reopened-stamp | lupa cibernética · carimbo REOPENED
+
+CONCEITOS FICCIONAIS — sem ID, vaga, retrato de controle, modelo do jogo, habilidades ou biografia.
+A | Marco Aurélio | bússola prismática · capa plissada
+B | Marcos | carretel de luz · mochila modular
+São rótulos de estudos gráficos independentes, não de pessoas identificadas. Não se estabelece equivalência com Áurelio.
