@@ -5,6 +5,8 @@
     <meta name="robots" content="noindex,nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SEPTOWER - arena</title>
+    <!-- Sem isto o navegador pede /favicon.ico, que o servidor nao serve (404). Vite poe o /arena/ na frente. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #f4f1ea; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
       #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -51,7 +53,26 @@
       .howto li { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.9em 0.3em 0.35em; border-radius: 999px; background: #0c0e14cc; border: 1px solid #ffd27a44; }
       .howto .step { display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: #ffd27a; color: #1a1208; font-weight: 900; }
       .lobby .stage { grid-area: stage; pointer-events: none; }
+      .lobby button.big:disabled { opacity: 0.45; box-shadow: none; cursor: not-allowed; }
       .note { font-size: 22px; opacity: 0.8; }
+      /* Celular em pe (N5, #68): uma coluna e tudo menor; o Iniciar cabe sem rolar. Titulo segue maior que o codigo. */
+      @media (max-width: 700px) {
+        .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(30vh, 1fr); grid-template-areas: 'brand' 'join' 'side' 'howto' 'stage'; row-gap: 10px; padding: 12px 12px 0; }
+        .lobby .logo { font-size: 52px; letter-spacing: 0.08em; }
+        .lobby .stripe span { width: 9vw; }
+        .lobby .tagline { font-size: 16px; }
+        .lobby .panel { padding: 10px 12px; }
+        .lobby .join { gap: 12px; }
+        .lobby .qr { width: 120px; height: 120px; }
+        .lobby .code { font-size: 44px; margin-bottom: 6px; }
+        .lobby .label, .lobby .url { font-size: 14px; }
+        .lobby h2 { font-size: 22px; }
+        .lobby button.big { font-size: 22px; }
+        .players { grid-template-columns: minmax(0, 1fr); font-size: 16px; }
+        .form { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+        .howto { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 15px; white-space: normal; }
+        .note { font-size: 16px; }
+      }
 
       .hud { position: absolute; inset: 0; }
       .hud .seat { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; text-shadow: 0 2px 6px #000, 0 0 2px #000; transition: background 0.2s; padding: 4px 10px; border-radius: 10px; }
