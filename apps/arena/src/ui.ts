@@ -170,7 +170,7 @@ export class Hud {
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');
       const extra = finishHoldFor(s.character, 0);
-      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${String(extra).replace('.', ',')} s`] : [])];
+      const cueTexts = [...([] as string[]), ...(count !== null && extra > 0 ? [`Regressao: +${String(extra).replace('.', ',')} s`] : [])];
       const fl = this.flashUntil.get(i);
       const flash = fl && fl.until > now ? fl : null;
       const charged = s.magic.charge >= 1;
