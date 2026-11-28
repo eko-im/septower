@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, initPhysics, parseCommand, rotateCells, cellBoxes, PIECE_CELLS, ROSTER, PHYSICS,
+  Match, initPhysics, parseCommand, rotateCells, cellBoxes, PIECE_CELLS, ROSTER, PHYSICS, resolveModifiers,
   type MatchConfig, type CharacterId,
 } from '../src/index.js';
 
@@ -195,16 +195,17 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     m.free();
   });
 
-  it('Nelcael: a 6a peca e o mega-bloco de 6 cubos', () => {
+  it('Nelcael: a peca megaPieceEvery e o mega-bloco de 6 cubos', () => {
+    const every = resolveModifiers('nelcael').megaPieceEvery;
     const m = solo('nelcael');
     const kinds: string[] = [m.seats[0]!.active!.kind];
-    while (m.seats[0]!.piecesSpawned < 6) {
+    while (m.seats[0]!.piecesSpawned < every) {
       const n = m.seats[0]!.piecesSpawned;
       m.push(0, { t: 'hard' });
       m.step();
       if (m.seats[0]!.piecesSpawned !== n) kinds.push(m.seats[0]!.active!.kind);
     }
-    expect(kinds[5]).toBe('MEGA6');
+    expect(kinds.indexOf('MEGA6')).toBe(every - 1);
     m.free();
   });
 

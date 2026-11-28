@@ -187,17 +187,18 @@ describe('Frederico: Revisao de ADR', () => {
     while (s.piecesSpawned < n) { m.push(0, { t: 'hard' }); m.step(); }
   };
 
-  it('a 5a peca ignora hard drop nos 2 primeiros segundos de queda', () => {
+  it('a peca hardDropLock.every ignora hard drop nos primeiros segundos de queda', () => {
     const m = solo('frederico');
     const s = m.seats[0]!;
-    reach(m, 5);
+    reach(m, g.every);
     const body = s.active!.body;
     expect(flag(m, 0, 'adr-review')?.ticksLeft).toBe(g.seconds * S);
     m.push(0, { t: 'hard' });
-    m.run(S / 2);
+    const half = (g.seconds * S) / 2;
+    m.run(half);
     expect(s.active!.body).toBe(body);
     expect(m.fallSpeed(s)).toBeLessThan(PHYSICS.hardDropSpeed);
-    m.run(g.seconds * S - S / 2);
+    m.run(g.seconds * S - half);
     expect(flag(m, 0, 'adr-review')).toBeUndefined();
     m.push(0, { t: 'hard' });
     m.step();
@@ -205,8 +206,8 @@ describe('Frederico: Revisao de ADR', () => {
     m.free();
   });
 
-  it('vizinhos: a 4a e a 6a pecas aceitam hard drop na hora', () => {
-    for (const n of [4, 6]) {
+  it('vizinhos: as pecas antes e depois aceitam hard drop na hora', () => {
+    for (const n of [g.every - 1, g.every + 1]) {
       const m = solo('frederico');
       reach(m, n);
       m.push(0, { t: 'hard' });
