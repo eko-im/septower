@@ -20,7 +20,8 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
   suleiman: {
     // "Ve 3 pecas na fila; blocos nos primeiros 3 m pesam +15%."
     passive: [m('suleiman').previewCount, m('suleiman').lowMassBelowY, up(m('suleiman').lowMassMul)],
-    supreme: [],
+    // "... vira um MEGA6, o monólito.": o 6 do nome sao os cubos da peca.
+    supreme: [PIECE_CELLS.MEGA6.length],
     // "Pecas descem 15% mais rapido."
     deficiency: [up(m('suleiman').fallSpeedMul)],
   },

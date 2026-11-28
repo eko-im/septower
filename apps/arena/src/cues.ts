@@ -12,14 +12,14 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   suleiman: { light: null, dark: 'Pivot: vem MEGA6' },
   lauma: { light: `Daily: ${SUPREME.lauma.weldCount} blocos soldados`, dark: null },
   emilson: { light: 'Swarm: bloco endireitado', dark: null },
-  frederico: { light: 'Criterio: vem viga I', dark: 'NFR: vem 2x2x2' },
+  frederico: { light: 'Repriorizou: vem viga I', dark: 'NFR: vem 2x2x2' },
   pablo: { light: `Auto-Layout: ${SUPREME.pablo.realignCount} realinhados`, dark: null },
   fernando: { light: null, dark: 'z-index: topo empurrado' },
   samuel: { light: `ROLLBACK: -${SUPREME.samuel.rollbackSeconds} s`, dark: 'GC: congelado' },
   nelcael: { light: null, dark: null },
   rogerio: { light: null, dark: null },
   aurelio: { light: null, dark: null },
-  rafael: { light: `Rodeio: torre domada ${SUPREME.rafael.rodeoSeconds} s`, dark: 'Laco: peca puxada pro meio' },
+  rafael: { light: `Rodeio: torre domada ${SUPREME.rafael.rodeoSeconds} s`, dark: 'Laço: peça puxada pro meio' },
   rose: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.rose.darkPiece}` },
 };
 
@@ -119,7 +119,7 @@ export class CueTracker {
         // Fernando: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).
         if (target?.character === 'fernando' && resolveModifiers('fernando').layoutShift > 0) {
           const a = activeOf(target, this.bridges);
-          if (a?.snap) this.say(e.to, 'Layout Shift: peca pulou', now);
+          if (a?.snap) this.say(e.to, 'Layout Shift: peça pulou', now);
         }
       } else if (e.type === 'lost') {
         const seat = snap.seats[e.from];
@@ -134,9 +134,9 @@ export class CueTracker {
         const m = resolveModifiers(snap.seats[e.from]?.character ?? null);
         const t = this.track(e.from);
         t.lands++;
-        if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laco: bloco firme ${sec(m.lasso.seconds)} s`, now);
+        if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laço: bloco firme ${sec(m.lasso.seconds)} s`, now);
         if (m.helpDesk && t.lands % m.helpDesk.every === 0) this.say(e.from, 'Help desk: telefone tocando', now);
-        if (m.landFrictionMul !== 1) this.say(e.from, `Calculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
+        if (m.landFrictionMul !== 1) this.say(e.from, `Cálculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
       }
     }
     for (const seat of snap.seats) {
@@ -159,7 +159,7 @@ export class CueTracker {
       if (a && mul !== 1) {
         const f = t.fall;
         if (f && f.id === a.id && snap.tick > f.tick && (f.y - a.pos.y) / ((snap.tick - f.tick) / PHYSICS.tickHz) > HARD_FALL) {
-          this.say(seat.index, `Acabamento impecavel: hard drop -${pct(mul)}%`, now);
+          this.say(seat.index, `Acabamento impecável: hard drop -${pct(mul)}%`, now);
         }
         t.fall = { id: a.id, y: a.pos.y, tick: snap.tick };
       }
@@ -177,7 +177,7 @@ export class CueTracker {
     if (!t) return [];
     const out = t.texts.filter((x) => this.holdMs !== null || x.until > now).map((x) => x.text);
     if (t.activeId !== null && t.activeId === t.penalizedId) {
-      out.push(`Caminho critico: queda +${Math.round((t.penaltyMul - 1) * 100)}%`);
+      out.push(`Caminho crítico: queda +${Math.round((t.penaltyMul - 1) * 100)}%`);
     }
     if (t.activeId !== null && t.activeId === t.coupledId) out.push('Acoplada: MEGA6');
     return out;

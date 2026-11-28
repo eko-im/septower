@@ -124,15 +124,15 @@ export function statusView(seat: SelfSnapshot): StatusView {
 
 export const ERROR_TEXT: Record<ErrorCode, string> = {
   bad_message: 'mensagem recusada',
-  no_room: 'sala nao existe',
+  no_room: 'sala não existe',
   room_full: 'sala cheia',
-  not_host: 'so a arena faz isso',
-  wrong_phase: 'agora nao da',
-  character_taken: 'personagem ja escolhido',
+  not_host: 'só a arena faz isso',
+  wrong_phase: 'agora não dá',
+  character_taken: 'personagem já escolhido',
   bad_token: 'vaga antiga expirou, entre de novo',
   not_seated: 'entre na sala primeiro',
   not_ready: 'escolha um personagem antes',
   no_seats: 'sem jogadores',
   server_full: 'servidor lotado, tente daqui a pouco',
-  bad_target: 'alvo invalido, escolha outro',
+  bad_target: 'alvo inválido, escolha outro',
 };
