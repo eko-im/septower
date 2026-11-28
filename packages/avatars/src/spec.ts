@@ -10,7 +10,7 @@ export const TOY_SKIN = '#f3c9a4';
 /** Faixa dos tons de pele de vinil (luminancia 0..1): nem branco de papel, nem escuro demais para ler na TV. */
 export const SKIN_RANGE = { min: 0.55, max: 0.85 } as const;
 
-export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads' | 'curly-bob';
+export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads' | 'curly-bob' | 'long-curls';
 
 /** Acessorios. O nome vira o nome da malha (`<id>:prop:<nome>`), o teste confere que cada um existe. */
 export type PropId =
@@ -28,7 +28,9 @@ export type PropId =
   | 'silicon-armor' | 'pg-shield' | 'hammer'
   | 'utility-belt' | 'angular-badge' | 'sql-badge'
   | 'holo-stopwatch' | 'aws-clipboard'
-  | 'cyber-magnifier' | 'reopened-stamp';
+  | 'cyber-magnifier' | 'reopened-stamp'
+  | 'cap' | 'pendant' | 'lasso'
+  | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */

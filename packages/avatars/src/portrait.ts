@@ -18,6 +18,11 @@ function hairSvg(style: HairStyle, c: string, skin: string): string {
     for (let i = 0; i < 6; i++) out += `<circle data-hair="curly-bob" cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
     for (const sg of [-1, 1]) for (let i = 0; i < 4; i++) out += `<circle data-hair="curly-bob" cx="${cx + sg * (r + 1 - (i % 2) * 2)}" cy="${cy - 10 + i * 9}" r="6.5" fill="${c}"/>`;
   }
+  if (style === 'long-curls') {
+    // Cachos longos: alto da cabeca e cascata dos lados descendo abaixo do ombro.
+    for (let i = 0; i < 6; i++) out += `<circle data-hair="long-curls" cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
+    for (const sg of [-1, 1]) for (let i = 0; i < 7; i++) out += `<circle data-hair="long-curls" cx="${cx + sg * (r + 2 - (i % 2) * 3)}" cy="${cy - 10 + i * 9}" r="6.5" fill="${c}"/>`;
+  }
   if (style === 'curly') for (let i = 0; i < 6; i++) out += `<circle cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
   // Cabelo volumoso: cachos grandes em arco por cima e dos lados (nao cobrem os olhos).
   if (style === 'afro') for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.1125); out += `<circle data-hair="afro" cx="${(cx + (r + 3) * Math.cos(a)).toFixed(1)}" cy="${(cy - 4 + (r + 3) * Math.sin(a)).toFixed(1)}" r="9" fill="${c}"/>`; }
@@ -102,6 +107,13 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'aws-clipboard': return `<rect x="72" y="62" width="20" height="28" rx="2" fill="#5b4026"/><rect x="74" y="66" width="16" height="22" fill="#1f5fbf"/><rect x="78" y="60" width="8" height="4" fill="#ff9900"/><path d="M76 72 h12 M76 77 h9 M76 82 h11" stroke="#cfe6ff" stroke-width="1"/>`;
     case 'cyber-magnifier': return `<rect x="80" y="76" width="4" height="18" rx="2" fill="#2a2a30" transform="rotate(-30 82 85)"/><circle cx="78" cy="68" r="10" fill="#7fe3ff" opacity="0.55" stroke="#c7d0da" stroke-width="3"/>`;
     case 'reopened-stamp': return `<rect x="4" y="84" width="40" height="10" rx="1.5" fill="none" stroke="#d92b2b" stroke-width="1.6" transform="rotate(-8 24 89)"/><text x="24" y="92" font-size="6.5" font-family="sans-serif" font-weight="800" text-anchor="middle" fill="#d92b2b" transform="rotate(-8 24 89)">REOPENED</text>`;
+    case 'cap': return `<g data-prop="cap" fill="#22252b"><path d="M${cx - r - 1} ${cy - 6} A${r + 1} ${r + 1} 0 0 1 ${cx + r + 1} ${cy - 6}Z"/><ellipse cx="${cx + 10}" cy="${cy - 6}" rx="20" ry="3.2"/></g>`;
+    case 'pendant': return `<g data-prop="pendant"><path d="M43 66 Q50 76 57 66" stroke="#c9ccd2" stroke-width="0.9" fill="none"/><circle cx="50" cy="75" r="1.8" fill="#c9ccd2"/></g>`;
+    case 'lasso': return `<g data-prop="lasso" fill="none" stroke="#c8a46a" stroke-width="1.8"><circle cx="84" cy="80" r="8"/><circle cx="85" cy="81" r="5.5"/><path d="M90 86 Q94 94 88 98"/></g>`;
+    case 'sunglasses': return `<g data-prop="sunglasses" fill="#101014"><rect x="${cx - 16}" y="${cy - 4}" width="13" height="9" rx="3.5"/><rect x="${cx + 3}" y="${cy - 4}" width="13" height="9" rx="3.5"/><path d="M${cx - 3} ${cy - 1} H${cx + 3} M${cx - 16} ${cy - 1} H${cx - r} M${cx + 16} ${cy - 1} H${cx + r}" stroke="#101014" stroke-width="1.4"/></g>`;
+    case 'red-lipstick': return `<g data-prop="red-lipstick"><path d="M${cx - 4} ${cy + 9} Q${cx} ${cy + 13.5} ${cx + 4} ${cy + 9}" stroke="#d0182a" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>`;
+    case 'gold-necklaces': return `<g data-prop="gold-necklaces" fill="none" stroke="#e6c35a" stroke-width="1.4"><path d="M42 66 Q50 74 58 66"/><path d="M40 68 Q50 80 60 68"/></g>`;
+    case 'gold-rings': return `<g data-prop="gold-rings"><circle cx="20" cy="90" r="4.5" fill="${s.skin}"/><circle cx="18" cy="88.5" r="1.6" fill="none" stroke="#e6c35a" stroke-width="1.1"/><circle cx="22" cy="88.5" r="1.6" fill="none" stroke="#e6c35a" stroke-width="1.1"/></g>`;
     default: {
       const never: never = id;
       return never;
