@@ -419,7 +419,7 @@ describe('supremos: light e dark', () => {
     expect(a.bodies).toBe(b.bodies + 1);
   });
 
-  it('Nelcael dark: CORS descarta input nos ticks pares e toda magia por 4 s', () => {
+  it('Nelcael dark: CORS descarta input nos ticks pares e toda magia por corsSeconds', () => {
     const m = make(['nelcael', 'pablo']);
     charged(m, 0);
     dark(m, 0, 1);
