@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Mesh, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { ROSTER } from '../../shared/src/roster.js';
 import { CHARACTER_COLOR } from '../../../apps/arena/src/look.js';
-import { AVATARS, rgb } from '../src/spec.js';
+import { AVATARS, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
 import { avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
 import { AvatarCrew } from '../src/crew.js';
 import { FLINCH_SECONDS, moodOf, poseAt } from '../src/pose.js';
@@ -106,6 +106,61 @@ describe('bonequinhos', () => {
     const hi = built.get('emilson')!;
     const n = (a: BuiltAvatar) => a.meshes.reduce((t, m) => t + m.getTotalVertices(), 0);
     expect(n(lo)).toBeLessThan(n(hi) * 0.6);
+  });
+});
+
+describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
+  const scene = world();
+  const mats = avatarMaterials(scene);
+  const lum = (hex: string) => { const [r, g, b] = rgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  /** Malha do acessorio montada de verdade (nao so listada no spec). */
+  const has = (id: 'emilson' | 'frederico' | 'suleiman', p: string) => {
+    const a = buildAvatar(scene, id, mats);
+    return a.meshes.some((m) => m.name.startsWith(`${id}:prop:${p}:`) && m.getTotalVertices() > 0);
+  };
+
+  test('pele: todos dentro da faixa de vinil; quem tem traco real tem tom proprio, o resto o tom unico', () => {
+    for (const id of ids) {
+      const l = lum(AVATARS[id].skin);
+      expect(l, id).toBeGreaterThanOrEqual(SKIN_RANGE.min);
+      expect(l, id).toBeLessThanOrEqual(SKIN_RANGE.max);
+    }
+    for (const id of ['emilson', 'frederico', 'suleiman'] as const) expect(AVATARS[id].skin, id).not.toBe(TOY_SKIN);
+    expect(lum(AVATARS.suleiman.skin)).toBeLessThan(lum(AVATARS.frederico.skin));
+    for (const id of ids.filter((x) => !['emilson', 'frederico', 'suleiman'].includes(x))) expect(AVATARS[id].skin, id).toBe(TOY_SKIN);
+    // A cabeca 3D usa a pele do spec.
+    const head = buildAvatar(scene, 'suleiman', mats).meshes.find((m) => m.name === 'suleiman:head:matte')!;
+    const col = head.getVerticesData('color')!;
+    const want = rgb(AVATARS.suleiman.skin);
+    expect(Math.abs(col[0]! - want[0]) + Math.abs(col[1]! - want[1]) + Math.abs(col[2]! - want[2])).toBeLessThan(1e-3);
+    expect(portraitSvg('suleiman')).toContain(`fill="${AVATARS.suleiman.skin}"`);
+  });
+
+  test('Emilson: oculos finos, cavanhaque e fios grisalhos, moletom mostarda; olhos a mostra', () => {
+    for (const p of ['thin-glasses', 'goatee', 'grey-temples', 'hoodie']) {
+      expect(has('emilson', p), p).toBe(true);
+      expect(portraitSvg('emilson'), p).toContain(`data-prop="${p}"`);
+    }
+    const [r, g, b] = rgb(AVATARS.emilson.top);
+    expect(r > g && g > b && r - b > 0.4, 'mostarda').toBe(true);
+    expect(AVATARS.emilson.hairStyle).toBe('buzz');
+    expect(portraitSvg('emilson')).toContain('fill="#1a1420"');
+  });
+
+  test('Frederico: cabelo com entradas, barba por fazer, camisa xadrez, fone com fio, sem oculos', () => {
+    for (const p of ['plaid-shirt', 'stubble', 'wired-earbuds']) {
+      expect(has('frederico', p), p).toBe(true);
+      expect(portraitSvg('frederico'), p).toContain(`data-prop="${p}"`);
+    }
+    expect(AVATARS.frederico.hairStyle).toBe('receding');
+    // Entrada no retrato: pele por cima da touca de cabelo.
+    expect(portraitSvg('frederico').match(new RegExp(`<ellipse[^>]*fill="${AVATARS.frederico.skin}"`, 'g'))).toHaveLength(2);
+    expect(AVATARS.frederico.props.some((p) => p.includes('glasses'))).toBe(false);
+  });
+
+  test('Suleiman: PC bege antigo do lado (era Cobol)', () => {
+    expect(has('suleiman', 'retro-pc')).toBe(true);
+    expect(portraitSvg('suleiman')).toContain('data-prop="retro-pc"');
   });
 });
 

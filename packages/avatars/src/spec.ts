@@ -1,18 +1,25 @@
 // Aparencia dos 10 bonequinhos (dados puros, sem Babylon nem DOM): o 3D (build.ts) e o retrato (portrait.ts)
-// leem daqui. Tudo vem do texto do elenco: nenhuma foto, nenhum rosto real, nenhum dado pessoal.
-// Pele: um tom unico de "boneco de vinil" para todos (nao e retrato de ninguem); quem distingue e roupa,
-// cor e acessorio.
+// leem daqui. Base: texto do elenco. Emilson, Frederico e Suleiman tem tambem tracos derivados (cabelo,
+// barba, oculos, tom de pele, roupa, objeto), com OK do dono e do time: so o traco vira valor aqui,
+// nenhuma foto, nome de arquivo ou dado pessoal. Continua caricatura chibi, nao retrato.
+// Pele: tom de vinil, sempre dentro de SKIN_RANGE; quem nao tem traco real usa TOY_SKIN.
 import type { CharacterId } from '@septower/shared/view';
 
 export const TOY_SKIN = '#f3c9a4';
 
-export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly';
+/** Faixa dos tons de pele de vinil (luminancia 0..1): nem branco de papel, nem escuro demais para ler na TV. */
+export const SKIN_RANGE = { min: 0.55, max: 0.85 } as const;
+
+export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding';
 
 /** Acessorios. O nome vira o nome da malha (`<id>:prop:<nome>`), o teste confere que cada um existe. */
 export type PropId =
   | 'suit' | 'kpi-aura' | 'espresso'
   | 'headset-left' | 'headset-right' | 'holo-tablet'
-  | 'hud-visor' | 'drone-anima' | 'drone-forge' | 'drone-advisor'
+  | 'drone-anima' | 'drone-forge' | 'drone-advisor'
+  | 'thin-glasses' | 'goatee' | 'grey-temples' | 'hoodie'
+  | 'plaid-shirt' | 'wired-earbuds' | 'stubble'
+  | 'retro-pc'
   | 'half-blazer' | 'architect-helmet'
   | 'neon-ruler' | 'turtleneck'
   | 'rgb-glasses' | 'hoverboard'
@@ -28,6 +35,8 @@ export interface AvatarSpec {
   bottom: string;
   hair: string;
   hairStyle: HairStyle;
+  /** Pele (dentro de SKIN_RANGE). */
+  skin: string;
   /** Cor do personagem (igual a CHARACTER_COLOR da arena: o teste confere). */
   accent: string;
   /** Luz dos acessorios (neon, holograma). */
@@ -42,52 +51,57 @@ export interface AvatarSpec {
 /** Record sem fallback: personagem novo no elenco sem boneco quebra o tsc. */
 export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
   suleiman: {
-    top: '#1d2433', bottom: '#151a24', hair: '#3a2a1f', hairStyle: 'slick', accent: '#f5b82e', glow: '#ffd25a',
-    build: { width: 1.05, height: 1 }, props: ['suit', 'kpi-aura', 'espresso'],
-    look: 'terno escuro, aura dourada de KPI, xicara de espresso',
+    // Traco real (confianca baixa): cabelo escuro curto, pele media, camisa clara, PC antigo da era Cobol.
+    top: '#1d2433', bottom: '#151a24', hair: '#2a1f18', hairStyle: 'slick', skin: '#d9a27c', accent: '#f5b82e', glow: '#ffd25a',
+    build: { width: 1.05, height: 1 }, props: ['suit', 'kpi-aura', 'espresso', 'retro-pc'],
+    look: 'terno escuro, aura dourada de KPI, xicara de espresso, PC bege antigo',
   },
   lauma: {
-    top: '#2b6fd6', bottom: '#27324a', hair: '#7a3b2a', hairStyle: 'bun', accent: '#3fb6ff', glow: '#7fe3ff',
+    top: '#2b6fd6', bottom: '#27324a', hair: '#7a3b2a', hairStyle: 'bun', skin: TOY_SKIN, accent: '#3fb6ff', glow: '#7fe3ff',
     build: { width: 0.95, height: 1 }, props: ['headset-left', 'headset-right', 'holo-tablet'],
     look: 'headset duplo, tablet holografico',
   },
   emilson: {
-    top: '#1f3b2c', bottom: '#20262b', hair: '#2a2a2a', hairStyle: 'buzz', accent: '#7cf29a', glow: '#8dffb0',
-    build: { width: 1, height: 1 }, props: ['hud-visor', 'drone-anima', 'drone-forge', 'drone-advisor'],
-    look: 'visor HUD, 3 drones em orbita (anima, forge, advisor)',
+    // Traco real (confianca alta): cabelo escuro curto grisalho, cavanhaque grisalho, oculos finos, moletom mostarda.
+    top: '#d39a2c', bottom: '#5a5f66', hair: '#2e2a27', hairStyle: 'buzz', skin: '#e6b48c', accent: '#7cf29a', glow: '#8dffb0',
+    build: { width: 1, height: 1 },
+    props: ['hoodie', 'thin-glasses', 'goatee', 'grey-temples', 'drone-anima', 'drone-forge', 'drone-advisor'],
+    look: 'moletom mostarda, oculos finos, cavanhaque grisalho, 3 drones em orbita (anima, forge, advisor)',
   },
   frederico: {
-    top: '#e9e4da', bottom: '#3b3f4a', hair: '#5a3a22', hairStyle: 'swoop', accent: '#ff7a45', glow: '#ffb27a',
-    build: { width: 1, height: 1.05 }, props: ['half-blazer', 'architect-helmet'],
-    look: 'meio blazer, meio capacete de arquiteto',
+    // Traco real (confianca alta): cabelo castanho curto com entradas, barba por fazer, sem oculos,
+    // camisa xadrez vinho e azul, fone com fio.
+    top: '#2b3556', bottom: '#3b3f4a', hair: '#4a3020', hairStyle: 'receding', skin: '#efc19a', accent: '#ff7a45', glow: '#ffb27a',
+    build: { width: 1, height: 1.05 }, props: ['plaid-shirt', 'stubble', 'wired-earbuds', 'half-blazer', 'architect-helmet'],
+    look: 'camisa xadrez, barba por fazer, fone com fio, meio blazer, meio capacete de arquiteto',
   },
   pablo: {
-    top: '#0d0d10', bottom: '#0d0d10', hair: '#111114', hairStyle: 'swoop', accent: '#c58bff', glow: '#ffd04a',
+    top: '#0d0d10', bottom: '#0d0d10', hair: '#111114', hairStyle: 'swoop', skin: TOY_SKIN, accent: '#c58bff', glow: '#ffd04a',
     build: { width: 0.9, height: 1.05 }, props: ['turtleneck', 'neon-ruler'],
     look: 'todo de preto minimalista, regua neon dourada',
   },
   fernando: {
-    top: '#ff4f8b', bottom: '#2a2f3a', hair: '#24180f', hairStyle: 'spiky', accent: '#ff4f8b', glow: '#ff66cc',
+    top: '#ff4f8b', bottom: '#2a2f3a', hair: '#24180f', hairStyle: 'spiky', skin: TOY_SKIN, accent: '#ff4f8b', glow: '#ff66cc',
     build: { width: 0.95, height: 0.95 }, props: ['rgb-glasses', 'hoverboard'],
     look: 'oculos RGB, hoverboard',
   },
   samuel: {
-    top: '#6d7a8c', bottom: '#3a414c', hair: '#3b2a20', hairStyle: 'buzz', accent: '#9aa7b8', glow: '#5fb0ff',
+    top: '#6d7a8c', bottom: '#3a414c', hair: '#3b2a20', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#9aa7b8', glow: '#5fb0ff',
     build: { width: 1.3, height: 1.05 }, props: ['silicon-armor', 'pg-shield', 'hammer'],
     look: 'armadura pesada de silicio, escudo PostgreSQL, martelo',
   },
   nelcael: {
-    top: '#1f6f6a', bottom: '#4a3b2a', hair: '#2b1c14', hairStyle: 'curly', accent: '#4fe0d2', glow: '#6ff5e6',
+    top: '#1f6f6a', bottom: '#4a3b2a', hair: '#2b1c14', hairStyle: 'curly', skin: TOY_SKIN, accent: '#4fe0d2', glow: '#6ff5e6',
     build: { width: 1, height: 1 }, props: ['utility-belt', 'angular-badge', 'sql-badge'],
     look: 'cinto de utilidades, Angular de um lado e SQL do outro',
   },
   rogerio: {
-    top: '#f0f0ea', bottom: '#2f3a4f', hair: '#6b6b6b', hairStyle: 'slick', accent: '#e8e14a', glow: '#fff27a',
+    top: '#f0f0ea', bottom: '#2f3a4f', hair: '#6b6b6b', hairStyle: 'slick', skin: TOY_SKIN, accent: '#e8e14a', glow: '#fff27a',
     build: { width: 1.05, height: 1 }, props: ['holo-stopwatch', 'aws-clipboard'],
     look: 'cronometro holografico, prancheta com blueprint AWS',
   },
   aurelio: {
-    top: '#7a1f2b', bottom: '#2a2a30', hair: '#1a1a1a', hairStyle: 'spiky', accent: '#ff3b3b', glow: '#ff6a5a',
+    top: '#7a1f2b', bottom: '#2a2a30', hair: '#1a1a1a', hairStyle: 'spiky', skin: TOY_SKIN, accent: '#ff3b3b', glow: '#ff6a5a',
     build: { width: 1, height: 1 }, props: ['cyber-magnifier', 'reopened-stamp'],
     look: 'lupa cibernetica, carimbo REOPENED',
   },

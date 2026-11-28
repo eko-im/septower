@@ -4,7 +4,7 @@
 // a sua propria malha `<id>:prop:<nome>:<material>` (o teste procura por esse nome).
 import { Color3, Mesh, MeshBuilder, PBRMaterial, TransformNode, Vector3, VertexBuffer, type Scene } from '@babylonjs/core';
 import type { CharacterId } from '@septower/shared/view';
-import { AVATARS, TOY_SKIN, rgb, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
+import { AVATARS, rgb, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
 
 export type MatKind = 'matte' | 'metal' | 'glow';
 export type PartId = 'body' | 'head' | 'armL' | 'armR' | 'orbit';
@@ -103,8 +103,10 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
   const o: Owner = { part: 'head' };
   const R = RIG.headR;
   // Touca de cabelo: elipsoide deslocado para cima e para tras (nao cobre olho nem boca).
-  const flat = style === 'buzz' ? 0.5 : 0.62;
-  k.ball(o, 'matte', hex, R * 2.08, [0, 0.24, -0.05], [1, flat, 1]);
+  const flat = style === 'buzz' || style === 'receding' ? 0.5 : 0.62;
+  // Entradas: a touca recua para tras e mostra a testa.
+  const back = style === 'receding' ? -0.16 : -0.05;
+  k.ball(o, 'matte', hex, R * 2.08, [0, 0.24, back], [1, flat, 1]);
   if (style === 'bun') k.ball(o, 'matte', hex, 0.36, [0, 0.5, -0.32]);
   if (style === 'spiky') {
     for (let i = 0; i < 6; i++) {
@@ -122,13 +124,11 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
   if (style === 'slick') k.ball(o, 'matte', hex, 0.42, [-0.18, 0.42, 0.22], [1.3, 0.35, 0.8], 1, [0, 0, 0.3]);
 }
 
-function face(k: Kit, hideEyes: boolean): void {
+function face(k: Kit): void {
   const o: Owner = { part: 'head' };
-  if (!hideEyes) {
-    for (const s of [-1, 1]) {
-      k.ball(o, 'matte', '#1a1420', 0.18, [s * 0.19, -0.02, 0.47], [1, 1.15, 0.5]);
-      k.ball(o, 'glow', '#ffffff', 0.05, [s * 0.19 + 0.03, 0.03, 0.52], undefined, 1, undefined, 1.4);
-    }
+  for (const s of [-1, 1]) {
+    k.ball(o, 'matte', '#1a1420', 0.18, [s * 0.19, -0.02, 0.47], [1, 1.15, 0.5]);
+    k.ball(o, 'glow', '#ffffff', 0.05, [s * 0.19 + 0.03, 0.03, 0.52], undefined, 1, undefined, 1.4);
   }
   for (const s of [-1, 1]) k.ball(o, 'matte', '#ff8fa0', 0.13, [s * 0.31, -0.16, 0.42], [1, 0.7, 0.4]);
   // Sorriso: meio anel virado para baixo.
@@ -182,10 +182,65 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.box(o, 'glow', s.glow, [0.5, 0.36, 0.02], [H.x - 0.1, H.y + 0.12, H.z + 0.22], [-0.5, 0.4, 0], 1.6);
       return;
     }
-    case 'hud-visor': {
+    case 'thin-glasses': {
+      // Armacao fina retangular: aro achatado em cada olho, ponte e hastes ate a orelha.
       const o = { prop: id, part: 'head' as const };
-      k.box(o, 'glow', s.glow, [0.82, 0.15, 0.1], [0, 0.0, 0.47], undefined, 2.2);
-      k.box(o, 'metal', '#2b3238', [0.9, 0.05, 0.12], [0, 0.09, 0.45]);
+      for (const sg of [-1, 1]) {
+        const lens = k.ring(o, 'metal', '#2a2622', 0.27, 0.022, [sg * 0.19, -0.01, 0.51], [HALF_PI, 0, 0]);
+        lens.scaling.set(1.15, 1, 0.8);
+        k.box(o, 'metal', '#2a2622', [0.02, 0.02, 0.42], [sg * 0.33, 0.01, 0.3], [0, sg * 0.35, 0]);
+      }
+      k.box(o, 'metal', '#2a2622', [0.1, 0.02, 0.02], [0, 0.0, 0.53]);
+      return;
+    }
+    case 'goatee': {
+      // Cavanhaque grisalho: queixo + bigode, acima e abaixo do sorriso.
+      const o = { prop: id, part: 'head' as const };
+      k.ball(o, 'matte', '#8f8a84', 0.24, [0, -0.31, 0.42], [1, 0.85, 0.6]);
+      k.box(o, 'matte', '#8f8a84', [0.22, 0.05, 0.05], [0, -0.145, 0.5]);
+      return;
+    }
+    case 'grey-temples': {
+      // Fios grisalhos dos lados, por fora da touca de cabelo.
+      const o = { prop: id, part: 'head' as const };
+      for (const sg of [-1, 1]) k.ball(o, 'matte', '#9a958f', 0.3, [sg * 0.5, 0.12, 0.02], [0.4, 0.7, 0.8]);
+      return;
+    }
+    case 'hoodie': {
+      // Moletom: capuz em volta do pescoco, cordoes claros e bolso canguru.
+      const o = { prop: id, part: 'body' as const };
+      k.ring(o, 'matte', s.top, 0.62, 0.16, [0, 1.24, -0.04], [0.2, 0, 0]);
+      for (const sg of [-1, 1]) k.cyl(o, 'matte', '#f4efe6', 0.22, 0.025, 0.025, [sg * 0.07, 1.06, torsoZ]);
+      k.box(o, 'matte', '#b5821f', [0.34, 0.14, 0.04], [0, 0.72, torsoZ - 0.01]);
+      return;
+    }
+    case 'plaid-shirt': {
+      // Xadrez vinho no lado da camisa que o meio blazer nao cobre.
+      const o = { prop: id, part: 'body' as const };
+      const r = 0.31 * bw;
+      for (const x of [0.06, 0.15, 0.24]) k.box(o, 'matte', '#7a2234', [0.035, 0.6, 0.02], [x, 0.88, Math.sqrt(r * r - x * x) + 0.01]);
+      for (const y of [0.7, 0.88, 1.06]) k.box(o, 'matte', '#7a2234', [0.24, 0.035, 0.02], [0.15, y, Math.sqrt(r * r - 0.0225) + 0.02], [0, 0.45, 0]);
+      return;
+    }
+    case 'wired-earbuds': {
+      // Fone com fio: 2 fones nas orelhas e o fio descendo ate o peito.
+      const o = { prop: id, part: 'head' as const };
+      for (const sg of [-1, 1]) k.ball(o, 'matte', '#1b1b1f', 0.13, [sg * 0.56, -0.04, 0.06]);
+      k.cyl(o, 'matte', '#1b1b1f', 0.55, 0.02, 0.02, [0.42, -0.42, 0.14], [0.3, 0, 0.5]);
+      return;
+    }
+    case 'stubble': {
+      // Barba por fazer: casca rente ao queixo, atras do sorriso.
+      const o = { prop: id, part: 'head' as const };
+      k.ball(o, 'matte', '#a08064', 0.62, [0, -0.27, 0.15], [1.25, 0.6, 1]);
+      return;
+    }
+    case 'retro-pc': {
+      // PC bege antigo no chao, tela verde de terminal e teclado.
+      const o = { prop: id, part: 'body' as const };
+      k.box(o, 'matte', '#d8cfb4', [0.5, 0.42, 0.44], [0.85, 0.21, 0.1]);
+      k.box(o, 'glow', '#7fe39a', [0.36, 0.26, 0.02], [0.85, 0.24, 0.33], undefined, 1.6);
+      k.box(o, 'matte', '#cfc6aa', [0.5, 0.05, 0.18], [0.85, 0.025, 0.48]);
       return;
     }
     case 'drone-anima':
@@ -340,15 +395,15 @@ export function buildAvatar(scene: Scene, id: CharacterId, mats: AvatarMaterials
   k.capsule(body, 'matte', s.top, torsoH + 0.2, 0.31 * bw, [0, RIG.waistY + torsoH / 2, 0]);
   // Cabeca grande (chibi).
   const head: Owner = { part: 'head' };
-  k.ball(head, 'matte', TOY_SKIN, RIG.headR * 2, [0, 0, 0]);
-  for (const sg of [-1, 1]) k.ball(head, 'matte', TOY_SKIN, 0.16, [sg * RIG.headR, -0.03, 0], [0.5, 1, 1]);
+  k.ball(head, 'matte', s.skin, RIG.headR * 2, [0, 0, 0]);
+  for (const sg of [-1, 1]) k.ball(head, 'matte', s.skin, 0.16, [sg * RIG.headR, -0.03, 0], [0.5, 1, 1]);
   hair(k, s.hairStyle, s.hair);
-  face(k, s.props.includes('hud-visor'));
+  face(k);
   // Bracos (giram no ombro) com mao.
   for (const part of ['armL', 'armR'] as const) {
     const o: Owner = { part };
     k.capsule(o, 'matte', s.top, 0.48, 0.1, [0, -0.22, 0]);
-    k.ball(o, 'matte', TOY_SKIN, 0.2, [RIG.hand.x, RIG.hand.y, RIG.hand.z * 0.3]);
+    k.ball(o, 'matte', s.skin, 0.2, [RIG.hand.x, RIG.hand.y, RIG.hand.z * 0.3]);
   }
   for (const p of s.props) prop(k, p, s);
 
