@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "start": "npm run build && npm run start -w @septower/server",
+    "duel": "npm run start -w @septower/duel",
     "build": "npm run build -w @septower/arena -w @septower/controller",
     "bench": "npm run bench -w @septower/server",
     "test": "vitest run",

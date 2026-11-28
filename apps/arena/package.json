@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "qrcode-generator": "2.0.4",
     "@septower/shared": "0.1.0"
   },
   "devDependencies": {
