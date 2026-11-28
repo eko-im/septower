@@ -37,8 +37,12 @@ interface ActivePiece {
   penalized: boolean;
   /** undefined = sem busca do Copiloto; null = buscou, mas a peca nao cabe. */
   placementHint?: PlacementHint | null;
-  /** Frederico: ticks em que o hard drop desta peca e ignorado. */
+  /** Frederico: ticks em que o hard drop desta peca espera a ADR. */
   hardLockTicks: number;
+  /** Frederico: hard drop pedido durante a trava; solta quando ela acaba. */
+  hardQueued: boolean;
+  /** Mover/girar que chegou na espera de input: aplica no proximo tick livre, em ordem. */
+  deferred: Command[];
   /** Aurelio dark: pousa com atrito baixo. */
   jelly: boolean;
 }
@@ -59,6 +63,8 @@ const qrot = (q: Quat, v: Vec): Vec => {
   return { x: r.x, y: r.y, z: r.z };
 };
 const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
+/** Quantos mover/girar barrados pela espera a peca guarda. Mais que isso cai fora (toque velho demais). */
+const INPUT_QUEUE_CAP = 3;
 
 
 export interface SeatState {
@@ -272,7 +278,7 @@ export class Match {
     if (penalized) seat.penaltyPiecesLeft--;
     const lock = seat.mods.hardDropLock;
     const hardLockTicks = lock && seat.piecesSpawned % lock.every === 0 ? Math.round(lock.seconds * PHYSICS.tickHz) : 0;
-    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, jelly: seat.jellyNext };
+    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, hardQueued: false, deferred: [], jelly: seat.jellyNext };
     seat.jellyNext = false;
     this.buildColliders(seat.active);
     if (this.copilotActive(seat)) {
@@ -354,10 +360,10 @@ export class Match {
     switch (cmd.t) {
       case 'magic': return this.magic(seat, cmd.side, cmd.target);
       case 'soft': seat.soft = cmd.on; return;
-      case 'hard': if (p.hardLockTicks === 0) seat.hard = true; return;
+      case 'hard': if (p.hardLockTicks === 0) seat.hard = true; else p.hardQueued = true; return;
       case 'hold': return this.hold(seat, cmd.slot);
       case 'move': {
-        if (seat.cooldown > 0) return;
+        if (seat.cooldown > 0) return this.defer(p, cmd);
         const dz = this.difficulty.lockZ ? 0 : cmd.dz;
         const dx = seat.fx.has('context-switch') ? -cmd.dx : cmd.dx;
         const t = p.body.translation();
@@ -369,7 +375,8 @@ export class Match {
         return;
       }
       case 'rotate': {
-        if (seat.cooldown > 0 || !this.difficulty.rotationAxes.includes(cmd.axis) || seat.fx.has('rotation-lock')) return;
+        if (!this.difficulty.rotationAxes.includes(cmd.axis) || seat.fx.has('rotation-lock')) return;
+        if (seat.cooldown > 0) return this.defer(p, cmd);
         p.rotations++;
         const limit = seat.mods.rotationRateLimit;
         if (limit > 0 && p.rotations > limit) {
@@ -385,6 +392,11 @@ export class Match {
         return;
       }
     }
+  }
+
+  /** Toque na espera nao some (auditoria r5 A1-A3): fica na fila da peca ate o proximo tick livre. */
+  private defer(p: ActivePiece, cmd: Command): void {
+    if (p.deferred.length < INPUT_QUEUE_CAP) p.deferred.push(cmd);
   }
 
   /** Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. */
@@ -850,11 +862,12 @@ export class Match {
       if (seat.lockedTicks > 0) seat.lockedTicks--;
       if (seat.magicCooldown > 0) seat.magicCooldown--;
       if (seat.cooldown > 0) seat.cooldown--;
-      for (const cmd of this.pending[seat.index]!.splice(0)) this.apply(seat, cmd);
+      const queued = seat.active?.deferred.splice(0) ?? [];
+      for (const cmd of [...queued, ...this.pending[seat.index]!.splice(0)]) this.apply(seat, cmd);
 
       const p = seat.active;
       if (p) {
-        if (p.hardLockTicks > 0) p.hardLockTicks--;
+        if (p.hardLockTicks > 0 && --p.hardLockTicks === 0 && p.hardQueued) seat.hard = true;
         const t = p.body.translation();
         const target = { x: t.x, y: t.y - this.fallSpeed(seat) * dt, z: t.z };
         if (seat.fx.has('z-index')) {
