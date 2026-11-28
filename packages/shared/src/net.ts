@@ -70,8 +70,8 @@ export interface RoomState {
   seats: SeatInfo[];
 }
 
-/** O que o celular recebe: so a propria vaga, sem corpos (review #25). */
-export type SelfSnapshot = Omit<SeatSnapshot, 'bodies'>;
+/** O que o celular recebe: so a propria vaga, sem corpos (review #25), e os alvos validos de magia dark agora. */
+export type SelfSnapshot = Omit<SeatSnapshot, 'bodies'> & { targets: number[] };
 
 export interface ResultRow {
   matchIndex: number;
@@ -86,7 +86,9 @@ export interface ResultRow {
 
 export type ErrorCode =
   | 'bad_message' | 'no_room' | 'room_full' | 'not_host' | 'wrong_phase'
-  | 'character_taken' | 'bad_token' | 'not_seated' | 'not_ready' | 'no_seats' | 'server_full';
+  | 'character_taken' | 'bad_token' | 'not_seated' | 'not_ready' | 'no_seats' | 'server_full'
+  /** Magia dark num alvo que nao esta em `self.targets`. */
+  | 'bad_target';
 
 export type ServerMsg =
   | { t: 'room'; state: RoomState }

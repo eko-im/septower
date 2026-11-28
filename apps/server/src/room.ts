@@ -170,7 +170,14 @@ export class Room {
       case 'cmd':
         if (!seat) return 'not_seated';
         // Fora da partida, comando e ignorado em silencio (toque atrasado no celular nao e erro).
-        if (this.phase === 'playing' && this.match && seat.matchIndex !== null) this.match.push(seat.matchIndex, msg.cmd);
+        if (this.phase === 'playing' && this.match && seat.matchIndex !== null) {
+          const cmd = msg.cmd;
+          // Alvo fora de self.targets: avisa o celular em vez de descartar calado (review r3 #6).
+          if (cmd.t === 'magic' && cmd.side === 'dark' && !this.match.targetsOf(seat.matchIndex).includes(cmd.target!)) {
+            return 'bad_target';
+          }
+          this.match.push(seat.matchIndex, cmd);
+        }
         return null;
       default:
         // create/watch/join/resume sao tratados pelo servidor antes de chegar aqui.
@@ -255,7 +262,7 @@ export class Room {
       const s = seat.matchIndex === null ? undefined : snap.seats[seat.matchIndex];
       if (!s) continue;
       const { bodies: _bodies, ...own } = s;
-      peer.send({ t: 'self', tick: snap.tick, winner: snap.winner, seat: own });
+      peer.send({ t: 'self', tick: snap.tick, winner: snap.winner, seat: { ...own, targets: match.targetsOf(seat.matchIndex!) } });
     }
   }
 

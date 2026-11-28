@@ -40,6 +40,16 @@ Flags no snapshot (`SeatSnapshot.effects`, `{ id, ticksLeft }`): `crisis` (Lauma
 - **Alvo valido** (so `dark`): inteiro 0..6 (`parseCommand`, fronteira), e no `Match`: vaga existente, diferente de quem lanca, nao eliminada e nao finalizada. Alvo invalido = comando descartado, carga mantida. Isto fecha o review #14.
 - Vaga eliminada ou finalizada nao ganha nem usa carga.
 
+Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.ts`, `net.ts`):
+
+- `SeatSnapshot.magic = { charge, progress, cooldownTicks, shield }`.
+- `MatchSnapshot.events`: `cast`, `hit`, `blocked` (escudo), `land`, `lost`, `charge`, desde o ultimo snapshot.
+- `EFFECT_IDS` e `EffectId`: lista fechada de flags; `effectBase('stress:12') === 'stress'`.
+- `BodySnapshot.snap = true` no snapshot de um teleporte (o cliente nao interpola).
+- Peca nova `NFR8` (cubo 2x2x2).
+- Celular: `self.seat.targets` (alvos dark validos agora); alvo fora da lista volta erro `bad_target`.
+- Fixture com 7 vagas e todos os ids: `@septower/shared/fixtures/snapshot-7.json`.
+
 ## 4. Light e dark por supremo
 
 `light` = a metade que ajuda a propria torre. `dark` = a metade que atrapalha o alvo.

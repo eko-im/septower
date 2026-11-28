@@ -2,10 +2,48 @@
 import type { Cell, PieceKind } from './pieces.js';
 import type { CharacterId } from './roster.js';
 
+// Arena e celular so podem importar ./view, ./protocol e ./net (o "." carrega o Rapier).
+export type { Cell, PieceKind, CharacterId };
+
+/**
+ * Ids base de efeito (docs/0002). O cliente faz `switch` exaustivo em `EffectBase`: id novo
+ * sem desenho quebra o `tsc`. `stress` vem como `stress:<idDoCorpo>`.
+ */
+export const EFFECT_IDS = [
+  // round 2 (passivos e deficiencias)
+  'json-terminal', 'crisis', 'pixel-tremor', 'adr-review', 'stress',
+  // round 3 (supremos e magia recebida)
+  'rotation-lock', 'fake-preview', 'low-contrast', 'z-index', 'bridge', 'cors', 'laser',
+  'status-modal', 'context-switch', 'quality-gate', 'jelly',
+] as const;
+export type EffectBase = (typeof EFFECT_IDS)[number];
+export type EffectId = Exclude<EffectBase, 'stress'> | `stress:${number}`;
+
+/** `stress:12` -> `stress`; o resto e o proprio id. */
+export const effectBase = (id: EffectId): EffectBase =>
+  (id.startsWith('stress:') ? 'stress' : id) as EffectBase;
+
 /** Efeito ativo numa vaga (o desenho fica no cliente; o sim so liga a flag). */
 export interface EffectFlag {
-  id: string;
+  id: EffectId;
+  /** -1 = permanente. */
   ticksLeft: number;
+}
+
+/**
+ * Evento desde o ultimo snapshot (o sim acumula, `snapshot()` esvazia).
+ * cast = magia lancada; hit = magia dark acertou `to`; blocked = escudo de `to` anulou;
+ * land = peca pousou; lost = bloco perdido; charge = carga cheia.
+ */
+export type GameEventType = 'cast' | 'hit' | 'blocked' | 'land' | 'lost' | 'charge';
+export interface GameEvent {
+  tick: number;
+  type: GameEventType;
+  /** Vaga que causou (quem lancou, quem pousou, quem perdeu). */
+  from: number;
+  to?: number;
+  side?: 'light' | 'dark';
+  character?: CharacterId;
 }
 
 /** Corpo por tick: so id + pose. A forma vai uma vez em BodyShape. */
@@ -15,6 +53,8 @@ export interface BodySnapshot {
   /** Posicao LOCAL a vaga: x ja sem o originX do pedestal. */
   pos: { x: number; y: number; z: number };
   rot: { x: number; y: number; z: number; w: number };
+  /** true no snapshot em que o corpo foi teleportado (ROLLBACK, alinhar, CLS): nao interpolar. */
+  snap?: true;
 }
 
 /** Forma de um corpo. Reenviada quando muda (giro da peca ativa). */
@@ -38,6 +78,8 @@ export interface SeatSnapshot {
   eliminated: boolean;
   lockedTicks: number;
   effects: EffectFlag[];
+  /** Magia (docs/0002 secao 3). `progress` = pousos contados para a proxima carga (0..MAGIC.piecesPerCharge-1). */
+  magic: { charge: number; progress: number; cooldownTicks: number; shield: boolean };
   /** Pousados + peca ativa. Corpo que sumiu da lista foi removido. */
   bodies: BodySnapshot[];
 }
@@ -47,4 +89,5 @@ export interface MatchSnapshot {
   tick: number;
   winner: number | null;
   seats: SeatSnapshot[];
+  events: GameEvent[];
 }
