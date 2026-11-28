@@ -1,0 +1,94 @@
+// Cenas fixas sem servidor (screenshot, fps, teste), a partir da fixture do contrato de magia.
+// A fixture tem 7 vagas com todos os efeitos e eventos, mas torres de 1 ou 2 corpos. Para medir o pior caso
+// (7 torres de 12 m) `towerize` poe uma pilha sintetica embaixo dos corpos da fixture, sem tocar nos outros campos.
+import type { ResultRow, RoomState } from '@septower/shared/net';
+import type { BodyShape, BodySnapshot, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
+import fixtureJson from '@septower/shared/fixtures/snapshot-7.json';
+import { PIECE_CELLS } from './shared.js';
+
+export const FIXTURE = fixtureJson as unknown as MatchSnapshot;
+
+/** Faixas de 2 m: [tipo, x do corpo, y do corpo]. Usa os 3 grupos de material. */
+const BANDS: readonly (readonly [PieceKind, number, number][])[] = [
+  [['O', -1.5, 0.5], ['O', 0.5, 0.5]],
+  [['I', -0.5, 0.5], ['I', -0.5, 1.5]],
+  [['T', -0.5, 0.5], ['L', 0.5, 1.5]],
+  [['MEGA6', -0.5, 0.5], ['J', 0.5, 1.5]],
+  [['NFR8', -1.5, 0.5], ['S', 1, 0.5]],
+];
+
+/** Formas da fixture (o servidor mandaria em `shapes`): celulas de PIECE_CELLS pelo tipo. */
+export function shapesOf(snap: MatchSnapshot): BodyShape[] {
+  return snap.seats.flatMap((s) => s.bodies.map((b) => ({ id: b.id, kind: b.kind, cells: PIECE_CELLS[b.kind] })));
+}
+
+export interface DemoMatch {
+  shapes: BodyShape[];
+  snapshot(tick: number, withEvents: boolean): MatchSnapshot;
+}
+
+/**
+ * Fixture com torres de `height` m: pilha sintetica (ids 100000+) + corpos pousados da fixture em cima
+ * + peca ativa da fixture caindo 2 m/s a cada 3 s. Efeitos, magia, vidas e eventos sao os da fixture.
+ */
+export function towerize(fixture: MatchSnapshot = FIXTURE, height = 12): DemoMatch {
+  const shapes = shapesOf(fixture);
+  const towers = fixture.seats.map((seat) => {
+    const stack: BodySnapshot[] = [];
+    let n = 0;
+    let y = 0;
+    for (let b = seat.index; y + 2 <= height + 0.01; y += 2, b++) {
+      for (const [kind, x, dy] of BANDS[b % BANDS.length]!) {
+        const id = 100000 + seat.index * 1000 + n++;
+        const tilt = 0.012 * Math.sin(id * 1.3) * (y / 4);
+        shapes.push({ id, kind, cells: PIECE_CELLS[kind] });
+        stack.push({ id, kind, pos: { x: x + tilt * y, y: y + dy - 0.5, z: kind === 'NFR8' ? -0.5 : 0 }, rot: { x: 0, y: 0, z: Math.sin(tilt / 2), w: Math.cos(tilt / 2) } });
+      }
+    }
+    const landed = seat.bodies.slice(0, -1).map((b) => ({ ...b, pos: { ...b.pos, y: b.pos.y + y - 0.5 } }));
+    const active = seat.bodies[seat.bodies.length - 1]!;
+    const all = [...stack, ...landed];
+    const top = all.length ? Math.max(...all.map((b) => b.pos.y)) + 1 : 0;
+    return { seat, bodies: all, active, top };
+  });
+  return {
+    shapes,
+    snapshot(tick: number, withEvents: boolean): MatchSnapshot {
+      const seats: SeatSnapshot[] = towers.map(({ seat, bodies, active, top }) => {
+        const fall = ((tick + seat.index * 40) % 360) / 120;
+        const moving: BodySnapshot = { ...active, pos: { ...active.pos, y: top + 6 - fall * 2 } };
+        return { ...seat, height: top, bodies: [...bodies, moving] };
+      });
+      return { tick, winner: fixture.winner, seats, events: withEvents ? fixture.events : [] };
+    },
+  };
+}
+
+const NAMES = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fabio', 'Gabi'];
+
+export function demoRoom(phase: RoomState['phase'], fixture: MatchSnapshot = FIXTURE): RoomState {
+  const n = fixture.seats.length;
+  return {
+    code: 'KXTR',
+    phase,
+    config: { mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'arcane', bots: 2 },
+    joinUrl: 'http://192.168.0.10:8080/play/?room=KXTR',
+    seats: fixture.seats.map((s, i) => ({
+      index: i, name: i >= n - 2 ? `bot ${i + 1}` : NAMES[i] ?? `jogador ${i + 1}`, character: s.character,
+      ready: i % 2 === 0, connected: true, bot: i >= n - 2, matchIndex: phase === 'lobby' ? null : i,
+    })),
+  };
+}
+
+export function demoResults(snap: MatchSnapshot, room: RoomState, winner = 3): { winner: number; rows: ResultRow[] } {
+  const rows = snap.seats.map((s) => {
+    const info = room.seats.find((x) => x.matchIndex === s.index);
+    return {
+      matchIndex: s.index, name: info?.name ?? `vaga ${s.index + 1}`, character: s.character, bot: info?.bot ?? false,
+      height: s.height, lostBlocks: s.lostBlocks, finished: s.index === winner, eliminated: s.eliminated,
+      // Fixture nao tem placar de magia: contagem fixa por vaga so para a tela.
+      magicCast: s.index % 3, magicTaken: (s.index + 1) % 2,
+    };
+  });
+  return { winner, rows };
+}

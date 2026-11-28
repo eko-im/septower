@@ -1,47 +1,162 @@
-// Esqueleto da arena: conecta em /ws, cria (ou assiste) a sala e mostra o estado em texto. 3D vem no round 3.
-import { isRoomCode, parseServerMsg, type ClientMsg, type RoomState } from '@septower/shared/net';
+// Arena (TV): conecta em /ws, cria ou assiste a sala e desenha os snapshots. Nunca roda fisica.
+// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results cena fixa sem servidor.
+import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultRow, type RoomState } from '@septower/shared/net';
 import type { MatchSnapshot } from '@septower/shared/view';
-import qrcode from 'qrcode-generator';
+import { Sfx } from './audio.js';
+import { FIXTURE, demoResults, demoRoom, towerize } from './demo.js';
+import { Arena, createEngine, type SeatScreen } from './scene.js';
+import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
+import { Hud, Lobby, Results } from './ui.js';
+import { FrameMeter } from './meter.js';
 
-const $ = (id: string) => document.getElementById(id)!;
-const watch = new URLSearchParams(location.search).get('room');
-const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-const send = (m: ClientMsg) => ws.send(JSON.stringify(m));
+const q = new URLSearchParams(location.search);
+const demo = q.get('demo');
+const debug = q.get('debug') === '1';
+const canvas = document.getElementById('view') as HTMLCanvasElement;
+const { engine, kind } = await createEngine(canvas, q.get('engine'));
+const arena = new Arena(engine, kind);
+// ?quality=high|low fixa; sem o parametro, comeca em high e desce para low se o p95 passar de 20 ms.
+const forcedQuality = q.get('quality');
+if (forcedQuality === 'low' || forcedQuality === 'high') arena.setQuality(forcedQuality);
+const sfx = new Sfx();
+
+let ws: WebSocket | null = null;
 let room: RoomState | null = null;
-let snap: MatchSnapshot | null = null;
+let host = false;
+let results: { winner: number | null; rows: ResultRow[] } | null = null;
+const send = (m: ClientMsg) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 
-function render(): void {
-  if (room) {
-    $('code').textContent = room.code;
-    const a = $('join') as HTMLAnchorElement;
-    if (a.getAttribute('href') !== room.joinUrl) {
-      a.href = room.joinUrl;
-      a.textContent = room.joinUrl;
-      const img = $('qr') as HTMLImageElement;
-      const host = a.hostname;
-      img.hidden = true;
-      if (host !== 'localhost' && host !== '[::1]' && !host.startsWith('127.')) {
-        try {
-          const qr = qrcode(0, 'M');
-          qr.addData(room.joinUrl);
-          qr.make();
-          img.src = qr.createDataURL(6);
-          img.hidden = false;
-        } catch { /* O link de entrada continua disponível se exceder a capacidade do QR. */ }
-      }
-    }
-  }
-  $('state').textContent = JSON.stringify({ room, tick: snap?.tick ?? null, winner: snap?.winner ?? null }, null, 2);
+const handlers = {
+  send: (m: ArenaMsg) => send(m),
+  onStart: () => { void sfx.unlock(); send({ t: 'start' }); },
+  onAgain: () => { void sfx.unlock(); send({ t: 'again' }); },
+};
+const lobby = new Lobby(handlers);
+const hud = new Hud();
+const resultsUi = new Results(handlers);
+const status = document.getElementById('status')!;
+document.getElementById('ui')!.append(hud.root, lobby.root, resultsUi.root);
+// Espectadora tambem destrava o som no primeiro toque.
+addEventListener('pointerdown', () => { void sfx.unlock(); }, { once: true });
+
+arena.outside = {
+  sound: (id) => sfx.play(id),
+  flash: (seat, kind, by) => hud.flash(seat, kind, by),
+};
+
+function applyRoom(next: RoomState): void {
+  const was = room?.phase;
+  room = next;
+  const c = next.config;
+  if (arena.theme !== c.theme) arena.setTheme(c.theme);
+  const goal = MODES[c.mode].goalHeight;
+  arena.setGoal(Number.isFinite(goal) ? goal : null);
+  arena.setSeats(Math.max(1, arena.places.length), DIFFICULTIES[c.difficulty].lockZ);
+  if (next.phase === 'playing' && was !== 'playing') arena.reset();
+  if (next.phase === 'lobby' && was === 'results') { arena.reset(); results = null; }
+  showPhase();
 }
 
-ws.addEventListener('open', () => send(isRoomCode(watch) ? { t: 'watch', room: watch } : { t: 'create' }));
-ws.addEventListener('close', () => { $('state').textContent = 'desconectado'; });
-ws.addEventListener('message', (e) => {
-  const m = parseServerMsg(String(e.data));
-  if (!m) return;
-  if (m.t === 'room') room = m.state;
-  else if (m.t === 'role') $('role').textContent = `(${m.role})`;
-  else if (m.t === 'snapshot') snap = m.snap;
-  else if (m.t === 'error') console.warn('servidor:', m.code);
-  render();
+function showPhase(): void {
+  const phase = room?.phase ?? 'lobby';
+  lobby.root.hidden = phase !== 'lobby';
+  hud.root.hidden = phase !== 'playing';
+  resultsUi.root.hidden = phase !== 'results' || !results;
+  if (room) lobby.render(room, host);
+  if (results) resultsUi.render(results.winner, results.rows, host);
+}
+
+function connect(): void {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  const watch = q.get('room');
+  ws.addEventListener('open', () => { status.textContent = ''; send(isRoomCode(watch) ? { t: 'watch', room: watch } : { t: 'create' }); });
+  ws.addEventListener('close', () => { status.textContent = 'desconectado do servidor'; });
+  ws.addEventListener('message', (e) => {
+    const m = parseServerMsg(String(e.data));
+    if (!m) return;
+    switch (m.t) {
+      case 'room': applyRoom(m.state); break;
+      case 'role': host = m.role === 'host'; showPhase(); break;
+      case 'shapes': arena.addShapes(m.shapes); break;
+      case 'snapshot': arena.push(m.snap, performance.now()); break;
+      case 'results': results = { winner: m.winner, rows: m.rows }; showPhase(); break;
+      case 'error': lobby.error(`servidor: ${m.code}`); break;
+      case 'seat': case 'self': break;
+      default: { const never: never = m; return never; }
+    }
+  });
+}
+
+function runDemo(which: string): void {
+  const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
+  const freeze = q.get('freeze') === '1';
+  if (freeze) { arena.beamMs = 1e9; hud.holdMs = 1e9; }
+  host = true;
+  if (which === 'lobby') { applyRoom(demoRoom('lobby')); return; }
+  applyRoom(demoRoom('playing'));
+  if (q.get('theme') === 'vek') arena.setTheme('vek');
+  arena.addShapes(dm.shapes);
+  const start = performance.now();
+  // Dois snapshots para a interpolacao ter prev e next. Os eventos da fixture (cast, hit...) so em ?demo=magic.
+  arena.push(dm.snapshot(FIXTURE.tick - 4, false), start - 34);
+  arena.push(dm.snapshot(FIXTURE.tick, which === 'magic'), start);
+  if (which === 'results') {
+    const r = demoResults(dm.snapshot(FIXTURE.tick, false), room!);
+    results = { winner: r.winner, rows: r.rows };
+    room = { ...room!, phase: 'results' };
+    showPhase();
+    return;
+  }
+  if (freeze) return;
+  let tick = FIXTURE.tick;
+  setInterval(() => {
+    tick += 4;
+    // Em ?demo=magic os eventos da fixture repetem a cada 3 s.
+    arena.push(dm.snapshot(tick, which === 'magic' && tick % 360 === 0), performance.now());
+  }, (4 / PHYSICS.tickHz) * 1000);
+}
+
+const meter = new FrameMeter();
+const goalScreen: SeatScreen = { x: 0, y: 0, visible: false };
+const fps = document.getElementById('fps')!;
+fps.hidden = !debug;
+let lastFps = 0;
+let slowSince: number | null = null;
+engine.runRenderLoop(() => {
+  meter.frame(performance.now());
+  arena.scene.render();
+  const goal = arena.goal;
+  // Rotulo da meta a direita do pedestal do meio.
+  if (goal !== null) arena.project(Math.floor(arena.places.length / 2), PHYSICS.pedestalHalfWidth + 1.4, goal, goalScreen);
+  const mode = room ? MODES[room.config.mode] : MODES.RACE;
+  hud.update(arena.buffer.next, room, arena.seatScreen, goal === null ? null : goalScreen, goal, mode.finishHoldSeconds);
+  // Desce a qualidade uma vez, depois de 3 s seguidos acima de 20 ms (p95). Nunca sobe de volta (sem pisca-pisca).
+  if (!forcedQuality && arena.quality === 'high' && meter.samples(1).length) {
+    const now = performance.now();
+    if (meter.p95(90) > 20) { slowSince ??= now; if (now - slowSince > 3000) { arena.setQuality('low'); meter.reset(); } }
+    else slowSince = null;
+  }
+  if (debug && performance.now() - lastFps > 500) {
+    lastFps = performance.now();
+    const s = arena.stats();
+    fps.textContent = `${s.engine} ${s.quality}  ${meter.fps().toFixed(0)} fps  p95 ${meter.p95().toFixed(1)} ms  draws ${s.drawCalls}  cubos ${s.cubes}`;
+  }
 });
+addEventListener('resize', () => engine.resize());
+
+// Para Playwright (screenshot, fps): so leitura.
+/** Menor lado de 1 cubo (1 m) na tela, em px CSS, entre as vagas (leitura na TV). */
+function cubePx(): number {
+  const a: SeatScreen = { x: 0, y: 0, visible: false }, b: SeatScreen = { x: 0, y: 0, visible: false };
+  let min = Infinity;
+  for (let i = 0; i < arena.places.length; i++) {
+    arena.project(i, 0, 1, a);
+    arena.project(i, 0, 2, b);
+    min = Math.min(min, Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  return min;
+}
+(window as unknown as { __arena: unknown }).__arena = { stats: () => arena.stats(), meter, beam: () => arena.beamVisible, sounds: () => sfx.played, cubePx };
+
+if (demo) { status.textContent = ''; runDemo(demo); }
+else connect();
