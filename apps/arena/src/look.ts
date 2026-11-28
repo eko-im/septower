@@ -6,6 +6,7 @@ import type { ThemeId } from './shared.js';
 export const CHARACTER_COLOR: Readonly<Record<CharacterId, string>> = {
   suleiman: '#f5b82e', lauma: '#3fb6ff', emilson: '#7cf29a', frederico: '#ff7a45', pablo: '#c58bff',
   fernando: '#ff4f8b', samuel: '#9aa7b8', nelcael: '#4fe0d2', rogerio: '#e8e14a', aurelio: '#ff3b3b',
+  rafael: '#c8873a', rose: '#f7a8d0',
 };
 
 export interface ThemeLook {

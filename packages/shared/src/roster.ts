@@ -5,7 +5,7 @@
  */
 export type CharacterId =
   | 'suleiman' | 'lauma' | 'emilson' | 'frederico' | 'pablo'
-  | 'fernando' | 'samuel' | 'nelcael' | 'rogerio' | 'aurelio';
+  | 'fernando' | 'samuel' | 'nelcael' | 'rogerio' | 'aurelio' | 'rafael' | 'rose';
 
 export interface Modifiers {
   previewCount: number;
@@ -51,6 +51,14 @@ export interface Modifiers {
   layoutShift: number;
   /** Rogerio: magias dark recebidas anuladas por partida. */
   shields: number;
+  /** Rafael: a cada `every` pousos, o bloco que pousou ganha amortecimento por `seconds` (laco). */
+  lasso: { every: number; seconds: number; linearDamping: number; angularDamping: number } | null;
+  /** Rafael: a cada `every` pousos, comandos travados por `seconds` (lockedTicks). */
+  helpDesk: { every: number; seconds: number } | null;
+  /** Rose: multiplicador do atrito no pouso. */
+  landFrictionMul: number;
+  /** Rose: multiplicador da velocidade do hard drop. */
+  hardDropMul: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -75,6 +83,10 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   contextSwitch: null,
   layoutShift: 0,
   shields: 0,
+  lasso: null,
+  helpDesk: null,
+  landFrictionMul: 1,
+  hardDropMul: 1,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -87,6 +99,8 @@ export const SUPREME = {
   nelcael: { bridgeSeconds: 6, corsSeconds: 4 },
   rogerio: { laserSeconds: 8, statusModalSeconds: 3 },
   aurelio: { qualityGateBlocks: 3, jellyFriction: 0.1 },
+  rafael: { rodeoSeconds: 3 },
+  rose: { maxShields: 1, darkPiece: 'S' },
 } as const;
 
 export interface Ability {
@@ -181,6 +195,23 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Bug Critico na Vespera', text: 'Quality Gate ou bloco de gelatina no lider.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Suite de Regressao', text: 'Precisa de +1,5 s de estabilidade na chegada.', implemented: { sim: true, ui: true } },
     modifiers: { finishHoldExtraSeconds: 1.5, stressVision: { angularSpeed: 1.5, holdSeconds: 0.5 } },
+  },
+  {
+    id: 'rafael', name: 'Rafael', role: 'ex-TI', title: 'O Cowboy do Data Center',
+    passive: { name: 'Laco Certeiro', text: 'A cada 4 pousos, o laco firma o bloco por 1,5 s.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Rodeio no Rack', text: 'Doma a propria torre por 3 s ou laca a peca do rival pro meio.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Saudade do Help Desk', text: 'A cada 7 pousos, toca o telefone do suporte: comandos travados por 1 s.', implemented: { sim: true, ui: true } },
+    modifiers: {
+      lasso: { every: 4, seconds: 1.5, linearDamping: 2, angularDamping: 6 },
+      helpDesk: { every: 7, seconds: 1 },
+    },
+  },
+  {
+    id: 'rose', name: 'Rose', role: 'guardia', title: 'A Guardia da Base',
+    passive: { name: 'Mao Firme', text: 'Blocos pousados ganham +25% de atrito.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Porto Seguro', text: 'Ganha 1 escudo ou manda uma peca S para o rival.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Passo a Passo', text: 'Hard drop 30% mais lento.', implemented: { sim: true, ui: true } },
+    modifiers: { landFrictionMul: 1.25, hardDropMul: 0.7 },
   },
 ];
 

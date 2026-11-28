@@ -166,7 +166,8 @@ for (const c of ROSTER) {
   b.type = 'button';
   b.className = 'card';
   const face = document.createElement('img');
-  face.src = portraitUrl(c.id);
+  // Rafael e Rose: o boneco vem em outro PR (packages/avatars). Sem boneco, o card sai sem retrato.
+  try { face.src = portraitUrl(c.id); } catch { face.hidden = true; }
   face.alt = '';
   face.className = 'portrait';
   face.width = face.height = 72;

@@ -5,7 +5,7 @@ import {
   PBRMaterial, Quaternion, ReflectionProbe, Scene, SceneInstrumentation, ShadowGenerator, StandardMaterial, Texture,
   Vector3, WebGPUEngine,
 } from '@babylonjs/core';
-import type { BodyShape, BodySnapshot, GameEventType, MatchSnapshot } from '@septower/shared/view';
+import type { BodyShape, BodySnapshot, CharacterId, GameEventType, MatchSnapshot } from '@septower/shared/view';
 import { arcLayout, frameCamera, type SeatPlace } from './layout.js';
 import { SnapshotBuffer } from './interp.js';
 import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies } from './instances.js';
@@ -15,6 +15,10 @@ import { react, wasHardDrop, wonNow, type JuiceSink } from './juice.js';
 import { PHYSICS, type ThemeId } from './shared.js';
 // shortcut: caminho relativo como em ./shared.js; trocar por '@septower/avatars/crew' se a arena declarar a dependencia.
 import { AvatarCrew } from '../../../packages/avatars/src/crew.js';
+import { AVATARS } from '../../../packages/avatars/src/spec.js';
+
+/** Personagem sem boneco em packages/avatars (Rafael e Rose ate o PR dos avatares) fica sem boneco, sem quebrar a cena. */
+export const withAvatar = (c: CharacterId | null): CharacterId | null => (c && (AVATARS as Partial<typeof AVATARS>)[c] ? c : null);
 
 export type EngineKind = 'webgpu' | 'webgl2';
 export type Quality = 'high' | 'low';
@@ -392,7 +396,7 @@ export class Arena {
     collectTints(snap, this.tints);
     this.cues.push(snap, nowMs);
     if (snap.seats.length !== this.places.length) this.setSeats(snap.seats.length, this.lockZ);
-    this.avatars.setCharacters(snap.seats.map((s) => s.character));
+    this.avatars.setCharacters(snap.seats.map((s) => withAvatar(s.character)));
     this.avatars.setWinner(snap.winner);
     const hard = (seat: number) => wasHardDrop(seat, prev, this.prev2ById);
     for (const e of snap.events) { react(e, this.sink, hard); this.seen[e.type]++; }
