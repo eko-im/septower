@@ -162,7 +162,9 @@ export class Hud {
       // Contagem 3-2-1: da passagem pela meta ate o fim da espera (Corrida).
       if (goal !== null && s.height >= goal && !s.finished) { if (!this.reachedAt.has(i)) this.reachedAt.set(i, now); }
       else this.reachedAt.delete(i);
-      const count = finishCountdown(this.reachedAt.get(i) ?? null, now, holdSeconds);
+      // Cena congelada: o relogio da contagem para no instante da meta (o screenshot nao depende da lentidao do quadro).
+      const since = this.reachedAt.get(i) ?? null;
+      const count = finishCountdown(since, this.holdMs !== null && since !== null ? since : now, holdSeconds);
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');
       const fl = this.flashUntil.get(i);
