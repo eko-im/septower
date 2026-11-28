@@ -192,3 +192,41 @@ describe('Rose', () => {
     expect(nextKind(true)).toBe(SUPREME.rose.darkPiece);
   });
 });
+
+describe('Rafael: prazo exato em passos de fisica', () => {
+  const g = mods('rafael').lasso!;
+  /** Conta os world.step em que `held()` e verdade (lido logo antes do passo). */
+  const countHeld = (m: Match, held: () => boolean) => {
+    const box = { n: 0 };
+    const orig = m.world.step.bind(m.world);
+    m.world.step = (...a: Parameters<typeof orig>) => { if (held()) box.n++; return orig(...a); };
+    return box;
+  };
+
+  it('laco: o bloco fica amortecido em exatamente 180 passos', () => {
+    const m = make(['rafael']);
+    const s = m.seats[0]!;
+    landTo(m, 0, g.every - 1);
+    m.step();
+    const box = countHeld(m, () => s.landed.some((b) => b.linearDamping() === g.linearDamping));
+    landTo(m, 0, g.every);
+    m.run(g.seconds * S + 10);
+    expect(Math.round(g.seconds * S)).toBe(180);
+    expect(box.n).toBe(180);
+    m.free();
+  });
+
+  it('rodeio: a torre fica amortecida em exatamente 360 passos', () => {
+    const m = make(['rafael']);
+    landTo(m, 0, 2);
+    m.run(S);
+    const b = m.seats[0]!.landed[0]!;
+    const box = countHeld(m, () => b.linearDamping() === g.linearDamping);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'light' });
+    m.run(SUPREME.rafael.rodeoSeconds * S + 10);
+    expect(Math.round(SUPREME.rafael.rodeoSeconds * S)).toBe(360);
+    expect(box.n).toBe(360);
+    m.free();
+  });
+});

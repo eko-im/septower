@@ -522,15 +522,20 @@ export class Match {
   private steady(seat: SeatState): void {
     const g = seat.mods.lasso;
     if (!g) return;
+    // Um prazo de N ticks segura exatamente N world.step: conta este passo e so depois desconta.
+    const roped = new Set<RAPIER.RigidBody>();
     for (const [b, left] of seat.lassoed) {
-      if (left > 1 && seat.landed.includes(b)) seat.lassoed.set(b, left - 1);
+      if (!seat.landed.includes(b)) { seat.lassoed.delete(b); continue; }
+      roped.add(b);
+      if (left > 1) seat.lassoed.set(b, left - 1);
       else seat.lassoed.delete(b);
     }
-    if (seat.rodeoTicks > 0) seat.rodeoTicks--;
-    const on = seat.lassoed.size > 0 || seat.rodeoTicks > 0;
+    const rodeo = seat.rodeoTicks > 0;
+    if (rodeo) seat.rodeoTicks--;
+    const on = roped.size > 0 || rodeo;
     if (!on && !seat.steadyOn) return;
     for (const b of seat.landed) {
-      const held = seat.rodeoTicks > 0 || seat.lassoed.has(b);
+      const held = rodeo || roped.has(b);
       b.setLinearDamping(held ? g.linearDamping : 0);
       b.setAngularDamping(held ? g.angularDamping : 0);
     }
