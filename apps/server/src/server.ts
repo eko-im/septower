@@ -25,6 +25,8 @@ export interface ServerOptions {
   rateBurst?: number;
   ratePerSec?: number;
   botEveryTicks?: number;
+  /** Replay local: fixa as pecas, o elenco e as decisoes dos bots; nunca vai pelo protocolo. */
+  matchSeed?: number;
   /** So dev/E2E: meta de altura baixa para a partida acabar rapido. */
   devGoalHeight?: number;
   /** Teto de salas vivas: cada sala em jogo custa CPU no mesmo loop de 120 Hz. */
@@ -33,23 +35,100 @@ export interface ServerOptions {
 
 export interface Stats {
   rooms: number;
+  /** Passos ativos do agendador desde o boot, nao passos por sala. */
   ticks: number;
-  /** Duracao de Match.step(), ms, nas ultimas TICK_WINDOW medidas. */
+  /** Ms por passo completo nas ultimas 16.384 amostras ativas; inclui o envio sincrono, nao a entrega. */
   tickP50Ms: number;
   tickP99Ms: number;
   tickMaxMs: number;
+  /** Soma do trabalho dos bots / de Match.step() de todas as salas, nos mesmos passos acima. */
+  tickBotP99Ms: number;
+  tickPhysicsP99Ms: number;
+  tickSamples: number;
+  /** Passos inteiros de backlog descartados com pelo menos uma partida ainda ativa, desde o boot. */
+  droppedTicks: number;
   dropped: { bad: number; rate: number };
 }
 
 export interface SeptowerServer {
   port: number;
   url: string;
+  /** Mesmo maximo da janela de stats(), sem ordenar as amostras. */
+  tickMaxMs(): number;
   stats(): Stats;
   close(): Promise<void>;
 }
 
-const TICK_WINDOW = 1 << 14;
+export const TICK_WINDOW = 16_384;
 const MAX_CATCHUP_STEPS = 4;
+
+/** Mesmo agendador no servidor e no teste sem sockets; cada passo produz no maximo uma amostra. */
+export class TickScheduler {
+  private acc = 0;
+  private count = 0;
+  private dropped = 0;
+  private readonly full = new Float64Array(TICK_WINDOW);
+  private readonly bots = new Float64Array(TICK_WINDOW);
+  private readonly physics = new Float64Array(TICK_WINDOW);
+  private readonly parts = { botMs: 0, physicsMs: 0 };
+  private peak = 0;
+  private peakExpired = false;
+
+  advance(elapsedSeconds: number, rooms: ReadonlyMap<string, Room>): void {
+    this.acc += elapsedSeconds;
+    let steps = 0;
+    while (this.acc >= PHYSICS.dt && steps < MAX_CATCHUP_STEPS) {
+      const start = performance.now();
+      this.parts.botMs = this.parts.physicsMs = 0;
+      let active = false;
+      for (const room of rooms.values()) {
+        if (room.step(this.parts)) active = true; // nao interromper nas primeiras salas ativas
+      }
+      this.acc -= PHYSICS.dt;
+      steps++;
+      if (!active) continue;
+      const ms = performance.now() - start;
+      const slot = this.count++ % TICK_WINDOW;
+      if (ms >= this.peak) { this.peak = ms; this.peakExpired = false; }
+      else if (this.full[slot] === this.peak) this.peakExpired = true;
+      this.full[slot] = ms;
+      this.bots[slot] = this.parts.botMs;
+      this.physics[slot] = this.parts.physicsMs;
+    }
+    if (this.acc >= PHYSICS.dt) {
+      for (const room of rooms.values()) {
+        if (room.phase !== 'playing') continue;
+        this.dropped += Math.floor(this.acc / PHYSICS.dt);
+        break;
+      }
+      this.acc = 0; // o agendador descarta tambem a fracao; so passos inteiros contam
+    }
+  }
+
+  tickMaxMs(): number {
+    // Consulta O(1), exceto se o pico saiu da janela; a varredura nunca atrasa o passo que o substituiu.
+    if (this.peakExpired) {
+      let max = 0;
+      for (const ms of this.full) max = Math.max(max, ms);
+      this.peak = max;
+      this.peakExpired = false;
+    }
+    return this.peak;
+  }
+
+  stats(): Omit<Stats, 'rooms' | 'dropped'> {
+    const n = Math.min(this.count, TICK_WINDOW);
+    const full = this.full.slice(0, n).sort();
+    const p99 = Math.floor(0.99 * n);
+    return {
+      ticks: this.count, tickSamples: n, droppedTicks: this.dropped,
+      tickP50Ms: full[Math.floor(0.5 * n)] ?? 0, tickP99Ms: full[p99] ?? 0, tickMaxMs: full[n - 1] ?? 0,
+      tickBotP99Ms: this.bots.slice(0, n).sort()[p99] ?? 0,
+      tickPhysicsP99Ms: this.physics.slice(0, n).sort()[p99] ?? 0,
+    };
+  }
+}
+
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
@@ -114,8 +193,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const rooms = new Map<string, Room>();
   /** seatToken -> sala + vaga. O token so existe aqui e no celular dono dele. */
   const seatTokens = new Map<string, { room: Room; seat: number }>();
-  const ticks = new Float64Array(TICK_WINDOW);
-  let tickCount = 0;
+  const scheduler = new TickScheduler();
   const dropped = { bad: 0, rate: 0 };
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
 
@@ -172,7 +250,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
           joinUrl: `${base}/play/`,
           botEveryTicks: o.botEveryTicks ?? 90,
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
-          onTick: (ms) => { ticks[tickCount++ % TICK_WINDOW] = ms; },
+          ...(o.matchSeed !== undefined ? { matchSeed: o.matchSeed } : {}),
         });
         rooms.set(room.code, room);
         conn.room = room;
@@ -218,20 +296,13 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     }
   }
 
-  // Passo fixo de 120 Hz com acumulador; no maximo 4 passos por volta (o resto do atraso e descartado).
-  let acc = 0;
+  // O tempo ocioso alimenta o acumulador de 120 Hz, nao as amostras de custo.
   let prev = performance.now();
   const loop = setInterval(() => {
     const now = performance.now();
-    acc += (now - prev) / 1000;
+    const elapsed = (now - prev) / 1000;
     prev = now;
-    let steps = 0;
-    while (acc >= PHYSICS.dt && steps < MAX_CATCHUP_STEPS) {
-      for (const room of rooms.values()) room.step();
-      acc -= PHYSICS.dt;
-      steps++;
-    }
-    if (acc >= PHYSICS.dt) acc = 0;
+    scheduler.advance(elapsed, rooms);
   }, 4);
 
   const sweep = setInterval(() => {
@@ -251,11 +322,9 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   return {
     port,
     url: `http://localhost:${port}`,
+    tickMaxMs: () => scheduler.tickMaxMs(),
     stats(): Stats {
-      const n = Math.min(tickCount, TICK_WINDOW);
-      const sorted = Array.from(ticks.subarray(0, n)).sort((a, b) => a - b);
-      const q = (p: number) => (n ? sorted[Math.min(n - 1, Math.floor(p * n))]! : 0);
-      return { rooms: rooms.size, ticks: tickCount, tickP50Ms: q(0.5), tickP99Ms: q(0.99), tickMaxMs: n ? sorted[n - 1]! : 0, dropped: { ...dropped } };
+      return { rooms: rooms.size, dropped: { ...dropped }, ...scheduler.stats() };
     },
     async close() {
       clearInterval(loop);

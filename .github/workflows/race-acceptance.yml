@@ -1,0 +1,51 @@
+name: race-acceptance
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/race-acceptance.yml'
+      - 'apps/server/src/**'
+      - 'packages/shared/src/**'
+      - 'tools/playtest/**'
+      - 'package-lock.json'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: race-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  race-12m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Measure four real-goal races on this runner
+        env:
+          PLAYTEST_JSON: ${{ runner.temp }}/race.json
+          PLAYTEST_REPORT: ${{ runner.temp }}/race.md
+        run: npm run playtest -- --race
+      - name: Publish measurements
+        if: always() && !cancelled()
+        env:
+          REPORT: ${{ runner.temp }}/race.md
+        run: |
+          echo "Tested commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          if test -f "$REPORT"; then cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always() && !cancelled()
+        with:
+          name: real-race-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/race.json
+            ${{ runner.temp }}/race.md
+          if-no-files-found: error
