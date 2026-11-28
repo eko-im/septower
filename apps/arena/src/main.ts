@@ -53,6 +53,8 @@ function applyRoom(next: RoomState): void {
   arena.setGoal(Number.isFinite(goal) ? goal : null);
   arena.setSeats(Math.max(1, arena.places.length), DIFFICULTIES[c.difficulty].lockZ);
   if (next.phase === 'playing' && was !== 'playing') arena.reset();
+  // No lobby o boneco aparece no pedestal assim que o jogador escolhe (na partida vem do snapshot).
+  if (next.phase === 'lobby') arena.avatars.setCharacters(next.seats.map((s) => s.character));
   if (next.phase === 'lobby' && was === 'results') { arena.reset(); results = null; }
   showPhase();
 }

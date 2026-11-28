@@ -12,6 +12,8 @@ import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies 
 import { CHARACTER_COLOR, THEMES, type ThemeLook, type Tint } from './look.js';
 import { react, wasHardDrop, wonNow, type JuiceSink } from './juice.js';
 import { PHYSICS, type ThemeId } from './shared.js';
+// shortcut: caminho relativo como em ./shared.js; trocar por '@septower/avatars/crew' se a arena declarar a dependencia.
+import { AvatarCrew } from '../../../packages/avatars/src/crew.js';
 
 export type EngineKind = 'webgpu' | 'webgl2';
 export type Quality = 'high' | 'low';
@@ -91,11 +93,13 @@ export class Arena {
   outside: Pick<JuiceSink, 'sound' | 'flash'> = { sound: () => {}, flash: () => {} };
   readonly sink: JuiceSink = {
     sound: (id) => this.outside.sound(id),
-    flash: (seat, kind, by) => this.outside.flash(seat, kind, by),
+    flash: (seat, kind, by) => { if (kind === 'hit') this.avatars.flinch(seat); this.outside.flash(seat, kind, by); },
     burst: (seat, hard) => this.burst(seat, 0, this.heightOf(seat) + 0.2, 0, hard),
     beam: (from, to, who) => this.castBeam(from, to, who ? CHARACTER_COLOR[who] : '#ffffff'),
   };
 
+  /** Bonequinhos ao lado dos pedestais (packages/avatars). */
+  readonly avatars: AvatarCrew;
   private readonly batches: [InstanceBatch, InstanceBatch, InstanceBatch] = [new InstanceBatch(), new InstanceBatch(), new InstanceBatch()];
   private readonly cubeMeshes: Mesh[] = [];
   /** Buffer que cada malha usa hoje (InstanceBatch.ensure pode trocar). */
@@ -214,6 +218,7 @@ export class Arena {
     shadow.bias = 0.002;
     for (const m of this.cubeMeshes) shadow.addShadowCaster(m);
     shadow.addShadowCaster(this.pedestals);
+    this.avatars = new AvatarCrew(scene, shadow);
 
     this.pipeline = new DefaultRenderingPipeline('post', true, scene, [this.camera]);
     this.pipeline.samples = 4;
@@ -382,6 +387,8 @@ export class Arena {
     collectStress(snap, this.stress);
     collectTints(snap, this.tints);
     if (snap.seats.length !== this.places.length) this.setSeats(snap.seats.length, this.lockZ);
+    this.avatars.setCharacters(snap.seats.map((s) => s.character));
+    this.avatars.setWinner(snap.winner);
     const hard = (seat: number) => wasHardDrop(seat, prev, this.prev2ById);
     for (const e of snap.events) { react(e, this.sink, hard); this.seen[e.type]++; }
     if (wonNow(prev, snap) !== null) this.sink.sound('win');
@@ -481,6 +488,7 @@ export class Arena {
       }
     }
     for (const b of this.beams) if (b.mesh.isVisible && now > b.until) b.mesh.isVisible = false;
+    this.avatars.update(this.places, now, this.still);
 
     // Camera: enquadra todas as vagas e sobe com a torre mais alta.
     let tallest = 0;
@@ -523,6 +531,7 @@ export class Arena {
     this.pipeline.bloomEnabled = high;
     this.sun.shadowEnabled = high;
     this.engine.setHardwareScalingLevel(high ? 1 / Math.min(2, window.devicePixelRatio || 1) : 1.5);
+    this.avatars.setQuality(q);
   }
 
   /** Para o teste de pixel e o ?debug=1: o que esta ligado. */
