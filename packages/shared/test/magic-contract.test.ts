@@ -80,4 +80,20 @@ describe('fixture packages/shared/fixtures/snapshot-7.json', () => {
     expect(bodies.some((b) => b.snap === true)).toBe(true);
     expect(new Set(bodies.map((b) => b.id)).size).toBe(bodies.length);
   });
+
+  it('eventos e corpos so usam chaves do contrato (a arena programa em cima da fixture)', () => {
+    const eventKeys = new Set(['tick', 'type', 'from', 'to', 'side', 'character']);
+    for (const e of fixture.events) {
+      expect(Object.keys(e).filter((k) => !eventKeys.has(k))).toEqual([]);
+      expect(Number.isInteger(e.tick) && Number.isInteger(e.from)).toBe(true);
+      if (e.to !== undefined) expect(Number.isInteger(e.to)).toBe(true);
+      if (e.side !== undefined) expect(['light', 'dark']).toContain(e.side);
+    }
+    const bodyKeys = new Set(['id', 'kind', 'pos', 'rot', 'snap']);
+    const kinds = Object.keys(PIECE_CELLS);
+    for (const b of fixture.seats.flatMap((s) => s.bodies)) {
+      expect(Object.keys(b).filter((k) => !bodyKeys.has(k))).toEqual([]);
+      expect(kinds).toContain(b.kind);
+    }
+  });
 });

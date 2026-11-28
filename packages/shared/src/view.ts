@@ -2,6 +2,9 @@
 import type { Cell, PieceKind } from './pieces.js';
 import type { CharacterId } from './roster.js';
 
+// Arena e celular so podem importar ./view, ./protocol e ./net (o "." carrega o Rapier).
+export type { Cell, PieceKind, CharacterId };
+
 /**
  * Ids base de efeito (docs/0002). O cliente faz `switch` exaustivo em `EffectBase`: id novo
  * sem desenho quebra o `tsc`. `stress` vem como `stress:<idDoCorpo>`.
