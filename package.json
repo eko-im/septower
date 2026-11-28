@@ -9,8 +9,11 @@
     "apps/*"
   ],
   "scripts": {
+    "start": "npm run build && npm run start -w @septower/server",
+    "build": "npm run build -w @septower/arena -w @septower/controller",
+    "bench": "npm run bench -w @septower/server",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/arena && tsc -p apps/controller",
     "lint:theater": "node scripts/anti-theater.mjs",
     "check": "npm run typecheck && npm run lint:theater && npm test"
   },
