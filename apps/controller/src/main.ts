@@ -2,10 +2,10 @@
 // So envia comandos e desenha o que o servidor manda; nao calcula estado de jogo.
 import { parseServerMsg, type ClientMsg, type ResultRow, type RoomState, type SelfSnapshot } from '@septower/shared/net';
 import { lockReasons, effectView } from './effects.js';
-import { diffActions, Edges, enabledActions, keyAction, padActions, type Action } from './input.js';
+import { diffActions, Edges, enabledActions, keyAction, padActions, repeatIntervalMs, type Action } from './input.js';
 import {
-  buildCmd, buildJoin, buildPick, buildReady, buildResume, ERROR_TEXT, mySeat, normalizeRoom,
-  screenFor, statusView, takenCharacters, TOKEN_KEY, type Screen,
+  buildCmd, buildJoin, buildMagic, buildPick, buildReady, buildResume, ERROR_TEXT, mySeat, normalizeRoom,
+  magicView, screenFor, statusView, takenCharacters, targetOptions, TOKEN_KEY, type Screen,
 } from './messages.js';
 import { PHYSICS, ROSTER } from './shared.js';
 
@@ -100,7 +100,8 @@ function setNet(on: boolean): void {
 }
 
 function showMsg(text: string): void {
-  const id = screenFor(room, seatIndex) === 'pick' ? 'pick-msg' : 'join-msg';
+  const screen = screenFor(room, seatIndex);
+  const id = screen === 'pick' ? 'pick-msg' : screen === 'play' ? 'play-msg' : 'join-msg';
   $(id).textContent = text;
   setTimeout(() => { if ($(id).textContent === text) $(id).textContent = ''; }, 4000);
 }
@@ -164,11 +165,12 @@ let padKey = '';
 const buttons = new Map<Action, HTMLButtonElement>();
 
 function buildPad(): void {
-  const key = `${room!.config.difficulty}:${self?.holds.length ?? 1}`;
+  const key = `${room!.config.difficulty}:${self?.holds.length ?? 1}:${self?.character ?? ''}`;
   if (key === padKey) return;
   releaseAll();
   padKey = key;
   edges.enabled = enabledActions(room!.config.difficulty, self?.holds.length ?? 1);
+  edges.repeatMs = repeatIntervalMs(self?.character ?? null);
   buttons.clear();
   const fill = (el: HTMLElement, order: Action[]) => {
     el.replaceChildren();
@@ -197,7 +199,7 @@ function buildPad(): void {
 
 function press(a: Action, src: string): void {
   if (screenFor(room, seatIndex) !== 'play') return;
-  const { edge, cmd } = edges.press(a, src);
+  const { edge, cmd } = edges.press(a, src, performance.now());
   if (!edge) return;
   buttons.get(a)?.classList.add('down');
   if (cmd) send(buildCmd(cmd));
@@ -215,8 +217,58 @@ function releaseAll(): void {
   for (const [a, src] of edges.held()) release(a, src);
 }
 
+// Direcao segurada: repete o move no ritmo da espera do jogo (Edges.due). Soltar para na hora.
+setInterval(() => { for (const cmd of edges.due(performance.now())) send(buildCmd(cmd)); }, 16);
+
+// ---- magia: light na propria torre; dark pede um alvo de self.targets ----
+function castLight(): void {
+  if (self && magicView(self, PHYSICS.tickHz).canLight) { send(buildMagic('light')); buzz(40); }
+}
+function openPicker(): void {
+  if (self && magicView(self, PHYSICS.tickHz).canDark) { $('picker').hidden = false; renderPicker(); }
+}
+function closePicker(): void { $('picker').hidden = true; }
+function castDark(target: number): void {
+  if (!self?.targets.includes(target)) return;
+  send(buildMagic('dark', target));
+  buzz(40);
+  closePicker();
+}
+function renderPicker(): void {
+  if ($('picker').hidden) return;
+  const list = $('picker-list');
+  list.replaceChildren();
+  const opts = self ? targetOptions(room, self.targets) : [];
+  opts.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.target = String(o.matchIndex);
+    b.textContent = `${i + 1}. ${o.name}${o.character ? ` (${o.character})` : ''}`;
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); castDark(o.matchIndex); });
+    list.append(b);
+  });
+  if (!opts.length) closePicker();
+}
+$('magic-light').addEventListener('pointerdown', (e) => { e.preventDefault(); castLight(); });
+$('magic-dark').addEventListener('pointerdown', (e) => { e.preventDefault(); openPicker(); });
+$('picker-cancel').addEventListener('pointerdown', (e) => { e.preventDefault(); closePicker(); });
+
+/** Teclas de magia: M = light, N = abre o seletor; 1..7 escolhe; Esc fecha. */
+function magicKey(code: string): boolean {
+  if (!$('picker').hidden) {
+    if (code === 'Escape') { closePicker(); return true; }
+    const n = /^Digit([1-7])$/.exec(code);
+    const t = n && self ? self.targets[Number(n[1]) - 1] : undefined;
+    if (t !== undefined) { castDark(t); return true; }
+  }
+  if (code === 'KeyM') { castLight(); return true; }
+  if (code === 'KeyN') { openPicker(); return true; }
+  return false;
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.target instanceof HTMLInputElement) return;
+  if (screenFor(room, seatIndex) === 'play' && magicKey(e.code)) { e.preventDefault(); return; }
   const a = keyAction(e.code);
   if (!a || screenFor(room, seatIndex) !== 'play') return;
   e.preventDefault();
@@ -256,26 +308,37 @@ window.addEventListener('gamepaddisconnected', (e) => {
 
 function renderStatus(): void {
   const el = $('status');
-  if (!self) { el.textContent = 'esperando a arena...'; document.body.classList.remove('json-terminal'); return; }
+  if (!self) { el.textContent = 'esperando a arena...'; document.body.classList.remove('json-terminal', 'low-contrast'); return; }
   const v = statusView(self);
+  const mv = magicView(self, PHYSICS.tickHz);
   const locks = lockReasons(self, PHYSICS.tickHz);
   document.body.classList.toggle('locked', locks.length > 0);
   document.body.classList.toggle('json-terminal', v.jsonTerminal);
+  document.body.classList.toggle('low-contrast', v.lowContrast);
+  $<HTMLButtonElement>('magic-light').disabled = !mv.canLight;
+  $<HTMLButtonElement>('magic-dark').disabled = !mv.canDark;
+  $('magic-light').hidden = self.character === 'suleiman';
+  renderPicker();
+  const charge = mv.charge >= 1 ? 'magia pronta'
+    : mv.cooldownSeconds > 0 ? `recarga ${mv.cooldownSeconds} s` : `carga ${mv.progress}/${mv.perCharge}`;
+  const queue = v.fakePreview ? v.queue.map(() => '?') : v.queue;
   if (v.jsonTerminal) {
     el.textContent = JSON.stringify({
-      queue: v.queue, holds: v.holds, lives: v.lives ?? 'Infinity', height: Number(v.height.toFixed(1)),
-      locked: locks.map((l) => l.text), effects: v.effects,
+      queue, holds: v.holds, lives: v.lives ?? 'Infinity', height: Number(v.height.toFixed(1)),
+      magic: charge, shield: mv.shield, locked: locks.map((l) => l.text), effects: v.effects,
     }, null, 1);
     return;
   }
   const piece = (k: string | null) => `<span class="piece">${k ?? '·'}</span>`;
   const parts = [
-    `<span>fila ${v.queue.map(piece).join(' ')}</span>`,
+    `<span>fila ${queue.map(piece).join(' ')}</span>`,
     `<span>hold ${v.holds.map(piece).join(' ')}</span>`,
     `<span>vidas ${v.lives === null ? '∞' : v.lives}</span>`,
     `<span>${v.height.toFixed(1)} m</span>`,
+    `<span class="magic${mv.charge >= 1 ? ' full' : ''}" data-magic>✦ ${charge}</span>`,
   ];
-  for (const l of locks) parts.push(`<span class="lock" data-lock>${l.icon} ${l.text}</span>`);
+  if (mv.shield) parts.push('<span class="fx" data-shield>⛉ escudo</span>');
+  for (const l of locks) parts.push(`<span class="lock" data-lock="${l.id}">${l.icon} ${l.text}</span>`);
   if (v.finished) parts.push('<span class="lock">chegou!</span>');
   if (v.eliminated) parts.push('<span class="lock">eliminado</span>');
   for (const fx of v.effects) {
@@ -307,7 +370,7 @@ function render(): void {
     keepAwake(screen === 'play');
     shown = screen;
   }
-  if (screen !== 'play') document.body.classList.remove('json-terminal');
+  if (screen !== 'play') { document.body.classList.remove('json-terminal', 'low-contrast', 'locked'); closePicker(); }
   if (screen === 'pick') renderPick();
   else if (screen === 'play') { buildPad(); renderStatus(); }
   else if (screen === 'results') renderResults();

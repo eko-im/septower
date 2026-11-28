@@ -1,30 +1,47 @@
 // Como o controle mostra cada flag de efeito e cada trava de input. Puro; testado em test/effects.test.ts.
+// `switch` exaustivo em EffectBase: id novo em EFFECT_IDS sem desenho aqui quebra o tsc.
 // Icones so do plano basico do Unicode (emoji falta em muito celular e no Chromium headless).
-// Ids vindos de docs/0002-regras-de-magia.md. Id desconhecido aparece cru (nunca some).
 import type { SelfSnapshot } from '@septower/shared/net';
+import { effectBase, type EffectBase, type EffectId } from '@septower/shared/view';
 
 export interface EffectView {
   icon: string;
   /** Texto curto para a tela. */
   text: string;
-  /** O que o efeito tira do jogador: todos os inputs, so o hard drop, ou nada. */
-  blocks: 'all' | 'hard' | null;
+  /** O que o efeito tira do jogador: todos os inputs, so o giro, so o hard drop, ou nada. */
+  blocks: 'all' | 'rotate' | 'hard' | null;
 }
 
-export function effectView(id: string): EffectView {
-  if (id.startsWith('stress:')) return { icon: '⚠', text: 'bloco instavel', blocks: null };
-  switch (id) {
+export function effectBaseView(base: EffectBase): EffectView {
+  switch (base) {
     case 'json-terminal': return { icon: '{}', text: 'backend nao faz telinha', blocks: null };
     case 'crisis': return { icon: '✚', text: 'gestao de crise', blocks: null };
     case 'pixel-tremor': return { icon: '≈', text: 'torre tremendo', blocks: null };
     case 'adr-review': return { icon: '✎', text: 'ADR em revisao: sem hard drop', blocks: 'hard' };
+    case 'stress': return { icon: '⚠', text: 'bloco instavel', blocks: null };
+    case 'rotation-lock': return { icon: '⟳', text: 'daily: giro travado', blocks: 'rotate' };
+    case 'fake-preview': return { icon: '?', text: 'fila falsificada', blocks: null };
+    case 'low-contrast': return { icon: '◐', text: 'sem contraste', blocks: null };
+    case 'z-index': return { icon: '⇱', text: 'z-index: atravessa a lateral', blocks: null };
+    case 'bridge': return { icon: '⌒', text: 'hotfix: ponte', blocks: null };
     case 'cors': return { icon: '⇄', text: 'CORS: metade dos inputs cai', blocks: 'all' };
+    case 'laser': return { icon: '┆', text: 'linha-guia', blocks: null };
     case 'status-modal': return { icon: '☰', text: 'status report: inputs travados', blocks: 'all' };
-    default: return { icon: '•', text: id, blocks: null };
+    case 'context-switch': return { icon: '⇆', text: 'esquerda e direita trocadas', blocks: null };
+    case 'quality-gate': return { icon: '✓', text: 'quality gate ativo', blocks: null };
+    case 'jelly': return { icon: '◍', text: 'proxima peca de gelatina', blocks: null };
+    default: {
+      const never: never = base;
+      throw new Error(`efeito sem desenho: ${String(never)}`);
+    }
   }
 }
 
+export const effectView = (id: EffectId): EffectView => effectBaseView(effectBase(id));
+
 export interface LockReason {
+  /** Id do efeito, ou 'locked' para lockedTicks. */
+  id: string;
   icon: string;
   text: string;
 }
@@ -35,12 +52,12 @@ export function lockReasons(seat: SelfSnapshot, tickHz: number): LockReason[] {
   if (seat.lockedTicks > 0) {
     const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1);
     out.push(seat.character === 'emilson'
-      ? { icon: '⊘', text: `HTTP 429: travado ${s} s` }
-      : { icon: '⊘', text: `travado ${s} s` });
+      ? { id: 'locked', icon: '⊘', text: `HTTP 429: travado ${s} s` }
+      : { id: 'locked', icon: '⊘', text: `travado ${s} s` });
   }
   for (const e of seat.effects) {
     const v = effectView(e.id);
-    if (v.blocks) out.push({ icon: v.icon, text: v.text });
+    if (v.blocks) out.push({ id: e.id, icon: v.icon, text: v.text });
   }
   return out;
 }

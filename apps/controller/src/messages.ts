@@ -2,7 +2,8 @@
 // O controle so envia comandos; nada aqui calcula estado de jogo.
 import { isRoomCode, NAME_MAX, type ClientMsg, type ErrorCode, type RoomState, type SeatInfo, type SelfSnapshot } from '@septower/shared/net';
 import type { Command } from '@septower/shared/protocol';
-import type { CharacterId } from './shared.js';
+import type { CharacterId, EffectId } from '@septower/shared/view';
+import { MAGIC } from './shared.js';
 
 export const TOKEN_KEY = 'septower.seatToken';
 
@@ -21,6 +22,50 @@ export const buildResume = (seatToken: string): ClientMsg => ({ t: 'resume', sea
 export const buildPick = (character: CharacterId): ClientMsg => ({ t: 'pick', character });
 export const buildReady = (on: boolean): ClientMsg => ({ t: 'ready', on });
 export const buildCmd = (cmd: Command): ClientMsg => ({ t: 'cmd', cmd });
+export const buildMagic = (side: 'light' | 'dark', target?: number): ClientMsg =>
+  buildCmd(side === 'dark' ? { t: 'magic', side, target: target! } : { t: 'magic', side });
+
+/** docs/0002 secao 4: Suleiman so tem a metade dark. */
+const NO_LIGHT: ReadonlySet<CharacterId> = new Set(['suleiman']);
+
+export interface MagicView {
+  charge: number;
+  /** Pousos contados para a proxima carga e quantos faltam no total. */
+  progress: number;
+  perCharge: number;
+  /** Segundos de recarga restantes (pousos nao contam). */
+  cooldownSeconds: number;
+  shield: boolean;
+  canLight: boolean;
+  canDark: boolean;
+}
+
+/** Carga e botoes de magia, so a partir de `self`. O servidor decide se a magia vale. */
+export function magicView(seat: SelfSnapshot, tickHz: number): MagicView {
+  const { charge, progress, cooldownTicks, shield } = seat.magic;
+  const alive = !seat.eliminated && !seat.finished;
+  const ready = alive && charge >= 1;
+  return {
+    charge, progress, perCharge: MAGIC.piecesPerCharge, shield,
+    cooldownSeconds: cooldownTicks > 0 ? Math.ceil(cooldownTicks / tickHz) : 0,
+    canLight: ready && !(seat.character && NO_LIGHT.has(seat.character)),
+    canDark: ready && seat.targets.length > 0,
+  };
+}
+
+export interface TargetOption {
+  matchIndex: number;
+  name: string;
+  character: CharacterId | null;
+}
+
+/** Alvos para o seletor: so os de `self.targets`, com nome do lobby. */
+export function targetOptions(room: RoomState | null, targets: readonly number[]): TargetOption[] {
+  return targets.map((t) => {
+    const s = room?.seats.find((x) => x.matchIndex === t);
+    return { matchIndex: t, name: s?.name ?? `vaga ${t + 1}`, character: s?.character ?? null };
+  });
+}
 
 export const mySeat = (room: RoomState | null, index: number | null): SeatInfo | null =>
   room && index !== null ? room.seats.find((s) => s.index === index) ?? null : null;
@@ -50,8 +95,11 @@ export interface StatusView {
   lives: number | null;
   height: number;
   lost: number;
-  effects: string[];
+  effects: EffectId[];
   jsonTerminal: boolean;
+  /** Emilson dark: a fila mostrada e falsa; o controle esconde as pecas. */
+  fakePreview: boolean;
+  lowContrast: boolean;
   finished: boolean;
   eliminated: boolean;
 }
@@ -67,6 +115,8 @@ export function statusView(seat: SelfSnapshot): StatusView {
     lost: seat.lostBlocks,
     effects,
     jsonTerminal: effects.includes('json-terminal'),
+    fakePreview: effects.includes('fake-preview'),
+    lowContrast: effects.includes('low-contrast'),
     finished: seat.finished,
     eliminated: seat.eliminated,
   };
@@ -84,4 +134,5 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   not_ready: 'escolha um personagem antes',
   no_seats: 'sem jogadores',
   server_full: 'servidor lotado, tente daqui a pouco',
+  bad_target: 'alvo invalido, escolha outro',
 };

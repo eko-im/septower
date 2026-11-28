@@ -34,8 +34,18 @@
 
     <section id="s-play" class="screen play" hidden>
       <header id="status" class="status" aria-live="polite"></header>
+      <div class="magic-row">
+        <button id="magic-light" type="button" class="magic-btn light" disabled>✦ luz</button>
+        <button id="magic-dark" type="button" class="magic-btn dark" disabled>✦ sombra: alvo</button>
+        <p id="play-msg" class="msg" role="alert"></p>
+      </div>
       <div id="pad-move" class="pad pad-move"></div>
       <div id="pad-act" class="pad pad-act"></div>
+      <div id="picker" class="picker" hidden>
+        <h2>sombra em quem?</h2>
+        <div id="picker-list" class="picker-list"></div>
+        <button id="picker-cancel" type="button" class="big">cancelar</button>
+      </div>
     </section>
 
     <section id="s-results" class="screen" hidden>

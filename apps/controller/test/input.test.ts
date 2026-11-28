@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCommand } from '@septower/shared/protocol';
-import { commandFor, diffActions, Edges, enabledActions, keyAction, padActions, type Action } from '../src/input.js';
+import { commandFor, diffActions, Edges, enabledActions, keyAction, padActions, repeatIntervalMs, type Action } from '../src/input.js';
 
 const ALL: Action[] = ['left', 'right', 'forward', 'back', 'rotXp', 'rotXn', 'rotYp', 'rotYn', 'rotZp', 'rotZn', 'soft', 'hard', 'hold0', 'hold1'];
 
@@ -52,25 +52,55 @@ describe('teclado e gamepad', () => {
 });
 
 describe('Edges: envia na borda, nunca por quadro', () => {
-  it('segurar direcional 2 s (gamepad a 60 Hz + teclado + toque) gera <= 2 mensagens', () => {
-    const e = new Edges(enabledActions('STAFF', 1));
-    const sent: unknown[] = [];
-    const out = (r: { cmd: unknown }) => { if (r.cmd) sent.push(r.cmd); };
-    out(e.press('left', 'touch'));
-    out(e.press('left', 'key:ArrowLeft'));
+  /** Simula 2 s segurando esquerda por toque + teclado + gamepad a 60 Hz, com o loop de 16 ms do main.ts. */
+  function hold2s(character: Parameters<typeof repeatIntervalMs>[0]) {
+    const e = new Edges(enabledActions('STAFF', 1), repeatIntervalMs(character));
+    const sent: { t: string }[] = [];
+    const out = (cmds: ({ t: string } | null)[]) => { for (const c of cmds) if (c) sent.push(c); };
+    out([e.press('left', 'touch', 0).cmd, e.press('left', 'key:ArrowLeft', 0).cmd]);
     let prev = new Set<Action>();
-    for (let frame = 0; frame < 120; frame++) {
+    for (let now = 0; now <= 2000; now += 16) {
       const next = padActions([], [-1, 0]);
       const { down, up } = diffActions(prev, next);
-      for (const a of up) out(e.release(a, 'pad:0'));
-      for (const a of down) out(e.press(a, 'pad:0'));
+      for (const a of up) out([e.release(a, 'pad:0').cmd]);
+      for (const a of down) out([e.press(a, 'pad:0', now).cmd]);
       prev = next;
+      out(e.due(now));
     }
-    out(e.release('left', 'pad:0'));
-    out(e.release('left', 'key:ArrowLeft'));
-    out(e.release('left', 'touch'));
-    expect(sent.length).toBeLessThanOrEqual(2);
-    expect(sent).toEqual([{ t: 'move', dx: -1, dz: 0 }]);
+    out([e.release('left', 'pad:0').cmd, e.release('left', 'key:ArrowLeft').cmd, e.release('left', 'touch').cmd]);
+    const atRelease = sent.length;
+    for (let now = 2016; now <= 3000; now += 16) out(e.due(now));
+    return { sent, atRelease };
+  }
+  it('segurar direcional 2 s repete o move: entre 2 e 40 mensagens, so move', () => {
+    const { sent } = hold2s(null);
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    expect(sent.length).toBeLessThanOrEqual(40);
+    expect(sent.every((m) => m.t === 'move')).toBe(true);
+  });
+  it('soltar para na hora', () => {
+    const { sent, atRelease } = hold2s(null);
+    expect(sent.length).toBe(atRelease);
+  });
+  it('ritmo segue a espera do personagem, com teto de 20 msg/s', () => {
+    expect(repeatIntervalMs(null)).toBeCloseTo(1000 * 8 / 120);
+    expect(repeatIntervalMs('fernando')).toBe(50); // 0,7 x 8 = 6 ticks = 50 ms = 20/s
+    expect(hold2s('fernando').sent.length).toBeLessThanOrEqual(40);
+    for (const c of ['suleiman', 'lauma', 'emilson', 'frederico', 'pablo', 'fernando', 'samuel', 'nelcael', 'rogerio', 'aurelio'] as const) {
+      expect(repeatIntervalMs(c), c).toBeGreaterThanOrEqual(50);
+    }
+  });
+  it('aba parada nao gera rajada ao voltar', () => {
+    const e = new Edges(enabledActions('PLENO', 1), 70);
+    e.press('right', 'touch', 0);
+    expect(e.due(100)).toHaveLength(0); // antes de 2 intervalos
+    expect(e.due(5000)).toHaveLength(1);
+    expect(e.due(5016)).toHaveLength(0);
+  });
+  it('giro, hold e hard nao repetem', () => {
+    const e = new Edges(enabledActions('PLENO', 1), 70);
+    e.press('rotZp', 'touch', 0); e.press('hard', 'touch', 0); e.press('soft', 'touch', 0);
+    expect(e.due(1000)).toEqual([]);
   });
   it('soft drop: liga no primeiro aperto, desliga no ultimo soltar', () => {
     const e = new Edges(enabledActions('PLENO', 1));

@@ -2,7 +2,7 @@
 // Falha (exit 1) se uma tela, trava ou efeito nao aparecer; grava um PNG por cena.
 // Uso (depois de `npm run build -w @septower/controller`):
 //   PLAYWRIGHT=/caminho/node_modules/playwright/index.js OUT=/tmp/shots node apps/controller/scripts/screens.mjs
-// O Playwright nao e dependencia do repo (o lockfile tem outro dono neste round): aponte PLAYWRIGHT para uma instalacao local.
+// O Playwright nao e dependencia do repo: o CI (.github/workflows/ci.yml) instala em /tmp e aponta PLAYWRIGHT para la.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +24,10 @@ const room = (extra = {}) => ({
 });
 const selfSnap = (extra = {}) => ({
   index: 0, character: 'suleiman', lives: null, lostBlocks: 0, height: 4.5, queue: ['I', 'T', 'L'], holds: ['O'],
-  finished: false, eliminated: false, lockedTicks: 0, effects: [], ...extra,
+  finished: false, eliminated: false, lockedTicks: 0, effects: [],
+  magic: { charge: 0, progress: 3, cooldownTicks: 0, shield: false }, targets: [1, 2], ...extra,
 });
+const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url)), 'utf8'));
 
 const failures = [];
 const check = (ok, what) => { if (!ok) failures.push(what); console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
@@ -102,11 +104,13 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
 }
 
 /** Abre direto na tela de jogo. */
-async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape = false } = {}) {
+const RIVALS = [seat(1, { name: 'Bia', character: 'lauma', matchIndex: 1 }), seat(2, { name: 'Caio', character: 'rogerio', matchIndex: 2 })];
+async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape = false, onCmd = () => {} } = {}) {
   const s = await open(name, { landscape, onClient: (m, ws) => {
+    if (m.t === 'cmd') onCmd(m.cmd, ws);
     if (m.t !== 'join') return;
     ws.send(JSON.stringify({ t: 'seat', index: 0, seatToken: TOKEN }));
-    ws.send(JSON.stringify({ t: 'room', state: room({ phase: 'playing', config: { ...room().config, difficulty }, seats: [seat(0, { name: 'Ana', character: self.character, matchIndex: 0 })] }) }));
+    ws.send(JSON.stringify({ t: 'room', state: room({ phase: 'playing', config: { ...room().config, difficulty }, seats: [seat(0, { name: 'Ana', character: self.character, matchIndex: 0 }), ...RIVALS] }) }));
     ws.send(JSON.stringify({ t: 'self', tick: 1200, winner: null, seat: self }));
   } });
   await s.page.fill('#name', 'Ana');
@@ -115,7 +119,7 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   return s;
 }
 
-// 3. Jogar (2.5D, Suleiman com 3 na fila): toque manda no pointerdown; segurar 2 s = 1 mensagem.
+// 3. Jogar (2.5D, Suleiman com 3 na fila): toque manda no pointerdown; segurar 2 s repete entre 2 e 40; soltar para.
 {
   const s = await play('play');
   check(await s.page.locator('#status .piece').count() === 4, 'play: fila de 3 + 1 hold');
@@ -125,14 +129,16 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   const box = await s.page.locator('[data-action=left]').boundingBox();
   await s.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await s.page.mouse.down();
-  await s.page.waitForTimeout(200);
+  await s.page.waitForTimeout(40);
   const onDown = s.sent.filter((m) => m.t === 'cmd').length - before;
   check(onDown === 1, 'play: comando sai no pointerdown');
-  await s.page.waitForTimeout(1800);
+  await s.page.waitForTimeout(1960);
   await s.page.mouse.up();
-  await s.page.waitForTimeout(100);
   const n = s.sent.filter((m) => m.t === 'cmd').length - before;
-  check(n <= 2, `play: segurar esquerda 2 s = ${n} mensagem(ns) (<= 2)`);
+  check(n >= 2 && n <= 40, `play: segurar esquerda 2 s = ${n} mensagens (2..40)`);
+  check(s.sent.slice(-n).every((m) => m.cmd?.t === 'move' && m.cmd.dx === -1), 'play: so move para a esquerda');
+  await s.page.waitForTimeout(300);
+  check(s.sent.filter((m) => m.t === 'cmd').length - before === n, 'play: soltar para a repeticao na hora');
   await s.page.keyboard.down('Space');
   await s.page.waitForTimeout(50);
   check(s.sent.at(-1)?.cmd?.t === 'hard', 'play: Space manda hard no keydown');
@@ -150,6 +156,39 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   await s.ctx.close();
 }
 
+// 3c. Magia: carga cheia, light manda direto, dark abre o seletor so com self.targets; bad_target vira texto.
+{
+  let reject = true;
+  const s = await play('magic', {
+    self: selfSnap({ character: 'nelcael', magic: { charge: 1, progress: 0, cooldownTicks: 0, shield: true }, targets: [2, 1] }),
+    onCmd: (cmd, ws) => { if (cmd.t === 'magic' && cmd.side === 'dark' && reject) { reject = false; ws.send(JSON.stringify({ t: 'error', code: 'bad_target' })); } },
+  });
+  check((await s.page.textContent('[data-magic]')).includes('magia pronta'), 'magia: carga cheia no status');
+  check(await visible(s.page, '[data-shield]'), 'magia: escudo visivel');
+  await s.page.locator('#magic-light').dispatchEvent('pointerdown');
+  check(JSON.stringify(s.sent.at(-1)?.cmd) === JSON.stringify({ t: 'magic', side: 'light' }), 'magia: light enviada no pointerdown');
+  await s.page.locator('#magic-dark').dispatchEvent('pointerdown');
+  await s.page.waitForSelector('#picker:not([hidden])');
+  const opts = await s.page.locator('#picker-list button').allTextContents();
+  check(opts.length === 2 && opts[0].includes('Caio') && opts[1].includes('Bia'), `magia: seletor com os 2 alvos de self.targets (${opts.join(' | ')})`);
+  await s.shot('3c-magic-picker.png');
+  await s.page.locator('#picker-list button', { hasText: 'Caio' }).dispatchEvent('pointerdown');
+  check(JSON.stringify(s.sent.at(-1)?.cmd) === JSON.stringify({ t: 'magic', side: 'dark', target: 2 }), 'magia: dark com target 2');
+  await s.page.waitForFunction(() => document.getElementById('play-msg')?.textContent !== '');
+  check((await s.page.textContent('#play-msg')).includes('alvo invalido'), 'magia: bad_target vira "alvo invalido"');
+  check(await visible(s.page, '#play-msg'), 'magia: aviso de bad_target visivel');
+  await s.shot('3d-magic-bad-target.png');
+  await s.ctx.close();
+}
+
+// 3e. Sem carga: botoes desligados, progresso; recarga mostra segundos.
+{
+  const s = await play('magic-off', { self: selfSnap({ character: 'pablo', magic: { charge: 0, progress: 0, cooldownTicks: 1800, shield: false } }) });
+  check(await s.page.locator('#magic-light').isDisabled() && await s.page.locator('#magic-dark').isDisabled(), 'magia: sem carga, botoes desligados');
+  check((await s.page.textContent('[data-magic]')).includes('recarga 15 s'), 'magia: recarga 15 s');
+  await s.ctx.close();
+}
+
 // 4. Travado: 429 + flags que travam + flags so visuais. Cada uma precisa aparecer.
 {
   const effects = [
@@ -160,6 +199,7 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   const locks = await s.page.locator('[data-lock]').allTextContents();
   check(locks.length === 4, `travado: 4 motivos (429 + adr + cors + modal), achou ${locks.length}`);
   check(locks.some((t) => t.includes('HTTP 429')), 'travado: texto HTTP 429');
+  check((await s.page.locator('[data-lock]').evaluateAll((els) => els.map((e) => e.dataset.lock))).join() === 'locked,adr-review,cors,status-modal', 'travado: ids dos motivos');
   for (let i = 0; i < locks.length; i++) check(await visible(s.page, `[data-lock] >> nth=${i}`), `travado: motivo ${i + 1} visivel`);
   for (const id of ['crisis', 'pixel-tremor', 'stress:7']) check(await visible(s.page, `[data-effect="${id}"]`), `efeito ${id} visivel`);
   check(await s.page.evaluate(() => document.body.classList.contains('locked')), 'travado: botoes apagados');
@@ -167,9 +207,27 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   await s.ctx.close();
 }
 
+// 4b. Fixture de 7 vagas (todos os EFFECT_IDS): cada efeito de cada vaga aparece, como motivo de trava ou etiqueta.
+for (const seatSnap of fixture.seats) {
+  const { bodies: _b, ...own } = seatSnap;
+  const s = await play(`fixture-${own.index}`, { self: { ...own, index: 0, targets: [1, 2] } });
+  for (const e of own.effects) {
+    const sel = `[data-effect="${e.id}"], [data-lock="${e.id}"]`;
+    const json = e.id === 'json-terminal' || own.effects.some((x) => x.id === 'json-terminal');
+    const ok = json ? (await s.page.textContent('#status')).includes(e.id) : await visible(s.page, sel);
+    check(ok, `fixture vaga ${own.index} (${own.character}): ${e.id} visivel`);
+  }
+  if (own.effects.some((x) => x.id === 'fake-preview')) {
+    check((await s.page.locator('#status .piece').first().textContent()) === '?', `fixture vaga ${own.index}: fila falsa vira ?`);
+  }
+  await s.shot(`6-fixture-seat${own.index}-${own.character}.png`);
+  await s.ctx.close();
+}
+
 // 5. Samuel: terminal JSON cinza no proprio controle.
 {
   const s = await play('json', { self: selfSnap({ character: 'samuel', effects: [{ id: 'json-terminal', ticksLeft: -1 }] }) });
+  check(await s.page.evaluate(() => document.body.classList.contains('json-terminal')), 'samuel: tela inteira cinza');
   const look = await s.page.evaluate(() => ({ on: document.body.classList.contains('json-terminal'), font: getComputedStyle(document.querySelector('.pad button')).fontFamily, text: document.getElementById('status').textContent }));
   check(look.on, 'samuel: classe json-terminal');
   check(/mono|Menlo|Consolas/i.test(look.font), `samuel: fonte monoespacada (${look.font})`);

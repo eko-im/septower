@@ -1,12 +1,28 @@
 // Mapa de entrada (toque, teclado, gamepad) -> Command. Funcoes puras, testadas em test/input.test.ts.
-// Envia so na borda (apertou/soltou), nunca por quadro: o servidor corta acima de 40 msg/s.
+// Envia na borda (apertou/soltou), nunca por quadro: o servidor corta acima de 40 msg/s.
+// Direcao segurada repete o move no ritmo da espera do jogo, com teto de 20 msg/s.
 import type { Command } from '@septower/shared/protocol';
-import { DIFFICULTIES, type DifficultyId } from './shared.js';
+import type { CharacterId } from '@septower/shared/view';
+import { DIFFICULTIES, PHYSICS, resolveModifiers, type DifficultyId } from './shared.js';
 
 export type Action =
   | 'left' | 'right' | 'forward' | 'back'
   | 'rotXp' | 'rotXn' | 'rotYp' | 'rotYn' | 'rotZp' | 'rotZn'
   | 'soft' | 'hard' | 'hold0' | 'hold1';
+
+/** Acoes que repetem enquanto seguradas (o sim anda 1 passo por move). */
+export const REPEATS: ReadonlySet<Action> = new Set(['left', 'right', 'forward', 'back']);
+export const MAX_REPEAT_PER_SEC = 20;
+
+/**
+ * Intervalo de repeticao: a espera do jogo (inputCooldownTicks / tickHz) vezes o inputCooldownMul do personagem.
+ * shortcut: ignora o highCooldownMul do Nelcael (depende da altura da torre, que o controle nao calcula);
+ * nesse caso o sim descarta o move extra. Trocar se o snapshot passar a mandar a espera atual.
+ */
+export function repeatIntervalMs(character: CharacterId | null): number {
+  const ticks = Math.max(1, Math.round(PHYSICS.inputCooldownTicks * resolveModifiers(character).inputCooldownMul));
+  return Math.max(1000 / MAX_REPEAT_PER_SEC, (ticks / PHYSICS.tickHz) * 1000);
+}
 
 /** Acoes que a dificuldade e o numero de holds liberam. */
 export function enabledActions(difficulty: DifficultyId, holdSlots: number): Set<Action> {
@@ -82,26 +98,43 @@ export function padActions(buttons: readonly boolean[], axes: readonly number[])
 
 /**
  * Borda de cada acao, juntando toque, teclado e gamepad: so o primeiro aperto e o ultimo soltar contam.
- * Segurar nao gera mensagem nova; a repeticao, se houver, e do sim.
+ * Direcao segurada repete em `due(now)`; soltar cancela na hora.
  */
 export class Edges {
   private readonly holders = new Map<Action, Set<string>>();
-  constructor(public enabled: ReadonlySet<Action> = new Set()) {}
+  /** Proximo instante (ms) de repeticao de cada direcao segurada. */
+  private readonly nextAt = new Map<Action, number>();
+  constructor(public enabled: ReadonlySet<Action> = new Set(), public repeatMs = repeatIntervalMs(null)) {}
 
   /** edge = esta acao acabou de ficar apertada; cmd = o que enviar. */
-  press(a: Action, src: string): { edge: boolean; cmd: Command | null } {
+  press(a: Action, src: string, now = 0): { edge: boolean; cmd: Command | null } {
     if (!this.enabled.has(a)) return { edge: false, cmd: null };
     const set = this.holders.get(a) ?? new Set<string>();
     const edge = set.size === 0;
     set.add(src);
     this.holders.set(a, set);
+    // Primeira repeticao espera 2 intervalos: um toque rapido anda 1 passo so.
+    if (edge && REPEATS.has(a)) this.nextAt.set(a, now + 2 * this.repeatMs);
     return { edge, cmd: edge ? commandFor(a, true) : null };
   }
 
   release(a: Action, src: string): { edge: boolean; cmd: Command | null } {
     const set = this.holders.get(a);
     if (!set?.delete(src) || set.size > 0) return { edge: false, cmd: null };
+    this.nextAt.delete(a);
     return { edge: true, cmd: commandFor(a, false) };
+  }
+
+  /** Repeticoes vencidas ate `now`. Atraso grande (aba parada) gera 1 repeticao, nao uma rajada. */
+  due(now: number): Command[] {
+    const out: Command[] = [];
+    for (const [a, at] of this.nextAt) {
+      if (now < at) continue;
+      const cmd = commandFor(a, true);
+      if (cmd) out.push(cmd);
+      this.nextAt.set(a, Math.max(at + this.repeatMs, now + this.repeatMs / 2));
+    }
+    return out;
   }
 
   /** Tudo que esta apertado agora (para soltar ao sair da tela ou perder a rede). */
