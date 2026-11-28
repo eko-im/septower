@@ -1,5 +1,5 @@
 // HTTP (arena e controle) + WebSocket /ws no mesmo porto. Unico lugar onde a fisica roda.
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -31,6 +31,8 @@ export interface ServerOptions {
   devGoalHeight?: number;
   /** Teto de salas vivas: cada sala em jogo custa CPU no mesmo loop de 120 Hz. */
   maxRooms?: number;
+  /** Chave do time: paginas e /ws exigem ?k= ou o cookie. Sem ela o site fica aberto (dev, CI). */
+  accessKey?: string;
 }
 
 export interface Stats {
@@ -136,6 +138,23 @@ const MIME: Record<string, string> = {
 
 export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 
+export const ACCESS_COOKIE = 'septower_k';
+const ACCESS_MAX_AGE = 30 * 24 * 3600;
+/** Pagina neutra para quem chega sem a chave: nenhum nome, papel ou traco do time. */
+const DENIED_HTML = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Acesso restrito</title><p>Acesso restrito. Use o link ou o QR da sala.</p>\n';
+
+const keyHash = (s: string) => createHash('sha256').update(s).digest();
+function sameKey(given: string | null | undefined, want: Buffer): boolean {
+  return typeof given === 'string' && given.length > 0 && timingSafeEqual(keyHash(given), want);
+}
+function cookieValue(req: IncomingMessage, name: string): string | null {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponentSafe(part.slice(i + 1).trim());
+  }
+  return null;
+}
+
 export function lanUrl(port: number): string {
   for (const list of Object.values(networkInterfaces())) {
     for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) return `http://${a.address}:${port}`;
@@ -198,6 +217,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const scheduler = new TickScheduler();
   const dropped = { bad: 0, rate: 0 };
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
+  const accessKeyRaw = o.accessKey || undefined;
+  const accessKey = accessKeyRaw ? keyHash(accessKeyRaw) : null;
 
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
     // Site de time, nao produto publico: nenhum buscador indexa nem segue links (inclui 404/302/405).
@@ -211,6 +232,27 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     // Checagem de saude do host (Fly, Docker HEALTHCHECK): so diz que o processo responde.
     if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('ok\n'); return; }
     if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(ROBOTS_TXT); return; }
+    if (accessKey) {
+      const raw = req.url ?? '/';
+      const q = raw.indexOf('?');
+      const params = new URLSearchParams(q < 0 ? '' : raw.slice(q + 1));
+      if (sameKey(params.get('k'), accessKey)) {
+        // A chave do link vira cookie e sai da barra de endereco; o resto (ex. ?room=) fica.
+        params.delete('k');
+        const rest = params.toString();
+        const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+        res.writeHead(302, {
+          'set-cookie': `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`,
+          location: (q < 0 ? raw : raw.slice(0, q)) + (rest ? `?${rest}` : ''),
+          'cache-control': 'no-store',
+        }).end();
+        return;
+      }
+      if (!sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
+        res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(DENIED_HTML);
+        return;
+      }
+    }
     if (path === '/' || path === '/arena') { res.writeHead(302, { location: '/arena/' }).end(); return; }
     if (path === '/play') { res.writeHead(302, { location: '/play/' + (req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') }).end(); return; }
     if (path.startsWith('/arena/')) return serveStatic(dirs.arena, path.slice('/arena'.length), res);
@@ -221,6 +263,10 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   http.on('upgrade', (req, socket, head) => {
     if ((req.url ?? '').split('?')[0] !== '/ws') { socket.destroy(); return; }
+    if (accessKey && !sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
+      socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
+    }
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws));
   });
 
@@ -254,7 +300,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         if (rooms.size >= maxRooms) return 'server_full';
         const base = publicBase ?? lanUrl(port);
         const room = new Room(newRoomCode((c) => rooms.has(c)), {
-          joinUrl: `${base}/play/`,
+          // O QR leva a chave: o celular entra como hoje, quem nao tem o link nao ve nada.
+          joinUrl: `${base}/play/${accessKeyRaw ? `?k=${encodeURIComponent(accessKeyRaw)}` : ''}`,
           botEveryTicks: o.botEveryTicks ?? 90,
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
           ...(o.matchSeed !== undefined ? { matchSeed: o.matchSeed } : {}),
