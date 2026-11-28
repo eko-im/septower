@@ -242,12 +242,13 @@ export class Match {
     seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, jelly: seat.jellyNext };
     seat.jellyNext = false;
     this.buildColliders(seat.active);
+    if (seat.fx.has('z-index')) {
+      this.phase(seat.active, true);
+      seat.phaseClear = { x: seat.originX, y, z: 0 };
+    }
   }
 
-  /**
-   * Fernando light: peca em z-index vira sensor e nao empurra os blocos que atravessa.
-   * shortcut: peca nova que nasce por hold durante o z-index nao fica sensor; tratar se aparecer.
-   */
+  /** Fernando light: a peca atravessa a torre sem empurrar os blocos pousados. */
   private phase(p: ActivePiece, on: boolean): void {
     for (const c of p.colliders) c.setSensor(on);
   }
