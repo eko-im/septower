@@ -79,7 +79,7 @@ export class AvatarCrew {
       const a = s.avatar;
       const p = places[i];
       if (!a) return;
-      a.root.setEnabled(!!p);
+      a.root.setEnabled(false);
       if (!p) return;
       const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
       a.root.position.set(p.x + STAND.x * c + STAND.z * sn, STAND.y, p.z - STAND.x * sn + STAND.z * c);
