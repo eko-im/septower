@@ -142,20 +142,21 @@ try {
   // 1280x720 (TV HD): o Iniciar com 7 jogadores tem de caber (corrigido no #19).
   const arenaCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   // Diagnostico do HUD do raio: quando a arena recebeu o hit e os quadros longos (relogio da propria pagina).
-  await arenaCtx.addInitScript(() => {
-    const w = window as any;
+  // Em texto: o tsx (esbuild) poe __name() em funcao nomeada, e isso nao existe na pagina.
+  await arenaCtx.addInitScript(`(() => {
+    const w = window;
     w.__hitAt = []; w.__longFrames = [];
     const WS = window.WebSocket;
     w.WebSocket = class extends WS {
-      constructor(...a: ConstructorParameters<typeof WebSocket>) {
+      constructor(...a) {
         super(...a);
         this.addEventListener('message', (m) => { if (typeof m.data === 'string' && m.data.includes('"type":"hit"')) w.__hitAt.push(Math.round(performance.now())); });
       }
     };
     let last = 0;
-    const tick = (t: number) => { if (last && t - last > 1000) w.__longFrames.push([Math.round(last), Math.round(t - last)]); last = t; requestAnimationFrame(tick); };
+    const tick = (t) => { if (last && t - last > 1000) w.__longFrames.push([Math.round(last), Math.round(t - last)]); last = t; requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
-  });
+  })();`);
   const arenaPage = await arenaCtx.newPage();
   const arena = watch('arena', arenaPage);
   screens.push(arena);
@@ -305,8 +306,10 @@ try {
         await until(p, 'estado novo', (m) => m.length > n, WAIT_MS).catch(() => undefined);
         continue;
       }
-      // Ritmo: quem nao lanca espera 2 s de jogo (ticks do servidor) entre pecas.
-      if (!caster) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
+      // Ritmo: 2 s de jogo (ticks do servidor) entre pecas. So quem ainda vai lancar solta sem esperar:
+      // depois do lance, soltar sem parar so derruba a torre (medido: 300 solturas, 317 perdas, partida > 240 s).
+      const rushing = caster && !(p.character === LIGHT ? cast.light : cast.dark);
+      if (!rushing) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
       if (over()) break;
       const mv = moves[drops % moves.length]!;
       if (drops % 2 === 1 && !(await press('#pad-act button[data-action="rotZn"]'))) break;
