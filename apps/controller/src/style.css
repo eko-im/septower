@@ -1,0 +1,85 @@
+:root {
+  --bg: #14121f;
+  --fg: #f2eefc;
+  --dim: #9d95b8;
+  --accent: #8b5cf6;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --btn: #2a2540;
+  --btn-on: #4c3d8a;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+[hidden] { display: none !important; }
+h1, h2 { margin: 0.5rem 0; }
+.screen { padding: 0.75rem; }
+.net { position: fixed; top: 0; right: 0; margin: 0; padding: 0.2rem 0.5rem; font-size: 0.75rem; color: var(--dim); z-index: 2; }
+.net.off { color: var(--warn); }
+.msg { min-height: 1.2em; color: var(--warn); }
+
+form { display: grid; gap: 0.75rem; max-width: 28rem; }
+label { display: grid; gap: 0.25rem; color: var(--dim); }
+input {
+  font: inherit; font-size: 1.4rem; padding: 0.6rem; border-radius: 0.5rem;
+  border: 1px solid var(--btn-on); background: var(--btn); color: var(--fg);
+}
+#room { text-transform: uppercase; letter-spacing: 0.3em; }
+button { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--btn-on); border-radius: 0.75rem; }
+button:disabled { opacity: 0.35; }
+.big { font-size: 1.3rem; padding: 0.9rem; }
+
+.bar { display: flex; justify-content: space-between; color: var(--dim); }
+.cards { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); margin: 0.5rem 0; }
+.card { text-align: left; padding: 0.6rem; display: grid; gap: 0.2rem; }
+.card.mine { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok) inset; }
+.card .who { font-size: 1.1rem; font-weight: 700; }
+.card .title { color: var(--dim); font-style: italic; }
+.card .ab { font-size: 0.85rem; }
+.card .ab b { color: var(--accent); }
+.card .taken { color: var(--warn); font-size: 0.8rem; }
+.ready { position: sticky; bottom: 0.5rem; width: 100%; }
+.ready.on { background: var(--ok); color: #06210f; }
+
+/* Tela de jogo: olhos na arena, dedos em zonas grandes. Retrato: status em cima, mover, acoes. Paisagem: mover | acoes. */
+.play {
+  height: 100dvh; padding: 0.4rem; display: grid; gap: 0.4rem;
+  grid-template-rows: auto 1fr 1fr; grid-template-areas: 'status' 'move' 'act';
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+@media (orientation: landscape) {
+  .play { grid-template-rows: auto 1fr; grid-template-columns: 1fr 1fr; grid-template-areas: 'status status' 'move act'; }
+}
+.status { grid-area: status; display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: center; font-size: 0.95rem; }
+.status .piece { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 0.2em; border-radius: 0.3em; background: var(--btn); }
+.status .lock { color: var(--warn); font-weight: 700; }
+.status .fx { font-size: 0.75rem; padding: 0.1em 0.4em; border-radius: 1em; background: var(--btn-on); }
+.pad { display: grid; gap: 0.4rem; grid-auto-rows: 1fr; }
+.pad-move { grid-area: move; grid-template-columns: repeat(2, 1fr); }
+.pad-act { grid-area: act; grid-template-columns: repeat(3, 1fr); }
+.pad button { font-size: 1.15rem; font-weight: 600; min-height: 3.5rem; touch-action: none; }
+.pad button.down { background: var(--btn-on); }
+.pad button.hard { background: #5b21b6; }
+.pad button.wide { grid-column: span 2; }
+
+.rows { font-size: 1.1rem; }
+.rows .win { color: var(--ok); font-weight: 700; }
+
+/* Deficiencia do Samuel ('json-terminal'): o proprio controle vira um terminal JSON cinza. */
+body.json-terminal { --bg: #1b1b1b; --fg: #a3a3a3; --dim: #737373; --accent: #a3a3a3; --btn: #262626; --btn-on: #404040; --ok: #a3a3a3; }
+body.json-terminal, body.json-terminal button, body.json-terminal input { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+body.json-terminal .pad button { font-weight: 400; font-size: 0.95rem; border-radius: 0; }
+body.json-terminal .pad button.hard { background: #333; }
+body.json-terminal .status { white-space: pre; font-size: 0.8rem; display: block; }
+
+/* Input travado: os botoes apagam e o motivo aparece no topo. */
+body.locked .pad button { opacity: 0.4; }
+.status .lock { font-size: 1.1rem; }

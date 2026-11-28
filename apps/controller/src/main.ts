@@ -1,33 +1,316 @@
-// Esqueleto do controle: entra na sala (ou retoma pela seatToken) e mostra o estado em texto. Telas vem no round 3.
-import { parseServerMsg, type ClientMsg, type RoomState } from '@septower/shared/net';
+// Controle no celular: entrar (ou retomar pela seatToken), escolher personagem, jogar.
+// So envia comandos e desenha o que o servidor manda; nao calcula estado de jogo.
+import { parseServerMsg, type ClientMsg, type ResultRow, type RoomState, type SelfSnapshot } from '@septower/shared/net';
+import { lockReasons, effectView } from './effects.js';
+import { diffActions, Edges, enabledActions, keyAction, padActions, type Action } from './input.js';
+import {
+  buildCmd, buildJoin, buildPick, buildReady, buildResume, ERROR_TEXT, mySeat, normalizeRoom,
+  screenFor, statusView, takenCharacters, TOKEN_KEY, type Screen,
+} from './messages.js';
+import { PHYSICS, ROSTER } from './shared.js';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const TOKEN_KEY = 'septower.seatToken';
-const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-const send = (m: ClientMsg) => ws.send(JSON.stringify(m));
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// ---- estado recebido ----
+let ws: WebSocket | null = null;
 let room: RoomState | null = null;
-let seat: number | null = null;
-let tick: number | null = null;
+let seatIndex: number | null = null;
+let self: SelfSnapshot | null = null;
+let results: { winner: number | null; rows: ResultRow[] } | null = null;
+let retryMs = 500;
 
-$<HTMLInputElement>('room').value = new URLSearchParams(location.search).get('room') ?? '';
+const send = (m: ClientMsg) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+
+// ---- aparelho: tudo opcional e sem erro (iOS Safari nao tem vibrate; Wake Lock pede contexto seguro) ----
+function buzz(ms: number): void {
+  if (typeof navigator.vibrate !== 'function') return;
+  try { navigator.vibrate(ms); } catch { /* sem vibracao: segue */ }
+}
+let wakeLock: WakeLockSentinel | null = null;
+function keepAwake(on: boolean): void {
+  if (!on) { void wakeLock?.release().catch(() => undefined); wakeLock = null; return; }
+  if (wakeLock || !window.isSecureContext || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  navigator.wakeLock.request('screen').then((l) => {
+    wakeLock = l;
+    l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
+  }).catch(() => undefined);
+}
+
+// ---- rede ----
+function connect(): void {
+  const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws = sock;
+  sock.addEventListener('open', () => {
+    retryMs = 500;
+    setNet(true);
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) send(buildResume(token));
+  });
+  sock.addEventListener('close', () => {
+    if (ws !== sock) return;
+    setNet(false);
+    releaseAll();
+    room = null; self = null; seatIndex = null;
+    render();
+    setTimeout(connect, retryMs);
+    retryMs = Math.min(retryMs * 2, 5000);
+  });
+  sock.addEventListener('message', (e) => onMessage(String(e.data)));
+}
+
+function onMessage(raw: string): void {
+  const m = parseServerMsg(raw);
+  if (!m) return;
+  switch (m.t) {
+    case 'seat':
+      seatIndex = m.index;
+      localStorage.setItem(TOKEN_KEY, m.seatToken);
+      break;
+    case 'room':
+      if (room?.phase !== 'playing' && m.state.phase === 'playing') results = null;
+      room = m.state;
+      if (room.phase !== 'playing') self = null;
+      break;
+    case 'self': {
+      const lostLife = self && m.seat.lives !== null && self.lives !== null && m.seat.lives < self.lives;
+      const before = self ? lockReasons(self, PHYSICS.tickHz).length : 0;
+      const locked = lockReasons(m.seat, PHYSICS.tickHz).length > before;
+      if (lostLife) buzz(150);
+      else if (locked) buzz(60);
+      self = m.seat;
+      break;
+    }
+    case 'results':
+      results = { winner: m.winner, rows: m.rows };
+      break;
+    case 'error':
+      if (m.code === 'bad_token') localStorage.removeItem(TOKEN_KEY);
+      showMsg(ERROR_TEXT[m.code] ?? m.code);
+      break;
+    default:
+      return;
+  }
+  render();
+}
+
+function setNet(on: boolean): void {
+  const n = $('net');
+  n.textContent = on ? 'conectado' : 'reconectando...';
+  n.classList.toggle('off', !on);
+}
+
+function showMsg(text: string): void {
+  const id = screenFor(room, seatIndex) === 'pick' ? 'pick-msg' : 'join-msg';
+  $(id).textContent = text;
+  setTimeout(() => { if ($(id).textContent === text) $(id).textContent = ''; }, 4000);
+}
+
+// ---- tela: entrar ----
+$<HTMLInputElement>('room').value = normalizeRoom(new URLSearchParams(location.search).get('room'));
+$<HTMLInputElement>('name').value = localStorage.getItem('septower.name') ?? '';
 $('join').addEventListener('submit', (e) => {
   e.preventDefault();
-  send({ t: 'join', room: $<HTMLInputElement>('room').value.trim().toUpperCase(), name: $<HTMLInputElement>('name').value });
+  const name = $<HTMLInputElement>('name').value;
+  const msg = buildJoin($<HTMLInputElement>('room').value, name);
+  if (!msg) { $('join-msg').textContent = 'sala de 4 letras e nome de 1 a 16 caracteres'; return; }
+  localStorage.setItem('septower.name', name.trim());
+  send(msg);
 });
 
-const render = () => { $('state').textContent = JSON.stringify({ seat, tick, room }, null, 2); };
+// ---- tela: escolher personagem ----
+const cards = new Map<string, HTMLButtonElement>();
+for (const c of ROSTER) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'card';
+  const ab = (label: string, a: { name: string; text: string }) =>
+    `<div class="ab"><b>${label}: ${a.name}.</b> ${a.text}</div>`;
+  b.innerHTML = `<div class="who">${c.name} <small>${c.role}</small></div><div class="title">${c.title}</div>`
+    + ab('Passiva', c.passive) + ab('Suprema', c.supreme) + ab('Deficiencia', c.deficiency)
+    + '<div class="taken" hidden>ja escolhido</div>';
+  b.addEventListener('click', () => send(buildPick(c.id)));
+  cards.set(c.id, b);
+  $('cards').append(b);
+}
+$('ready').addEventListener('click', () => send(buildReady(!mySeat(room, seatIndex)?.ready)));
 
-ws.addEventListener('open', () => {
-  const token = sessionStorage.getItem(TOKEN_KEY);
-  if (token) send({ t: 'resume', seatToken: token });
+function renderPick(): void {
+  const me = mySeat(room, seatIndex)!;
+  const taken = takenCharacters(room, seatIndex);
+  $('pick-room').textContent = `sala ${room!.code}`;
+  $('pick-me').textContent = me.name;
+  for (const [id, b] of cards) {
+    const isTaken = taken.has(id as never);
+    b.disabled = isTaken || me.ready;
+    b.classList.toggle('mine', me.character === id);
+    (b.querySelector('.taken') as HTMLElement).hidden = !isTaken;
+  }
+  const r = $<HTMLButtonElement>('ready');
+  r.disabled = !me.character;
+  r.classList.toggle('on', me.ready);
+  r.textContent = me.ready ? 'pronto! (tocar para cancelar)' : 'pronto';
+}
+
+// ---- tela: jogar ----
+const LABELS: Record<Action, string> = {
+  left: '◀', right: '▶', forward: '▲ frente', back: '▼ tras',
+  rotZp: '⟲ Z', rotZn: '⟳ Z', rotYp: '⟲ Y', rotYn: '⟳ Y', rotXp: '⟲ X', rotXn: '⟳ X',
+  soft: 'descer', hard: 'SOLTAR', hold0: 'hold', hold1: 'hold 2',
+};
+const MOVE_ORDER: Action[] = ['forward', 'back', 'left', 'right'];
+const ACT_ORDER: Action[] = ['rotZn', 'rotZp', 'hold0', 'rotYn', 'rotYp', 'hold1', 'rotXn', 'rotXp', 'soft', 'hard'];
+const edges = new Edges();
+let padKey = '';
+const buttons = new Map<Action, HTMLButtonElement>();
+
+function buildPad(): void {
+  const key = `${room!.config.difficulty}:${self?.holds.length ?? 1}`;
+  if (key === padKey) return;
+  releaseAll();
+  padKey = key;
+  edges.enabled = enabledActions(room!.config.difficulty, self?.holds.length ?? 1);
+  buttons.clear();
+  const fill = (el: HTMLElement, order: Action[]) => {
+    el.replaceChildren();
+    for (const a of order) {
+      if (!edges.enabled.has(a)) continue;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = LABELS[a];
+      b.dataset.action = a;
+      if (a === 'hard') b.className = 'hard';
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(a, 'touch'); });
+      const up = () => release(a, 'touch');
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+      b.addEventListener('lostpointercapture', up);
+      buttons.set(a, b);
+      el.append(b);
+    }
+  };
+  fill($('pad-move'), MOVE_ORDER);
+  fill($('pad-act'), ACT_ORDER);
+  // Soltar ocupa a linha toda quando a contagem deixa um buraco.
+  $('pad-act').querySelector('.hard')?.classList.toggle('wide', $('pad-act').children.length % 3 === 2);
+}
+
+function press(a: Action, src: string): void {
+  if (screenFor(room, seatIndex) !== 'play') return;
+  const { edge, cmd } = edges.press(a, src);
+  if (!edge) return;
+  buttons.get(a)?.classList.add('down');
+  if (cmd) send(buildCmd(cmd));
+  if (a === 'hard') buzz(20);
+}
+
+function release(a: Action, src: string): void {
+  const { edge, cmd } = edges.release(a, src);
+  if (!edge) return;
+  buttons.get(a)?.classList.remove('down');
+  if (cmd) send(buildCmd(cmd));
+}
+
+function releaseAll(): void {
+  for (const [a, src] of edges.held()) release(a, src);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.target instanceof HTMLInputElement) return;
+  const a = keyAction(e.code);
+  if (!a || screenFor(room, seatIndex) !== 'play') return;
+  e.preventDefault();
+  press(a, `key:${e.code}`);
 });
-ws.addEventListener('close', () => { $('state').textContent = 'desconectado'; });
-ws.addEventListener('message', (e) => {
-  const m = parseServerMsg(String(e.data));
-  if (!m) return;
-  if (m.t === 'seat') { seat = m.index; sessionStorage.setItem(TOKEN_KEY, m.seatToken); }
-  else if (m.t === 'room') room = m.state;
-  else if (m.t === 'self') tick = m.tick;
-  else if (m.t === 'error' && m.code === 'bad_token') sessionStorage.removeItem(TOKEN_KEY);
-  render();
+window.addEventListener('keyup', (e) => { const a = keyAction(e.code); if (a) release(a, `key:${e.code}`); });
+window.addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') releaseAll();
+  else keepAwake(screenFor(room, seatIndex) === 'play');
 });
+document.addEventListener('contextmenu', (e) => { if (screenFor(room, seatIndex) === 'play') e.preventDefault(); });
+
+// Gamepad API: le os controles a cada quadro so enquanto ha algum ligado.
+const padPrev = new Map<number, Set<Action>>();
+let padLoop = 0;
+function pollPads(): void {
+  padLoop = 0;
+  const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+  let any = false;
+  for (const p of pads) {
+    if (!p) continue;
+    any = true;
+    const next = padActions(p.buttons.map((b) => b.pressed), p.axes);
+    const { down, up } = diffActions(padPrev.get(p.index) ?? new Set(), next);
+    for (const a of up) release(a, `pad:${p.index}`);
+    for (const a of down) press(a, `pad:${p.index}`);
+    padPrev.set(p.index, next);
+  }
+  if (any) padLoop = requestAnimationFrame(pollPads);
+}
+window.addEventListener('gamepadconnected', () => { if (!padLoop) padLoop = requestAnimationFrame(pollPads); });
+window.addEventListener('gamepaddisconnected', (e) => {
+  for (const a of padPrev.get(e.gamepad.index) ?? []) release(a, `pad:${e.gamepad.index}`);
+  padPrev.delete(e.gamepad.index);
+});
+
+function renderStatus(): void {
+  const el = $('status');
+  if (!self) { el.textContent = 'esperando a arena...'; document.body.classList.remove('json-terminal'); return; }
+  const v = statusView(self);
+  const locks = lockReasons(self, PHYSICS.tickHz);
+  document.body.classList.toggle('locked', locks.length > 0);
+  document.body.classList.toggle('json-terminal', v.jsonTerminal);
+  if (v.jsonTerminal) {
+    el.textContent = JSON.stringify({
+      queue: v.queue, holds: v.holds, lives: v.lives ?? 'Infinity', height: Number(v.height.toFixed(1)),
+      locked: locks.map((l) => l.text), effects: v.effects,
+    }, null, 1);
+    return;
+  }
+  const piece = (k: string | null) => `<span class="piece">${k ?? '·'}</span>`;
+  const parts = [
+    `<span>fila ${v.queue.map(piece).join(' ')}</span>`,
+    `<span>hold ${v.holds.map(piece).join(' ')}</span>`,
+    `<span>vidas ${v.lives === null ? '∞' : v.lives}</span>`,
+    `<span>${v.height.toFixed(1)} m</span>`,
+  ];
+  for (const l of locks) parts.push(`<span class="lock" data-lock>${l.icon} ${l.text}</span>`);
+  if (v.finished) parts.push('<span class="lock">chegou!</span>');
+  if (v.eliminated) parts.push('<span class="lock">eliminado</span>');
+  for (const fx of v.effects) {
+    const e = effectView(fx);
+    if (!e.blocks) parts.push(`<span class="fx" data-effect="${fx}">${e.icon} ${e.text}</span>`);
+  }
+  el.innerHTML = parts.join('');
+}
+
+// ---- tela: resultado ----
+function renderResults(): void {
+  const ol = $('rows');
+  ol.replaceChildren();
+  for (const r of results?.rows ?? []) {
+    const li = document.createElement('li');
+    li.textContent = `${r.name}${r.bot ? ' (bot)' : ''} - ${r.height.toFixed(1)} m, perdeu ${r.lostBlocks}`;
+    if (r.matchIndex === results?.winner) li.className = 'win';
+    ol.append(li);
+  }
+}
+
+// ---- render ----
+let shown: Screen | null = null;
+function render(): void {
+  const screen = screenFor(room, seatIndex);
+  if (screen !== shown) {
+    for (const s of ['join', 'pick', 'wait', 'play', 'results'] as const) $(`s-${s}`).hidden = s !== screen;
+    if (shown === 'play') releaseAll();
+    keepAwake(screen === 'play');
+    shown = screen;
+  }
+  if (screen !== 'play') document.body.classList.remove('json-terminal');
+  if (screen === 'pick') renderPick();
+  else if (screen === 'play') { buildPad(); renderStatus(); }
+  else if (screen === 'results') renderResults();
+}
+
+render();
+connect();
