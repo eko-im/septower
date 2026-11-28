@@ -131,3 +131,39 @@ export function demoResults(snap: MatchSnapshot, room: RoomState, winner = 3): {
   });
   return { winner, rows };
 }
+
+/** Altura (m) da torre demo do lobby: baixa, para o palco caber na faixa de baixo da tela. */
+export const LOBBY_TOWER_M = 4;
+/** Ciclo (ticks) da torre demo: sobe faixa a faixa e recomeca. */
+const LOBBY_CYCLE = 1440;
+
+/**
+ * Torre demo do lobby (sem servidor e sem fisica): a pilha de `towerize` aparece faixa a faixa, com a peca
+ * da vez caindo em cima, uma vaga por pedestal aberto. Mostra a quem chega o que o jogo e.
+ * Sem efeitos, eventos e magia: so blocos. `characters` vem da sala (o boneco que o jogador escolheu).
+ * `still` (?freeze=1 e prefers-reduced-motion): torre inteira, parada.
+ */
+export function lobbyDemo(fixture: MatchSnapshot = FIXTURE): { shapes: BodyShape[]; snapshot(tick: number, characters: readonly (CharacterId | null)[], still: boolean): MatchSnapshot } {
+  const dm = towerize(fixture, LOBBY_TOWER_M);
+  const full = dm.snapshot(fixture.tick, false);
+  return {
+    shapes: dm.shapes,
+    snapshot(tick, characters, still) {
+      const n = Math.max(1, characters.length);
+      const seats: SeatSnapshot[] = Array.from({ length: n }, (_, i) => {
+        const src = full.seats[i % full.seats.length]!;
+        const moving = src.bodies[src.bodies.length - 1]!;
+        const stack = src.bodies.slice(0, -1).filter((b) => b.pos.y < LOBBY_TOWER_M);
+        const phase = still ? 1 : ((tick + i * 170) % LOBBY_CYCLE) / LOBBY_CYCLE;
+        const level = phase * (LOBBY_TOWER_M + 1);
+        const shown = stack.filter((b) => b.pos.y <= level);
+        const top = shown.length ? Math.max(...shown.map((b) => b.pos.y)) + 1 : 0;
+        // Peca da vez: cai 4 m ate o topo atual, a cada faixa.
+        const drop = still ? 0 : 4 * (1 - (level % 1));
+        const piece = { ...moving, pos: { ...moving.pos, y: top + 2 + drop } };
+        return { ...src, index: i, character: characters[i] ?? null, effects: [], height: top, bodies: [...shown, piece] };
+      });
+      return { tick, winner: null, events: [], seats };
+    },
+  };
+}
