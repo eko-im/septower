@@ -90,7 +90,7 @@ function connect(): void {
 function runDemo(which: string): void {
   const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
   const freeze = q.get('freeze') === '1';
-  if (freeze) { arena.beamMs = 1e9; hud.holdMs = 1e9; }
+  if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; }
   host = true;
   if (which === 'lobby') { applyRoom(demoRoom('lobby')); return; }
   applyRoom(demoRoom('playing'));
