@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,11 +58,11 @@ async function client(s: SeptowerServer) {
 }
 afterAll(async () => { for (const s of servers) await s.close(); });
 
-const httpGet = (port: number, path: string) => new Promise<{ status: number; body: string }>((ok, ko) => {
+const httpGet = (port: number, path: string) => new Promise<{ status: number; body: string; robots?: string }>((ok, ko) => {
   get({ host: '127.0.0.1', port, path }, (res) => {
     let body = '';
     res.on('data', (d) => { body += d; });
-    res.on('end', () => ok({ status: res.statusCode ?? 0, body }));
+    res.on('end', () => ok({ status: res.statusCode ?? 0, body, robots: res.headers['x-robots-tag'] as string | undefined }));
   }).on('error', ko);
 });
 
@@ -337,8 +337,23 @@ describe('servidor: limites e ciclo de vida', () => {
 
   it('HTTP: /healthz responde 200 ok (checagem do host em producao)', async () => {
     const s = await boot();
-    expect(await httpGet(s.port, '/healthz')).toEqual({ status: 200, body: 'ok\n' });
+    expect(await httpGet(s.port, '/healthz')).toMatchObject({ status: 200, body: 'ok\n' });
     expect((await httpGet(s.port, '/healthz?x=1')).status).toBe(200);
+  });
+
+  it('HTTP: robots.txt bloqueia tudo e toda resposta leva X-Robots-Tag noindex (audit r5 P1)', async () => {
+    const s = await boot();
+    expect(await httpGet(s.port, '/robots.txt')).toEqual({ status: 200, body: 'User-agent: *\nDisallow: /\n', robots: 'noindex, nofollow' });
+    for (const p of ['/arena/', '/play/', '/', '/healthz', '/outra', '/arena/nada.js']) {
+      expect((await httpGet(s.port, p)).robots, p).toBe('noindex, nofollow');
+    }
+  });
+
+  it('HTML de arena e controle carrega <meta name="robots" content="noindex,nofollow">', () => {
+    for (const app of ['arena', 'controller']) {
+      const html = readFileSync(new URL(`../../${app}/index.html`, import.meta.url), 'utf8');
+      expect(html, app).toMatch(/<head>[\s\S]*<meta name="robots" content="noindex,nofollow" \/>[\s\S]*<\/head>/);
+    }
   });
 
   it('teto de salas: create alem de maxRooms recebe server_full (review #3: DoS de CPU)', async () => {
