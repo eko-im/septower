@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { PIECE_CELLS, ROSTER, SUPREME, resolveModifiers, type CharacterId } from '../src/index.js';
 
 type Slot = 'passive' | 'supreme' | 'deficiency';
-/** Fonte de um numero do texto. `null` = nenhum valor no codigo sustenta o numero. */
-type Source = number | null;
+/** Fonte de um numero do texto: o valor que o codigo usa. */
+type Source = number;
 
 const m = resolveModifiers;
 /** "+15%" <-> 1.15 ; "30% mais rapido/lento" <-> 0.7. */
@@ -28,8 +28,8 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "Torre inclinada > 12 graus ganha amortecimento por 2 s."
     passive: [m('lauma').tiltGuard!.maxTiltDeg, m('lauma').tiltGuard!.seconds],
     // "Solda os 3 ultimos blocos ou trava a rotacao dos 2 lideres."
-    // A magia dark acerta 1 alvo (sim.ts dark 'lauma'); nenhum valor diz "2 lideres".
-    supreme: [SUPREME.lauma.weldCount, null],
+    // A magia dark acerta 1 alvo so (sim.ts dark 'lauma', fixo no codigo): o texto diz 2.
+    supreme: [SUPREME.lauma.weldCount, 1],
     // "Duas magias em < 8 s invertem esquerda/direita por 2 s."
     deficiency: [m('lauma').contextSwitch!.windowSeconds, m('lauma').contextSwitch!.seconds],
   },
@@ -134,9 +134,9 @@ describe('numeros dos textos de habilidade = valores do codigo', () => {
       const text = c[slot].text;
       const run = KNOWN_MISMATCH.has(key) ? it.fails : it;
       run(`${key}: "${text}"`, () => {
-        const sources = SOURCES[c.id][slot];
-        expect(sources, `${key}: numero sem fonte no codigo`).not.toContain(null);
-        expect(numbersIn(text)).toEqual(sources.map((s) => round(s!)));
+        const sources = SOURCES[c.id]?.[slot];
+        expect(sources, `${key}: sem fontes declaradas em SOURCES`).toBeDefined();
+        expect(numbersIn(text)).toEqual(sources!.map(round));
       });
     }
   }
