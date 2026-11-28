@@ -1,13 +1,13 @@
 // npm run playtest:sim -- [--seats=3,5,7] [--modes=RACE,SURVIVAL,PUZZLE] [--difficulties=INTERN,PLENO,STAFF]
-//   [--episodes=1,2] [--seeds=1] [--concurrency=3] [--max-seconds=240] [--no-cast] [--out=/tmp/sim-playtest]
+//   [--episodes=1,2,3,4] [--seeds=1] [--concurrency=3] [--max-seconds=240] [--no-cast] [--out=/tmp/sim-playtest]
 // Cada partida roda num processo filho (servidor proprio), para o p99 do tick de uma nao entrar na outra.
 // Concorrencia > 1 ainda divide CPU do host: o p99 so vale como numero limpo com --concurrency=1.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { DifficultyId, ModeId } from '@septower/shared';
-import { markdown, runKpis, winRatios } from './kpi.js';
+import { EPISODES, type DifficultyId, type EpisodeId, type ModeId } from '@septower/shared';
+import { markdown, runKpis, sessionKpis, winRatios } from './kpi.js';
 import { runSim, type SimOptions, type SimResult } from './sim.js';
 
 const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
@@ -27,9 +27,11 @@ let seed = 0;
 for (const s of list('seeds', '1').map(Number)) {
   for (const mode of list('modes', 'RACE,SURVIVAL,PUZZLE') as ModeId[]) {
     for (const difficulty of list('difficulties', 'INTERN,PLENO,STAFF') as DifficultyId[]) {
-      for (const episode of list('episodes', '1,2').map(Number) as (1 | 2)[]) {
+      for (const episode of list('episodes', Object.keys(EPISODES).join(',')).map(Number) as EpisodeId[]) {
         for (const seats of list('seats', '3,5,7').map(Number) as (3 | 5 | 7)[]) {
-          runs.push({ mode, difficulty, episode, seats, seed: 1000 * s + seed++, maxSeconds, ...(noCast ? { noCast } : {}) });
+          // Sessao = todos os episodios em serie com o mesmo modo, dificuldade e vagas (duracao: kpi.ts SESSION_DURATION).
+          const session = `${mode}/${difficulty}/${seats}p/s${s}${noCast ? '/nocast' : ''}`;
+          runs.push({ mode, difficulty, episode, seats, seed: 1000 * s + seed++, session, maxSeconds, ...(noCast ? { noCast } : {}) });
         }
       }
     }
@@ -67,7 +69,7 @@ await Promise.all(Array.from({ length: concurrency }, async () => {
 
 const outDir = arg('out', '/tmp/sim-playtest');
 mkdirSync(outDir, { recursive: true });
-const summary = { concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), runs: results.map((r) => ({ ...r, kpis: runKpis(r) })), winRatios: winRatios(results) };
+const summary = { concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), runs: results.map((r) => ({ ...r, kpis: runKpis(r) })), sessions: sessionKpis(results), winRatios: winRatios(results) };
 writeFileSync(join(outDir, 'sim-playtest.json'), JSON.stringify(summary, null, 1));
 const md = `# playtest simulado (bots com jeito de gente, NAO humanos)\n\nconcorrencia ${concurrency}, ${runs.length} partidas, ${summary.wallSeconds} s de parede\n\n${markdown(results)}\n`;
 writeFileSync(join(outDir, 'sim-playtest.md'), md);
