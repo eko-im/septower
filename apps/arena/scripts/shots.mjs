@@ -130,7 +130,7 @@ await scene('results', 'demo=results');
 // passarem pelo pixel-diff (match-7 tem os outros 7).
 await scene('match-7-vek', 'demo=match&theme=vek&cast=b');
 
-// TV HD 1280x720, sem golden novo: so medidas. Cubo >= 16 px, 7 nomes >= 28 px e o Iniciar do lobby inteiro na tela (#19).
+// TV HD 1280x720, sem golden novo: so medidas. Cubo >= 16 px, 7 nomes >= 28 px e o Iniciar do lobby alcancavel (#19).
 await page.setViewportSize({ width: 1280, height: 720 });
 await page.goto(`${base}?engine=webgl&quality=high&freeze=1&demo=match`);
 await page.waitForFunction(() => window.__arena && window.__arena.stats().cubes >= 0, null, { timeout: 120000 });
@@ -145,8 +145,11 @@ await page.waitForTimeout(1000);
 hd.start = await page.evaluate(() => {
   const b = document.querySelector('.lobby button.big');
   if (!b || b.hidden) return null;
+  // #19: o lobby rola (overflow-y: auto); o Iniciar tem de ficar inteiro na tela depois de rolar ate ele, sem nada por cima.
+  b.scrollIntoView({ block: 'nearest' });
   const r = b.getBoundingClientRect();
-  return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inView: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth };
+  const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inView: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && !!hit && b.contains(hit) };
 });
 report.scenes['match-7-720p'] = hd;
 if (hd.cubePx < 16) failures.push(`match-7 720p: cubo com ${hd.cubePx.toFixed(1)} px na tela (< 16)`);
