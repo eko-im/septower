@@ -196,9 +196,16 @@ try {
   await arenaPage.screenshot({ path: join(out, 'arena-match.png') });
 
   // Vigias de magia, ligados antes de qualquer lance.
-  const hitOnArena = arenaPage.waitForFunction(
-    (who: string) => [...document.querySelectorAll('.hud .seat.hit .hitby')].some((e) => e.textContent?.includes(who)),
-    'Nelcael', { timeout: MATCH_MS, polling: 50 }).then(() => true, () => false);
+  // HUD: um MutationObserver grava todo texto de "atingido por" que a arena escreveu. No swiftshader do CI
+  // um quadro pode levar mais que os 1,6 s do destaque; o observador nao perde o quadro que o mostrou.
+  await arenaPage.evaluate(() => {
+    const seen: string[] = ((window as any).__hitby = []);
+    new MutationObserver(() => {
+      for (const e of document.querySelectorAll('.hud .seat.hit .hitby')) if (e.textContent) seen.push(e.textContent);
+    }).observe(document.querySelector('.hud')!, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  const hitOnArena = arenaPage.waitForFunction((who: string) => ((window as any).__hitby as string[]).some((t) => t.includes(who)),
+    'Nelcael', { timeout: MATCH_MS, polling: 250 }).then(() => true, () => false);
   const target = phones.find((p) => p.character === TARGET)!;
   const lightPhone = phones.find((p) => p.character === LIGHT)!;
   const darkPhone = phones.find((p) => p.character === DARK)!;
@@ -294,6 +301,8 @@ try {
   const dark = evs.find((e) => e.type === 'hit' && e.side === 'dark' && e.from === matchOf.get(DARK) && e.to === matchOf.get(TARGET));
   check(!!light, `arena recebeu cast light de ${LIGHT}`);
   check(!!dark, `arena recebeu hit dark de ${DARK} em ${TARGET}`);
+  const frames = await arenaPage.evaluate(() => { const m = (window as any).__arena.meter; return { fps: m.fps(600), p95Ms: m.p95(600) }; });
+  log(`arena durante a partida: ${frames.fps.toFixed(1)} fps, p95 ${frames.p95Ms.toFixed(0)} ms por quadro`);
   check(await settle(hitOnArena), 'HUD da arena mostrou o raio de Nelcael na vaga alvo');
   check(await settle(corsOnTarget), `celular de ${TARGET} mostrou a trava CORS`);
   check(await settle(laserOnCaster), `celular de ${LIGHT} mostrou a linha-guia (light)`);
@@ -319,7 +328,7 @@ try {
   for (const s of screens) check(s.errors.length === 0, `${s.name}: sem erro de console/pagina${s.errors.length ? ` (${s.errors.join(' | ')})` : ''}`);
   writeFileSync(join(out, 'e2e-8screens.json'), JSON.stringify({
     goal: GOAL, matchSeconds: matchMs / 1000, totalSeconds: (Date.now() - t0) / 1000, drops, winner: winnerRow,
-    rows: res.rows, gl, events: Object.fromEntries(['cast', 'hit', 'blocked', 'land', 'lost', 'charge'].map((t) => [t, evs.filter((e) => e.type === t).length])),
+    rows: res.rows, gl, frames, events: Object.fromEntries(['cast', 'hit', 'blocked', 'land', 'lost', 'charge'].map((t) => [t, evs.filter((e) => e.type === t).length])),
   }, null, 2));
 } catch (e) {
   failures.push(String((e as Error).stack ?? e));
