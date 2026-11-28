@@ -2,6 +2,8 @@
 
 Jogo de empilhamento fisico 3D: 1 tela de arena + ate 7 celulares como controle.
 
+Agentes que trabalham aqui seguem [as regras de colaboração](docs/COLLABORATION.md).
+
 ## Jogar o duelo com dois celulares
 
 Com Node 22 ou superior, rode `npm ci` e `npm run duel`. Abra o endereço **Arena** do terminal no computador e escaneie **o mesmo QR** com a câmera dos dois celulares. Todos devem estar no mesmo Wi-Fi. Se o computador tiver VPN ou várias interfaces, selecione na arena o endereço do Wi-Fi antes de escanear. O link escrito continua disponível.
