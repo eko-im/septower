@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { ROSTER, type ServerMsg } from '@septower/shared';
+import { MODES, ROSTER, type ServerMsg } from '@septower/shared';
 import { startServer, type SeptowerServer, type ServerOptions } from '../src/server.js';
 
 type Msg = ServerMsg;
@@ -150,7 +150,7 @@ describe('servidor: sala com 1 arena + 7 controles', () => {
   it('self traz os alvos validos; magia dark fora deles volta bad_target (review r3 #6)', async () => {
     const self = await phones[2]!.next('self', undefined, 5000, phones[2]!.mark());
     expect(self.seat.targets).toEqual([0, 1, 3, 4, 5, 6]);
-    expect(self.seat.magic).toEqual({ charge: 0, progress: 0, cooldownTicks: 0, shield: false });
+    expect(self.seat.magic).toEqual({ charge: MODES.RACE.startCharges, progress: 0, cooldownTicks: 0, shield: false });
     const m = phones[2]!.mark();
     phones[2]!.send({ t: 'cmd', cmd: { t: 'magic', side: 'dark', target: 2 } });
     expect((await phones[2]!.next('error', undefined, 5000, m)).code).toBe('bad_target');

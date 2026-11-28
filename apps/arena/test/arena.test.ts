@@ -1,7 +1,7 @@
 // Logica pura da arena: arco, camera, interpolacao, snapshot -> instancias, efeitos e eventos.
 import { describe, expect, it } from 'vitest';
 import { EFFECT_IDS, type BodySnapshot, type GameEvent, type MatchSnapshot } from '@septower/shared/view';
-import { ARC_STEP_DEG, arcLayout, frameCamera } from '../src/layout.js';
+import { ARC_STEP_DEG, VIEW_SEAT_SPACING, arcLayout, frameCamera, type CameraFrame } from '../src/layout.js';
 import { SnapshotBuffer, nlerpQuat, tickAlpha } from '../src/interp.js';
 import { GROUP_OF, InstanceBatch, KIND_COLOR, STRESS_COLOR, collectStress, collectTints, fillInstances, indexBodies, isJump } from '../src/instances.js';
 import { effectVisual } from '../src/look.js';
@@ -35,13 +35,13 @@ function firstCubeOf(snap: MatchSnapshot, id: number, b: [InstanceBatch, Instanc
 }
 
 describe('arco dos pedestais', () => {
-  it('7 vagas: centro em x=0, vizinhos a seatSpacing, giro de 15 graus entre vizinhos, simetrico', () => {
+  it('7 vagas: centro em x=0, vizinhos a VIEW_SEAT_SPACING, giro de 15 graus entre vizinhos, simetrico', () => {
     const p = arcLayout(7);
     expect(p).toHaveLength(7);
     close(p[3]!.x, 0);
     close(p[3]!.z, 0);
     for (let i = 1; i < 7; i++) {
-      close(Math.hypot(p[i]!.x - p[i - 1]!.x, p[i]!.z - p[i - 1]!.z), PHYSICS.seatSpacing);
+      close(Math.hypot(p[i]!.x - p[i - 1]!.x, p[i]!.z - p[i - 1]!.z), VIEW_SEAT_SPACING);
       close(p[i - 1]!.yaw - p[i]!.yaw, (ARC_STEP_DEG * Math.PI) / 180);
       close(p[i]!.x, -p[6 - i]!.x);
     }
@@ -76,6 +76,48 @@ describe('arco dos pedestais', () => {
       }
     }
   });
+});
+
+/**
+ * Lado de 1 cubo (1 m em pe, no centro da vaga) em px de tela, no pior pedestal. Mesma projecao da
+ * FreeCamera do Babylon (setTarget com up = +y, fov vertical); bate com window.__arena.cubePx()
+ * medido no Chromium (17.2 a 17.5 px com o arco antigo de 14 m em 1080p).
+ */
+function minCubePx(places: ReturnType<typeof arcLayout>, f: CameraFrame, fovY: number, heightPx: number): number {
+  const fw = norm(sub(f.target, f.pos));
+  const right = norm(cross(fw, { x: 0, y: 1, z: 0 }));
+  const up = cross(right, fw);
+  const k = heightPx / 2 / Math.tan(fovY / 2);
+  const proj = (q: V3) => { const d = sub(q, f.pos); const z = dot(d, fw); return [(dot(d, right) / z) * k, (dot(d, up) / z) * k] as const; };
+  let min = Infinity;
+  for (const p of places) {
+    const a = proj({ x: p.x, y: 1, z: p.z }), b = proj({ x: p.x, y: 2, z: p.z });
+    min = Math.min(min, Math.hypot(a[0] - b[0], a[1] - b[1]));
+  }
+  return min;
+}
+type V3 = { x: number; y: number; z: number };
+const sub = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const dot = (a: V3, b: V3) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a: V3, b: V3): V3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const norm = (a: V3): V3 => { const l = Math.hypot(a.x, a.y, a.z); return { x: a.x / l, y: a.y / l, z: a.z / l }; };
+
+describe('leitura na TV (sofa a 3 m)', () => {
+  // Alvo do dono (issue #33, auditoria de jogabilidade): cubo >= 24 px em 1080p e >= 16 px em 720p.
+  for (const [w, h, minPx] of [[1920, 1080, 24], [1280, 720, 16]] as const) {
+    it(`${w}x${h}: menor cubo >= ${minPx} px com 1 a 7 vagas`, () => {
+      const fov = 0.62;
+      for (let n = 1; n <= 7; n++) {
+        for (const tallest of [0, 2, 12]) {
+          for (const goal of [null, 12]) {
+            const p = arcLayout(n);
+            const px = minCubePx(p, frameCamera(p, tallest, goal, fov, w / h), fov, h);
+            expect(px, `${n} vagas, torre ${tallest} m, meta ${goal}`).toBeGreaterThanOrEqual(minPx);
+          }
+        }
+      }
+    });
+  }
 });
 
 describe('interpolacao por tick', () => {

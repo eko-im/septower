@@ -119,7 +119,8 @@ await scene('lobby', 'demo=lobby');
 const match = await scene('match-7', 'demo=match');
 if (match.cubes < 300) failures.push(`match-7: so ${match.cubes} cubos desenhados`);
 if (match.names !== 7) failures.push(`match-7: ${match.names} nomes no HUD, esperado 7`);
-if (match.cubePx < 16) failures.push(`match-7: cubo com ${match.cubePx.toFixed(1)} px na tela (< 16)`);
+// Sofa a 3 m (issue #33): cubo >= 24 px em 1080p. 720p (>= 16 px) e conferido abaixo.
+if (match.cubePx < 24) failures.push(`match-7: cubo com ${match.cubePx.toFixed(1)} px na tela (< 24)`);
 if (match.nameFontPx < 28) failures.push(`match-7: nome com ${match.nameFontPx} px (< 28)`);
 const magic = await scene('magic-hit', 'demo=magic');
 // Fixture: 2 cast (pablo -> samuel, aurelio light) + 2 de demo.ts cueEvents (lauma, samuel light) = 4; o pool tem 3 raios.
@@ -128,6 +129,34 @@ await scene('results', 'demo=results');
 // Segunda escalacao: a fixture nao senta Suleiman, Emilson e Rogerio; aqui eles entram, para os 10 bonecos
 // passarem pelo pixel-diff (match-7 tem os outros 7).
 await scene('match-7-vek', 'demo=match&theme=vek&cast=b');
+
+// TV HD 1280x720, sem golden novo: so medidas. Cubo >= 16 px, 7 nomes >= 28 px e o Iniciar do lobby alcancavel (#19).
+await page.setViewportSize({ width: 1280, height: 720 });
+// quality=low: cubo e botao nao dependem do pos-processo, e o swiftshader do runner carrega bem mais rapido.
+await page.goto(`${base}?engine=webgl&quality=low&freeze=1&demo=match`, { timeout: 120000 });
+await page.waitForFunction(() => window.__arena && window.__arena.stats().cubes >= 0, null, { timeout: 120000 });
+await page.waitForTimeout(2500);
+const hd = await page.evaluate(() => {
+  const names = [...document.querySelectorAll('.hud .seat:not([hidden]) .name')];
+  return { cubePx: window.__arena.cubePx(), names: names.length, nameFontPx: names.length ? Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize))) : null };
+});
+await page.goto(`${base}?engine=webgl&quality=low&freeze=1&demo=lobby`, { timeout: 120000 });
+await page.waitForFunction(() => window.__arena, null, { timeout: 120000 });
+await page.waitForTimeout(1000);
+hd.start = await page.evaluate(() => {
+  const b = document.querySelector('.lobby button.big');
+  if (!b || b.hidden) return null;
+  // #19: o lobby rola (overflow-y: auto); o Iniciar tem de ficar inteiro na tela depois de rolar ate ele, sem nada por cima.
+  b.scrollIntoView({ block: 'nearest' });
+  const r = b.getBoundingClientRect();
+  const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inView: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && !!hit && b.contains(hit) };
+});
+report.scenes['match-7-720p'] = hd;
+if (hd.cubePx < 16) failures.push(`match-7 720p: cubo com ${hd.cubePx.toFixed(1)} px na tela (< 16)`);
+if (hd.names !== 7) failures.push(`match-7 720p: ${hd.names} nomes no HUD, esperado 7`);
+if (hd.nameFontPx < 28) failures.push(`match-7 720p: nome com ${hd.nameFontPx} px (< 28)`);
+if (!hd.start?.inView) failures.push(`lobby 720p: Iniciar fora da tela (${JSON.stringify(hd.start)})`);
 
 // Prova diferencial sem golden novo: cena e camera identicas, so a presenca de placementHint varia.
 // Checa o quadro inteiro e as quatro celulas do T girado (coordenadas da fixture, nao do renderer).
