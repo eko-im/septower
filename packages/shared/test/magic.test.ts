@@ -393,6 +393,22 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
+  it('Nelcael light (#59): viga sem nada da torre embaixo sai; com a torre de pe, fica', () => {
+    const m = make(['nelcael']);
+    landN(m, 0, 2);
+    charged(m, 0); light(m, 0);
+    const s = m.seats[0]!;
+    m.run(S); // 1 s com a torre embaixo: a viga segue
+    expect(s.bridge).not.toBeNull();
+    // A torre cai para o abismo (como no seed 99 do height.test): a viga ficava fixa no ar.
+    for (const b of s.landed) b.setTranslation({ x: s.originX, y: PHYSICS.killPlaneY - 5, z: 0 }, true);
+    m.step();
+    expect(s.landed.length).toBe(0);
+    expect(s.bridge).toBeNull();
+    expect(flag(m, 0, 'bridge')).toBeUndefined();
+    m.free();
+  });
+
   it('Nelcael light: viga fixa sobre o topo por 6 s; a peca pousa nela', () => {
     const landY = (cast: boolean) => {
       const m = make(['nelcael']);

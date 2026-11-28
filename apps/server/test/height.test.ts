@@ -9,14 +9,17 @@ const CAST: CharacterId[] = ['samuel', 'rogerio', 'nelcael', 'suleiman', 'lauma'
 
 describe('altura plausivel (r3 race fix)', () => {
   // STAFF so 30 s: com as torres de pe, o 3D custa ~7 ms por tick e o teste ficaria lento.
-  for (const [difficulty, seconds] of [['INTERN', 60], ['STAFF', 30]] as [DifficultyId, number][]) {
-    it(`${difficulty}, 7 bots com magia por ${seconds} s: altura <= celulas pousadas da vaga, todo tick`, async () => {
+  // #59: so a seed 99 passava. 6 e 14 achavam corpo de outra vaga apoiando a torre (0,109 m e
+  // 4,433 m acima das celulas no main 28925b4).
+  for (const [difficulty, seconds, seed] of [['INTERN', 60, 6], ['INTERN', 60, 14], ['INTERN', 60, 99], ['STAFF', 30, 99]] as [DifficultyId, number, number][]) {
+    it(`${difficulty} seed ${seed}, 7 bots com magia por ${seconds} s: altura <= celulas pousadas da vaga, todo tick`, async () => {
       await initPhysics();
-      const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty, episode: 1, theme: 'vek' });
+      const m = new Match({ seed, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty, episode: 1, theme: 'vek' });
       // Meta alta: ninguem termina, as torres crescem e tombam (onde um arremesso aparece).
       (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
       const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(1000 + i) }));
       let worst = { over: -Infinity, h: 0, cells: 0, tick: 0, seat: 0 };
+      let worstDx = 0;
       for (let t = 0; t < seconds * S; t++) {
         for (const b of bots) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);
         m.step();
@@ -25,11 +28,15 @@ describe('altura plausivel (r3 race fix)', () => {
           // (+ a viga do Nelcael, 1 m, que tambem fica no topo).
           const cells = s.landed.reduce((n, b) => n + m.cellCenters(b).length, 0) + (s.bridge ? 1 : 0);
           const h = m.towerHeight(s);
+          // Corpo pousado na faixa de outra vaga apoia a torre dela sem contar la: tem de sair como perdido.
+          for (const b of s.landed) worstDx = Math.max(worstDx, Math.abs(b.translation().x - s.originX));
           if (h - cells > worst.over) worst = { over: h - cells, h, cells, tick: m.tick, seat: s.index };
         }
       }
-      console.log(`${difficulty}: pior altura - celulas = ${worst.over.toFixed(2)} m (h ${worst.h.toFixed(1)}, celulas ${worst.cells}, tick ${worst.tick}, vaga ${worst.seat})`);
+      console.log(`${difficulty} seed ${seed}: maior |x - origem| pousado = ${worstDx.toFixed(2)} m`);
+      console.log(`${difficulty} seed ${seed}: pior altura - celulas = ${worst.over.toFixed(2)} m (h ${worst.h.toFixed(1)}, celulas ${worst.cells}, tick ${worst.tick}, vaga ${worst.seat})`);
       expect(worst.over).toBeLessThanOrEqual(0.05);
+      expect(worstDx).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
       m.free();
     }, 120_000);
   }
