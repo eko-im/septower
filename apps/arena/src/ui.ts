@@ -5,7 +5,7 @@ import { CHARACTER_COLOR, effectVisual } from './look.js';
 import { finishCountdown, HudFeedback } from './juice.js';
 import { DIFFICULTIES, EPISODES, MAX_SEATS, MODES, ROSTER, type EpisodeId, type ThemeId } from './shared.js';
 import type { SeatScreen } from './scene.js';
-import { finishHoldFor, type CueTracker } from './cues.js';
+import { finishHoldFor, secs, type CueTracker } from './cues.js';
 import qrcode from 'qrcode-generator';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -175,7 +175,7 @@ export class Hud {
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');
       const extra = finishHoldFor(s.character, 0);
-      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${String(extra).replace('.', ',')} s`] : [])];
+      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${secs(extra)}`] : [])];
       const signal = this.feedback.paint(i, now);
       const magic = signal?.magic;
       const charged = s.magic.charge >= 1;

@@ -4,6 +4,9 @@
 import { effectBase, type BodySnapshot, type CharacterId, type MatchSnapshot, type SeatSnapshot } from '@septower/shared/view';
 import { PHYSICS, resolveModifiers, SUPREME } from './shared.js';
 
+/** Segundos no HUD: virgula decimal e espaco nao separavel antes do "s" (o "s" nunca quebra sozinho). */
+export const secs = (s: number): string => `${String(s).replace('.', ',')}\u00a0s`;
+
 /**
  * Texto do supremo que nao liga flag (a metade com flag ja tem selo em effectVisual). null = a metade
  * liga flag, ou nao existe. Light aparece em quem lancou; dark em quem levou (so `hit`, nao `blocked`).
@@ -15,11 +18,11 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   frederico: { light: 'Repriorizou: vem viga I', dark: 'NFR: vem 2x2x2' },
   pablo: { light: `Auto-Layout: ${SUPREME.pablo.realignCount} realinhados`, dark: null },
   fernando: { light: null, dark: 'z-index: topo empurrado' },
-  samuel: { light: `ROLLBACK: -${SUPREME.samuel.rollbackSeconds} s`, dark: 'GC: congelado' },
+  samuel: { light: `ROLLBACK: -${secs(SUPREME.samuel.rollbackSeconds)}`, dark: 'GC: congelado' },
   nelcael: { light: null, dark: null },
   rogerio: { light: null, dark: null },
   aurelio: { light: null, dark: null },
-  rafael: { light: `Rodeio: torre domada ${SUPREME.rafael.rodeoSeconds} s`, dark: 'Laço: peça puxada pro meio' },
+  rafael: { light: `Rodeio: torre domada ${secs(SUPREME.rafael.rodeoSeconds)}`, dark: 'Laço: peça puxada pro meio' },
   rose: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.rose.darkPiece}` },
 };
 
@@ -28,7 +31,6 @@ export const CUE_MS = 2200;
 /** m/s: acima disto a peca ativa esta em hard drop (sim.ts: base 2, soft 6, hard 30 x hardDropMul). */
 export const HARD_FALL = 12;
 const pct = (mul: number): number => Math.round(Math.abs(mul - 1) * 100);
-const sec = (s: number): string => String(s).replace('.', ',');
 export const FLASH_MS = 600;
 
 interface SeatTrack {
@@ -134,7 +136,7 @@ export class CueTracker {
         const m = resolveModifiers(snap.seats[e.from]?.character ?? null);
         const t = this.track(e.from);
         t.lands++;
-        if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laço: bloco firme ${sec(m.lasso.seconds)} s`, now);
+        if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laço: bloco firme ${secs(m.lasso.seconds)}`, now);
         if (m.helpDesk && t.lands % m.helpDesk.every === 0) this.say(e.from, 'Help desk: telefone tocando', now);
         if (m.landFrictionMul !== 1) this.say(e.from, `Cálculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
       }
