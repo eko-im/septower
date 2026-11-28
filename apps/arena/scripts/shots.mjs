@@ -1,7 +1,7 @@
 // Screenshot + fps da arena em Chromium headless (WebGL2). Uso, depois de `npm run build -w @septower/arena`:
 //   PLAYWRIGHT=/caminho/node_modules/playwright node apps/arena/scripts/shots.mjs [--out DIR] [--update] [--fps 30]
-// Sem PLAYWRIGHT, tenta `import('playwright')`. O repo nao depende de Playwright (so o Babylon entra neste round),
-// entao isto roda fora do CI.
+// Sem PLAYWRIGHT, tenta `import('playwright')`. O repo nao depende de Playwright: o CI instala em /tmp e roda
+// isto com --fps 0 (pixel-diff sem medir fps, o runner nao tem GPU).
 // Falha (exit 1) se: uma cena difere da referencia em test/shots/ acima do limite, o raio da magia nao aparece,
 // ou o p95 de fps fica abaixo de 55.
 import { createServer } from 'node:http';
@@ -17,6 +17,12 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const out = resolve(opt('--out', join(tmpdir(), 'septower-shots')));
 const update = args.includes('--update');
+// --update grava a referencia e compara com ela mesma (diff 0): no CI isso seria um teste que nunca falha.
+// As referencias sao arquivos commitados; atualizar e passo manual fora do CI.
+if (update && process.env.CI) {
+  console.error('shots: --update recusado no CI (geraria e compararia no mesmo run); copie os PNG do artefato e commite');
+  process.exit(1);
+}
 const fpsSeconds = Number(opt('--fps', '30'));
 /** Fracao maxima de pixels diferentes (canal > 24/255) antes de reprovar. */
 // Medido: 2 execucoes seguidas no mesmo host dao 0 px de diferenca; 0,02% (~400 px) cabe ruido de driver
@@ -87,7 +93,8 @@ async function scene(name, query) {
     const nameFontPx = names.length ? Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize))) : null;
     return { ...window.__arena.stats(), beam: window.__arena.beam(), cubePx: window.__arena.cubePx(), nameFontPx, names: names.length };
   });
-  const png = await page.screenshot({ type: 'png' });
+  // Runner do CI (4 vCPU, swiftshader): o 1o quadro passou dos 30 s padrao do Playwright.
+  const png = await page.screenshot({ type: 'png', timeout: 120000 });
   writeFileSync(join(out, `${name}.png`), png);
   if (update) { mkdirSync(refDir, { recursive: true }); writeFileSync(join(refDir, `${name}.png`), png); }
   const d = update ? 0 : await diff(name, png);
