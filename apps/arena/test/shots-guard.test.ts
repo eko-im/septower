@@ -40,6 +40,16 @@ describe('pixel-diff da arena sem teatro', () => {
     expect(r.stderr).toMatch(/--update recusado no CI/);
   });
 
+  it('limites de leitura na TV nao afrouxam: cubo 24 px (1080p) e 16 px (720p), nome 28 px, Iniciar na tela', () => {
+    const src = readFileSync(shots, 'utf8');
+    expect(src).toMatch(/match\.cubePx < 24\)/);
+    expect(src).toMatch(/hd\.cubePx < 16\)/);
+    expect(src).toMatch(/match\.nameFontPx < 28\)/);
+    expect(src).toMatch(/hd\.nameFontPx < 28\)/);
+    expect(src).toMatch(/setViewportSize\(\{ width: 1280, height: 720 \}\)/);
+    expect(src).toMatch(/!hd\.start\?\.inView/);
+  });
+
   it('match-7 e match-7-vek (?cast=b) juntas sentam os 12 bonecos, Suleiman, Emilson, Rafael e Rose inclusive', () => {
     expect(readFileSync(shots, 'utf8')).toMatch(/scene\('match-7-vek', '[^']*cast=b/);
     const a = FIXTURE.seats.map((s) => s.character);

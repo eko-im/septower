@@ -2,7 +2,7 @@
 // Cada supremo tem 1 teste numerico por metade; cada um falha se o efeito sair do sim.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, initPhysics, MAGIC, PHYSICS, SUPREME,
+  Match, initPhysics, MAGIC, MODES, PHYSICS, SUPREME,
   type CharacterId, type Command, type MatchConfig,
 } from '../src/index.js';
 
@@ -40,8 +40,11 @@ describe('economia de magia (docs/0002 secao 3)', () => {
   it('1 carga a cada 8 pousos, maximo 1, recarga de 20 s sem contar pousos', () => {
     const m = make(['rogerio'], { mode: 'RACE' });
     // Meta alta: a torre agora fica de pe e chegaria aos 12 m antes de a recarga acabar.
-    (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
+    // Economia base (a de SURVIVAL/PUZZLE): a RACE tem a propria, testada abaixo.
+    const { startCharges, chargePerLand, magicCooldownSeconds } = MODES.SURVIVAL;
+    (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000, startCharges, chargePerLand, magicCooldownSeconds };
     const s = m.seats[0]!;
+    s.charge = startCharges;
     const events: string[] = [];
     const drop = () => { nextPiece(m, 0); events.push(...m.snapshot().events.map((e) => e.type)); };
     for (let i = 0; i < MAGIC.piecesPerCharge - 1; i++) drop();
@@ -58,6 +61,26 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     until(m, () => s.magicCooldown === 0);
     drop();
     expect(s.chargeProgress).toBe(1);
+    m.free();
+  });
+
+  it('RACE: comeca com 1 carga, enche em 4 pousos, recarga de 1 s (corrida de ~13 s, auditoria r4)', () => {
+    const R = MODES.RACE;
+    const m = make(['rogerio'], { mode: 'RACE' });
+    (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
+    const s = m.seats[0]!;
+    expect(s.charge).toBe(R.startCharges);
+    light(m, 0);
+    expect(m.snapshot().seats[0]!.magic).toMatchObject({ charge: 0, cooldownTicks: R.magicCooldownSeconds * S });
+    until(m, () => s.magicCooldown === 0);
+    const perCharge = Math.ceil(MAGIC.piecesPerCharge / R.chargePerLand);
+    for (let i = 0; i < perCharge - 1; i++) nextPiece(m, 0);
+    expect(s.charge).toBe(0);
+    nextPiece(m, 0);
+    expect(s.charge).toBe(1);
+    expect(R).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
+    expect([MODES.SURVIVAL, MODES.PUZZLE].map((x) => [x.startCharges, x.chargePerLand, x.magicCooldownSeconds]))
+      .toEqual([[0, 1, MAGIC.cooldownSeconds], [0, 1, MAGIC.cooldownSeconds]]);
     m.free();
   });
 
