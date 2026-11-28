@@ -185,7 +185,7 @@ export class Hud {
       charEl!.textContent = characterName(s.character);
       const lives = s.lives === null ? '' : `  ${'♥'.repeat(Math.max(0, s.lives))}`;
       statsEl!.textContent = s.eliminated ? 'eliminado' : s.finished ? 'chegou!' : `${s.height.toFixed(1)} m${lives}`;
-      badgeEl!.replaceChildren(...badges.map((t) => el('span', 'badge', t)));
+      badgeEl!.replaceChildren();
     });
     for (let i = n; i < this.boxes.length; i++) this.boxes[i]!.hidden = true;
     if (goal !== null && goalScreen?.visible) {
