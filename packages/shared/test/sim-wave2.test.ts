@@ -27,9 +27,10 @@ const eliminateSeat0 = (m: Match) => {
 
 /** Borda da celula mais distante da origem da vaga, em x. */
 const reach = (m: Match, seat: number) => {
-  const s = m.seats[seat]!;
-  const t = s.active!.body.translation();
-  return Math.max(...s.active!.cells.map(([cx]) => Math.abs(t.x + cx - s.originX) + 0.5));
+  const p = m.seats[seat]!.active;
+  if (!p) return 0; // sem peca ativa (pousou ou caiu) nada passa da faixa
+  const t = p.body.translation();
+  return Math.max(...p.cells.map(([cx]) => Math.abs(t.x + cx - m.seats[seat]!.originX) + 0.5));
 };
 
 describe('vaga eliminada (B1, C1)', () => {
@@ -90,21 +91,27 @@ describe('hard drop nao passa para a peca seguinte (CA-07)', () => {
 describe('faixa da peca ativa (N1)', () => {
   it('30 moves para a direita nao passam da faixa', () => {
     const m = make(2, { mode: 'RACE' });
+    let far = 0;
     for (let i = 0; i < 30; i++) {
       m.push(0, { t: 'move', dx: 1, dz: 0 });
       m.run(PHYSICS.inputCooldownTicks);
+      far = Math.max(far, reach(m, 0));
     }
-    expect(reach(m, 0)).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
+    expect(far).toBeGreaterThan(PHYSICS.seatSpacing / 2 - 1); // chegou na borda
+    expect(far).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
     m.free();
   });
 
   it('30 moves para a esquerda nao passam da faixa', () => {
     const m = make(2, { mode: 'RACE' });
+    let far = 0;
     for (let i = 0; i < 30; i++) {
       m.push(1, { t: 'move', dx: -1, dz: 0 });
       m.run(PHYSICS.inputCooldownTicks);
+      far = Math.max(far, reach(m, 1));
     }
-    expect(reach(m, 1)).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
+    expect(far).toBeGreaterThan(PHYSICS.seatSpacing / 2 - 1);
+    expect(far).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
     m.free();
   });
 });
