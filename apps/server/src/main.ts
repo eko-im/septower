@@ -15,6 +15,8 @@ const server = await startServer({
   ...(process.env.PUBLIC_URL ? { publicUrl: process.env.PUBLIC_URL } : {}),
   ...(dev ? { devGoalHeight: Number(dev) } : {}),
   ...(seed === undefined ? {} : { matchSeed: Number(seed) }),
+  // No Fly todo pedido passa pelo proxy, que poe o IP real em Fly-Client-IP (FLY_APP_NAME so existe la).
+  ...(process.env.FLY_APP_NAME ? { clientIpHeader: 'fly-client-ip' } : {}),
   staticDirs: { arena: `${apps}arena/dist`, play: `${apps}controller/dist` },
 });
 console.log(`septower: arena ${server.url}/arena/  controle ${server.url}/play/  ws ${server.url.replace('http', 'ws')}/ws`);
