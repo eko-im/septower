@@ -269,6 +269,7 @@ export class Match {
   private spawn(seat: SeatState, forced?: PieceKind): void {
     const kind = forced ?? this.nextKind(seat);
     seat.piecesSpawned++;
+    seat.hard = false; // CA-07: o hard drop e da peca que caiu; a nova (pouso, abismo, hold) nasce na queda normal
     const y = this.towerHeight(seat) + PHYSICS.spawnClearance;
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(seat.originX, y, 0),
@@ -368,6 +369,8 @@ export class Match {
         const dx = seat.fx.has('context-switch') ? -cmd.dx : cmd.dx;
         const t = p.body.translation();
         const next = { x: t.x + dx * PHYSICS.gridStep, y: t.y, z: t.z + dz * PHYSICS.gridStep };
+        // N1 (auditoria chat-90): a borda da faixa e parede, tambem para o z-index do Fernando.
+        if (!this.inLane(seat, p.cells, next)) { seat.cooldown = this.cooldownTicks(seat); return; }
         const free = this.canPlace(p.cells, next, p.body);
         if (free || seat.fx.has('z-index')) p.body.setTranslation(next, true);
         if (free && seat.fx.has('z-index')) seat.phaseClear = next;
@@ -384,7 +387,7 @@ export class Match {
           return;
         }
         const cells = rotateCells(p.cells, cmd.axis, cmd.dir);
-        if (this.canPlace(cells, p.body.translation(), p.body)) {
+        if (this.inLane(seat, cells, p.body.translation()) && this.canPlace(cells, p.body.translation(), p.body)) {
           p.cells = cells;
           this.buildColliders(p);
         }
@@ -392,6 +395,14 @@ export class Match {
         return;
       }
     }
+  }
+
+  /**
+   * Toda celula dentro da faixa da vaga (meio caminho ate o pedestal vizinho). N1: sem isso a peca
+   * ativa andava ate x=12, na faixa do vizinho, e mudava a torre dele.
+   */
+  private inLane(seat: SeatState, cells: readonly Cell[], pos: { x: number }): boolean {
+    return cells.every(([cx]) => Math.abs(pos.x + cx - seat.originX) + 0.5 <= PHYSICS.seatSpacing / 2);
   }
 
   /** Toque na espera nao some (auditoria r5 A1-A3): fica na fila da peca ate o proximo tick livre. */
@@ -465,7 +476,6 @@ export class Match {
       this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
     }
     seat.active = null;
-    seat.hard = false;
     this.spawn(seat);
   }
 
@@ -811,9 +821,18 @@ export class Match {
     this.events.push({ tick: this.tick, type: 'lost', from: seat.index });
     if (Number.isFinite(seat.lives)) {
       seat.lives--;
-      if (seat.lives <= 0) seat.eliminated = true;
+      if (seat.lives <= 0) this.eliminate(seat);
     }
     seat.penaltyPiecesLeft = seat.mods.lostBlockPenaltyPieces;
+  }
+
+  /** B1 (auditoria r5): vaga fora sai sem peca ativa (nada congelado no ar); o input dela o step descarta. */
+  private eliminate(seat: SeatState): void {
+    seat.eliminated = true;
+    if (seat.active) {
+      this.removeBody(seat.active.body);
+      seat.active = null;
+    }
   }
 
   /**
@@ -828,7 +847,8 @@ export class Match {
       if (t.y < PHYSICS.killPlaneY || Math.abs(t.x - seat.originX) > PHYSICS.seatSpacing / 2) {
         this.removeBody(b);
         seat.landed.splice(i, 1);
-        this.loseBlock(seat);
+        // C1: a torre da vaga fora segue no jogo; bloco dela que sai da faixa sai sem custo.
+        if (!seat.eliminated) this.loseBlock(seat);
       }
     }
     // A viga do Nelcael e fixa: sem nada da torre embaixo ela ficava no ar e segurava a pilha
@@ -858,7 +878,10 @@ export class Match {
     const dt = PHYSICS.dt;
     for (const seat of this.seats) this.tickFx(seat);
     for (const seat of this.seats) {
-      if (seat.finished || seat.eliminated) continue;
+      if (seat.finished || seat.eliminated) {
+        this.pending[seat.index]!.length = 0; // ninguem le: input de vaga fora nao acumula
+        continue;
+      }
       if (seat.lockedTicks > 0) seat.lockedTicks--;
       if (seat.magicCooldown > 0) seat.magicCooldown--;
       if (seat.cooldown > 0) seat.cooldown--;
@@ -876,7 +899,7 @@ export class Match {
           this.removeBody(p.body);
           seat.active = null;
           this.loseBlock(seat);
-          this.spawn(seat);
+          if (!seat.eliminated) this.spawn(seat);
         } else if (this.canPlace(p.cells, target, p.body)) {
           p.body.setNextKinematicTranslation(target);
         } else {
@@ -893,7 +916,7 @@ export class Match {
     this.recordHistory();
     this.world.step();
     // Depois do step: a altura e a chegada leem so corpos que ainda estao na faixa da vaga.
-    for (const seat of this.seats) if (!seat.finished && !seat.eliminated) this.dropLost(seat);
+    for (const seat of this.seats) if (!seat.finished) this.dropLost(seat);
     this.tick++;
     this.checkFinish();
   }

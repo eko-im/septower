@@ -6,7 +6,7 @@ import {
   Vector3, WebGPUEngine,
 } from '@babylonjs/core';
 import type { BodyShape, BodySnapshot, GameEventType, MatchSnapshot } from '@septower/shared/view';
-import { arcLayout, frameCamera, type SeatPlace } from './layout.js';
+import { arcLayout, frameCamera, type SeatPlace, type StageFrame } from './layout.js';
 import { SnapshotBuffer } from './interp.js';
 import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies } from './instances.js';
 import { PlacementGhost } from './placement.js';
@@ -518,7 +518,10 @@ export class Arena {
     // Camera: enquadra todas as vagas e sobe com a torre mais alta.
     let tallest = 0;
     if (next) for (const s of next.seats) tallest = Math.max(tallest, s.height);
-    const f = frameCamera(this.places, tallest, this.goal, this.camera.fov, this.engine.getAspectRatio(this.camera));
+    // Palco do lobby: camera parada (a torre demo cresce sem puxar o enquadramento) e sem meta.
+    const f = this.stage
+      ? frameCamera(this.places, 0, null, this.camera.fov, this.engine.getAspectRatio(this.camera), this.stage)
+      : frameCamera(this.places, tallest, this.goal, this.camera.fov, this.engine.getAspectRatio(this.camera));
     const k = this.camReady ? Math.min(1, this.engine.getDeltaTime() / 400) : 1;
     this.camReady = true;
     this.camPos.x += (f.pos.x - this.camPos.x) * k;
@@ -541,6 +544,8 @@ export class Arena {
   }
 
   quality: Quality = 'high';
+  /** Enquadramento de palco (lobby); null na partida. */
+  stage: StageFrame | null = null;
   /** Eventos recebidos por tipo (E2E e ?debug=1). */
   readonly seen: Record<GameEventType, number> = { cast: 0, hit: 0, blocked: 0, land: 0, lost: 0, charge: 0 };
 
