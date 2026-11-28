@@ -229,13 +229,14 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     expect(need('aurelio') - need(null)).toBe(1.5 * PHYSICS.tickHz);
   });
 
-  it('honestidade: todo efeito implemented.sim tem teste (aqui ou em roster-mechanics); ui so com sim', () => {
+  it('honestidade: todo efeito implemented.sim tem teste; ui so com sim', () => {
     const covered = new Set([
       'suleiman.passive', 'suleiman.deficiency', 'samuel.passive', 'frederico.passive', 'fernando.passive',
       'emilson.deficiency', 'nelcael.deficiency', 'rogerio.deficiency', 'aurelio.deficiency',
       // roster-mechanics.test.ts (round 2)
       'lauma.passive', 'pablo.passive', 'pablo.deficiency', 'nelcael.passive', 'frederico.deficiency',
       'samuel.deficiency', 'aurelio.passive',
+      'emilson.passive', // snapshot.test.ts: geometria do encaixe, troca no Hold e fisica inalterada
       // magic.test.ts (round 3): os 10 supremos, magia dark recebida e o escudo do Rogerio
       ...(['suleiman', 'lauma', 'emilson', 'frederico', 'pablo', 'fernando', 'samuel', 'nelcael', 'rogerio', 'aurelio'] as const)
         .map((id) => `${id}.supreme`),

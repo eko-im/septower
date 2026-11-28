@@ -2,14 +2,13 @@
 
 Status: aceito (2026-11-28). Secoes 1 e 2 no codigo desde o round 2; secoes 3 a 7 no codigo desde o round 3.
 
-Fecha os pontos 16, 17, 18 e 19 do review do plano. O ponto 14 (validar `target`) fica para o round 3, junto com o comando de magia que ainda nao existe.
+O servidor valida `target` no comando de magia; o cliente só escolhe entre os alvos anunciados.
 
 ## 1. `implemented` virou `{ sim, ui }`
 
 - `sim: true` so quando o efeito muda fisica, controle ou estado do `Match` e existe teste que falha sem ele (prova de mutacao no PR).
-- `ui: true` so quando um cliente desenha o efeito. Todos ficam `false` ate o round 3.
-- O teste de honestidade (`packages/shared/test/sim.test.ts`) confere os dois campos.
-- Hoje: 29 de 30 efeitos com `sim: true`, 0 com `ui: true`. Falta so a sombra do Emilson (cortada, secao 5).
+- `ui: true` só quando um cliente desenha o efeito. O teste de honestidade do elenco e as provas da arena verificam o contrato em `packages/shared/test/sim.test.ts` e `apps/arena/test/roster-ui.test.ts`.
+- O corte do round 3 deixou o Copiloto Heurístico de fora. A decisão da seção 5 o inclui sem uma busca por tick.
 
 ## 2. Definicoes dos efeitos mecanicos (round 2)
 
@@ -70,7 +69,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 ## 5. Cortes e versoes simples (review #18)
 
 - **ROLLBACK 3 s (Samuel)**: sem `world.takeSnapshot()`. Versao simples: o sim guarda 3 s de pose (posicao e giro) dos corpos pousados do Samuel; o supremo teleporta os corpos que ainda existem para a pose de 3 s atras, com velocidade zero. Bloco perdido nao volta e vida nao volta.
-- **Sombra da melhor posicao (Emilson passivo)**: cortada no round 3. Mesmo a queda reta custa ate ~100 consultas por tick e e so desenho; o cliente pode calcular a sombra da queda reta com os corpos do snapshot. Fica `sim: false`.
+- **Copiloto Heurístico (Emilson passivo, #28)**: quando Emilson recebe uma peça, inclusive por Hold, o servidor usa o mesmo avaliador de encaixe do bot para sugerir coluna, altura e orientação. A arena desenha essa sombra, sem criar corpo físico, mover a peça ou executar o comando pelo jogador. É a recomendação para o tabuleiro no momento da troca, não uma promessa de que uma torre em movimento continuará naquele lugar. Não há raycast nem busca de encaixe a cada quadro ou tick.
 - **Armadilhas (Rogerio passivo)**: armadilhas nao existem e nao entram. Troca: **Mitigacao de Risco** = 1 escudo por partida que anula a primeira magia `dark` recebida.
 - **Juntas (soldar, ponte)**: so as duas da tabela acima. Gelatina vira atrito baixo, nao corpo mole.
 

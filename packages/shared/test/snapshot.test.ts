@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { Match, initPhysics, PHYSICS, type MatchConfig } from '../src/index.js';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { Match, initPhysics, PHYSICS, PIECE_CELLS, bestPlacement, placerCommand, rotateCells, type MatchConfig, type PlacerBot } from '../src/index.js';
+
+vi.mock('../src/bot.js', { spy: true }); // conta as chamadas sem substituir a busca real
 
 beforeAll(async () => { await initPhysics(); });
 
@@ -59,6 +61,126 @@ describe('snapshot (review #2, #15, #25, #26)', () => {
     const ids = new Set(m.snapshot().seats[0]!.bodies.map((b) => b.id));
     expect(m.allShapes().every((s) => ids.has(s.id))).toBe(true);
     m.free();
+  });
+});
+
+describe('Emilson: Copiloto Heuristico', () => {
+  it('3D: mostra o O deitado no pedestal local, sem girar a peca nem enviar o plano privado', () => {
+    const searches = vi.mocked(bestPlacement);
+    searches.mockClear();
+    const m = new Match(cfg({ difficulty: 'STAFF', seats: [{ character: null }, { character: 'emilson' }] }));
+    const s = m.seats[1]!;
+    const bot: PlacerBot = { matchIndex: 1, paceTicks: 90 };
+    const first = m.snapshot(false).seats[1]!.placementHint;
+    expect(first).toBeDefined();
+    m.run(PHYSICS.inputCooldownTicks);
+    m.snapshot(false);
+    placerCommand(m, bot);
+    expect(bot.plan).toBe(first);
+    expect(searches).toHaveBeenCalledTimes(1);
+    s.holds[0] = 'O';
+    m.push(1, { t: 'hold', slot: 0 });
+    m.step();
+    const [other, emilson] = m.snapshot().seats;
+    expect(other).not.toHaveProperty('placementHint');
+    const hint = emilson!.placementHint!;
+    expect(searches).toHaveBeenCalledTimes(2);
+    const plan = bestPlacement(m, s)!;
+    let cells = [...PIECE_CELLS.O];
+    for (const cmd of plan.path) {
+      if (cmd.t !== 'rotate') throw new Error('o caminho de orientacao deve conter apenas giros');
+      cells = rotateCells(cells, cmd.axis, cmd.dir);
+    }
+    expect(plan.path.length).toBeGreaterThan(0);
+    expect(hint).toStrictEqual({ x: plan.x, y: plan.y, z: plan.z, cells });
+    for (const [x, y, z] of hint.cells) {
+      expect(Math.abs(hint.x + x) + 0.5).toBeLessThanOrEqual(PHYSICS.pedestalHalfWidth);
+      expect(Math.abs(hint.z + z) + 0.5).toBeLessThanOrEqual(PHYSICS.pedestalHalfDepth3D);
+      expect(hint.y + y).toBe(0.5);
+    }
+    expect(s.active!.cells).toEqual(PIECE_CELLS.O);
+    placerCommand(m, bot);
+    expect(bot.plan).toBe(hint);
+    expect(hint).not.toBe(first);
+    m.free();
+  });
+
+  it('2,5D: recalcula no Hold sobre a torre, nao nos ticks ou snapshots da mesma peca', () => {
+    const m = new Match(cfg({ seats: [{ character: 'emilson' }] }));
+    const s = m.seats[0]!;
+    const original = s.active!.kind;
+    s.forcedNext = 'I';
+    m.push(0, { t: 'hold', slot: 0 });
+    m.step();
+    expect(s.holds[0]).toBe(original);
+    expect(m.snapshot().seats[0]!.placementHint).toStrictEqual({ x: -0.5, y: 0.5, z: 0, cells: PIECE_CELLS.I });
+    // O I cobre as quatro colunas: qualquer encaixe da proxima peca precisa toca-lo.
+    m.push(0, { t: 'move', dx: -1, dz: 0 });
+    m.push(0, { t: 'hard' });
+    for (let t = 0; t < PHYSICS.tickHz && !s.landed.length; t++) m.step();
+    expect(s.landed).toHaveLength(1);
+    const cached = m.snapshot().seats[0]!.placementHint!;
+    const bottom = (h: typeof cached) => h.y + Math.min(...h.cells.map((c) => c[1])) - 0.5;
+    expect(bottom(cached)).toBeCloseTo(m.towerHeight(s), 1);
+    const plate = s.landed[0]!;
+    const pos = plate.translation();
+    plate.setTranslation({ x: pos.x, y: pos.y + 2, z: pos.z }, true);
+    m.step();
+    const top = m.towerHeight(s);
+    expect(top - bottom(cached)).toBeGreaterThan(1);
+    expect(m.snapshot(false).seats[0]!.placementHint).toBe(cached);
+    m.push(0, { t: 'hold', slot: 0 });
+    m.step();
+    const swapped = m.snapshot().seats[0]!.placementHint!;
+    expect(s.active!.kind).toBe(original);
+    expect(swapped).not.toBe(cached);
+    expect(bottom(swapped)).toBeCloseTo(top, 3);
+    m.free();
+  });
+
+  it('omite a dica sem encaixe, em vaga eliminada/finalizada ou com vencedor', () => {
+    const m = new Match(cfg({ seats: [{ character: 'emilson' }] }));
+    const s = m.seats[0]!;
+    const view = () => m.snapshot(false).seats[0]!;
+    expect(view().placementHint).toBeDefined();
+    s.finished = true;
+    expect(view()).not.toHaveProperty('placementHint');
+    s.finished = false;
+    s.eliminated = true;
+    expect(view()).not.toHaveProperty('placementHint');
+    s.eliminated = false;
+    m.winner = 0;
+    expect(view()).not.toHaveProperty('placementHint');
+    m.winner = null;
+    s.holds[0] = 'NFR8'; // duas colunas em z nao cabem no pedestal 2,5D
+    m.push(0, { t: 'hold', slot: 0 });
+    m.step();
+    expect(s.active!.kind).toBe('NFR8');
+    expect(view()).not.toHaveProperty('placementHint');
+    m.free();
+  });
+
+  it('mesma seed e inputs: poses, formas, colisores e pouso identicos ao controle sem Copiloto', () => {
+    const play = (character: 'emilson' | null) => {
+      const m = new Match(cfg({ seats: [{ character }] }));
+      const frame = () => ({ pose: m.fingerprint(), colliders: m.world.colliders.len(), shapes: m.shapes() });
+      const frames = [frame()];
+      m.push(0, { t: 'move', dx: 1, dz: 0 });
+      m.run(PHYSICS.inputCooldownTicks);
+      frames.push(frame());
+      m.push(0, { t: 'rotate', axis: 'z', dir: 1 });
+      m.step();
+      frames.push(frame());
+      m.push(0, { t: 'hold', slot: 0 });
+      m.push(0, { t: 'hard' });
+      m.run(40);
+      frames.push(frame());
+      expect(m.seats[0]!.landed).toHaveLength(1);
+      const events = m.snapshot().events;
+      m.free();
+      return { frames, events };
+    };
+    expect(play('emilson')).toEqual(play(null));
   });
 });
 

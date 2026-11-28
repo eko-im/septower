@@ -2,6 +2,7 @@ import { PHYSICS } from './constants.js';
 import { rotateCells, type Axis, type Cell } from './pieces.js';
 import type { Command } from './protocol.js';
 import type { Match, SeatState } from './sim.js';
+import type { PlacementHint } from './view.js';
 
 /**
  * Bot de encaixe (r3 race fix): escolhe giro e coluna como um jogador que mira, em vez de
@@ -53,11 +54,7 @@ function heightMap(match: Match, seat: SeatState, xs: number[], zs: number[]): n
   return top;
 }
 
-export interface Placement {
-  cells: Cell[];
-  /** Origem da peca relativa a origem da vaga. */
-  x: number;
-  z: number;
+export interface Placement extends PlacementHint {
   path: Command[];
   score: number;
 }
@@ -110,7 +107,7 @@ export function bestPlacement(match: Match, seat: SeatState): Placement | null {
           }
         }
         const score = 4 * holes + 2 * unsupported + bump + 0.5 * max + 0.1 * sum + 0.01 * o.path.length;
-        if (!best || score < best.score - 1e-9) best = { cells: o.cells, x: ox, z: oz, path: o.path, score };
+        if (!best || score < best.score - 1e-9) best = { cells: o.cells, x: ox, y, z: oz, path: o.path, score };
       }
     }
   }
@@ -124,11 +121,11 @@ export interface PlacerBot {
   matchIndex: number;
   /** Ticks minimos entre uma peca nascer e o hard drop (ritmo do bot). */
   paceTicks: number;
-  /** Interno: peca planejada (contagem de pecas da vaga) e o alvo. */
-  piece?: number;
+  /** A instancia muda tambem no Hold, que nao incrementa piecesSpawned. */
+  piece?: SeatState['active'];
   bornTick?: number;
   sent?: number;
-  plan?: Placement | null;
+  plan?: PlacementHint | null;
 }
 
 /**
@@ -139,11 +136,11 @@ export function placerCommand(match: Match, bot: PlacerBot): Command | null {
   const seat = match.seats[bot.matchIndex]!;
   const p = seat.active;
   if (!p || seat.finished || seat.eliminated || seat.hard) return null;
-  if (bot.piece !== seat.piecesSpawned) {
-    bot.piece = seat.piecesSpawned;
+  if (bot.piece !== p) {
+    bot.piece = p;
     bot.bornTick = match.tick;
     bot.sent = 0;
-    bot.plan = bestPlacement(match, seat);
+    bot.plan = p.placementHint === undefined ? bestPlacement(match, seat) : p.placementHint;
   }
   if (seat.cooldown > 0 || seat.lockedTicks > 0) return null;
   // Giro ou passo recusado (parede, efeito de magia): desiste do alvo e solta onde esta.
