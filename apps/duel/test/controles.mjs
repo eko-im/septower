@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { startServer } from '../src/server.ts';
 
-const { chromium, devices } = await import(process.env.PLAYWRIGHT ?? 'playwright');
+const pw = await import(process.env.PLAYWRIGHT ?? 'playwright');
+const { chromium, devices } = pw.chromium ? pw : pw.default;
 const out = process.env.OUT ?? 'screens';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
