@@ -195,7 +195,7 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     expect(need('aurelio') - need(null)).toBe(1.5 * PHYSICS.tickHz);
   });
 
-  it('honestidade: todo efeito implemented.sim tem teste (aqui ou em roster-mechanics); ui ainda nao existe', () => {
+  it('honestidade: todo efeito implemented.sim tem teste (aqui ou em roster-mechanics); ui so com sim', () => {
     const covered = new Set([
       'suleiman.passive', 'suleiman.deficiency', 'samuel.passive', 'frederico.passive', 'fernando.passive',
       'emilson.deficiency', 'nelcael.deficiency', 'rogerio.deficiency', 'aurelio.deficiency',
@@ -211,7 +211,7 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
       (['passive', 'supreme', 'deficiency'] as const).filter((k) => c[k].implemented[field]).map((k) => `${c.id}.${k}`),
     ));
     expect(claimed('sim')).toEqual(covered);
-    // Nenhum cliente desenha efeito ainda (round 3).
-    expect(claimed('ui')).toEqual(new Set());
+    // ui: prova por efeito em apps/arena/test/roster-ui.test.ts. ui sem sim nao existe.
+    for (const k of claimed('ui')) expect(claimed('sim').has(k), k).toBe(true);
   });
 });
