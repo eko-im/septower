@@ -26,7 +26,8 @@ import { magicView, statusView } from '../../controller/src/messages.js';
 
 type Slot = 'passive' | 'supreme' | 'deficiency';
 /** Desenhos da arena que nao vem de flag: ver src/cues.ts. */
-type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra';
+type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra' | 'lasso' | 'help-desk' | 'firm-hand' | 'slow-hard';
+const CUES: readonly Cue[] = ['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra', 'lasso', 'help-desk', 'firm-hand', 'slow-hard'];
 /** EffectBase = case no switch do desenho; o resto = campo do snapshot ou regra do elenco que a tela desenha. */
 type Draws = EffectBase | 'queue' | 'holds' | 'shield' | 'locked' | 'placement-hint' | Cue | `trait:${TraitId}` | `spell:${'light' | 'dark'}`;
 interface Proof { on: 'arena' | 'controller'; draws: Draws }
@@ -90,6 +91,16 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     passive: [seen('blocos instaveis marcados em todas as torres', ...both('stress'))],
     supreme: [seen('light: Quality Gate', ...both('quality-gate')), seen('dark: gelatina no alvo', ...both('jelly'))],
     deficiency: [felt('+1,5 s de estabilidade na chegada', A('finish-extra'), C('trait:finishHoldExtra'))],
+  },
+  rafael: {
+    passive: [felt('a cada 4 pousos, bloco amortecido 1,5 s', A('lasso'), C('trait:lasso'))],
+    supreme: [felt('light: rodeio amortece a torre 3 s', A('spell:light')), seen('dark: peca do alvo puxada pro meio (teleporte)', A('spell:dark'), A('teleport'))],
+    deficiency: [seen('a cada 10 pousos, comandos travados 0,8 s', A('help-desk'), C('locked'))],
+  },
+  rose: {
+    passive: [felt('+25% de atrito no pouso', A('firm-hand'), C('trait:landFrictionMul'))],
+    supreme: [seen('light: +1 escudo', A('spell:light'), A('shield'), C('shield')), seen('dark: proxima peca do alvo vira S (forcedNext)', A('spell:dark'))],
+    deficiency: [felt('hard drop 30% mais lento', A('slow-hard'), C('trait:hardDropMul'))],
   },
 };
 
@@ -171,6 +182,29 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       return n === 2 && seen.join() === 'false,false,true,true,false';
     }
     case 'finish-extra': return finishHoldFor(who, 3) > finishHoldFor(null, 3);
+    case 'lasso': case 'help-desk': case 'firm-hand': {
+      // Texto depois do pouso numero n (eventos `land`), e so para quem tem o efeito.
+      const part = { lasso: 'Laco', 'help-desk': 'Help desk', 'firm-hand': 'Calculo estrutural' }[cue];
+      const m = resolveModifiers(who);
+      const every = cue === 'lasso' ? m.lasso?.every : cue === 'help-desk' ? m.helpDesk?.every : 1;
+      if (!every) return false;
+      // Relogio parado em 0: o texto dito em qualquer pouso fica. Tracker novo por contagem: so o pouso n diz.
+      const fresh = (c: CharacterId, n: number) => {
+        const t = new CueTracker();
+        for (let i = 1; i <= n; i++) t.push(snapOf(i, [seatOf(0, c, [body(i)]), RIVAL()], [{ tick: i, type: 'land', from: 0 }]), 0);
+        return has(t.texts(0, 0), part);
+      };
+      return fresh(who, every) && (every === 1 || !fresh(who, every - 1)) && !fresh('lauma', every);
+    }
+    case 'slow-hard': {
+      // Peca ativa caindo 30 m/s (hard drop) entre 2 snapshots: texto; 3 m/s (queda normal): nada.
+      const fall = (c: CharacterId, dy: number) => {
+        const at = (y: number): BodySnapshot => ({ ...body(7), pos: { x: 0, y, z: 0 } });
+        const t = run(snapOf(4, [seatOf(0, c, [body(1), at(20)]), RIVAL()]), snapOf(8, [seatOf(0, c, [body(1), at(20 - dy)]), RIVAL()]));
+        return has(t.texts(0, 33), 'Acabamento impecavel');
+      };
+      return fall(who, 1) && !fall(who, 0.1) && !fall('lauma', 1);
+    }
     default: {
       const never: never = cue;
       return never;
@@ -211,7 +245,7 @@ function renders(p: Proof, who: CharacterId): boolean {
     const t = run(snapOf(2, [seatOf(0, who, [body(1)]), RIVAL()], [ev]));
     return has(t.texts(side === 'light' ? 0 : 1, 33), text);
   }
-  if (['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra'].includes(p.draws)) return p.on === 'arena' && rendersCue(p.draws as Cue, who);
+  if ((CUES as readonly string[]).includes(p.draws)) return p.on === 'arena' && rendersCue(p.draws as Cue, who);
   if (p.on === 'arena') {
     const v = effectVisual(p.draws as EffectBase) as unknown;
     if (typeof v !== 'object' || v === null) return false; // case removido: o default devolve o proprio id
@@ -229,9 +263,10 @@ const SLOTS: readonly Slot[] = ['passive', 'supreme', 'deficiency'];
 const rows = ROSTER.flatMap((c) => SLOTS.map((slot) => ({ key: `${c.id}.${slot}`, who: c.id, ability: c[slot], sides: UI_PROOF[c.id][slot] })));
 
 describe('implemented.ui so com desenho', () => {
-  it('toda linha do elenco tem prova declarada (30 efeitos)', () => {
-    expect(rows).toHaveLength(30);
-    expect(rows.filter((r) => r.ability.implemented.sim && r.ability.implemented.ui)).toHaveLength(30);
+  it('toda linha do elenco tem prova declarada (3 efeitos por personagem, todos com sim e ui)', () => {
+    expect(rows).toHaveLength(ROSTER.length * 3);
+    expect(Object.keys(UI_PROOF).sort()).toEqual(ROSTER.map((c) => c.id).sort());
+    expect(rows.filter((r) => r.ability.implemented.sim && r.ability.implemented.ui)).toHaveLength(ROSTER.length * 3);
     for (const r of rows) expect(r.sides.length, r.key).toBeGreaterThan(0);
   });
 

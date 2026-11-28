@@ -28,6 +28,8 @@ const selfSnap = (extra = {}) => ({
   finished: false, eliminated: false, lockedTicks: 0, effects: [],
   magic: { charge: 0, progress: 3, cooldownTicks: 0, shield: false }, targets: [1, 2], ...extra,
 });
+// Ids do elenco lidos do SSOT (roster.ts): a contagem de cartas segue o elenco, sem numero fixo.
+const ROSTER_IDS = [...readFileSync(fileURLToPath(new URL('../../../packages/shared/src/roster.ts', import.meta.url)), 'utf8').matchAll(/^ {4}id: '(\w+)'/gm)].map((m) => m[1]);
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url)), 'utf8'));
 
 const failures = [];
@@ -80,7 +82,7 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.ctx.close();
 }
 
-// 2. Escolher: 10 personagens, Lauma tomada; reload retoma a mesma vaga pela seatToken.
+// 2. Escolher: todos os personagens do elenco, Lauma tomada; reload retoma a mesma vaga pela seatToken.
 {
   const reply = (m, ws) => {
     if (m.t === 'join' || m.t === 'resume') {
@@ -93,7 +95,11 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.page.fill('#name', 'Ana');
   await s.page.click('button[type=submit]');
   await s.page.waitForSelector('#s-pick:not([hidden])');
-  check(await s.page.locator('.card').count() === 10, 'pick: 10 cartas');
+  check(await s.page.locator('.card').count() === ROSTER_IDS.length, `pick: ${ROSTER_IDS.length} cartas`);
+  for (const [who, ability] of [['Rafael', 'Laco Certeiro'], ['Rose', 'Planta Aprovada']]) {
+    check(await s.page.locator('.card', { hasText: who }).filter({ hasText: ability }).count() === 1, `pick: carta de ${who} com ${ability}`);
+  }
+  check(await s.page.locator('.card .flavor', { hasText: 'Mooosher' }).count() === 1, 'pick: linha de sabor no card (Fernando)');
   check(await s.page.locator('.card', { hasText: 'Lauma' }).isDisabled(), 'pick: Lauma tomada e desligada');
   check(await s.page.locator('#ready').isDisabled(), 'pick: pronto desligado sem personagem');
   await s.shot('2-pick.png');
