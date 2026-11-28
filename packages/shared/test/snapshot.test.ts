@@ -69,7 +69,9 @@ describe('mapa de formas (review #20)', () => {
     m.step();
     expect(m.trackedBodies).toBe(1);
     for (let i = 0; i < 40; i++) { m.push(0, { t: 'move', dx: 1, dz: 0 }); m.run(PHYSICS.inputCooldownTicks); }
-    while (s.lostBlocks === 0) m.step();
+    // Teto de ticks: um laco sincrono sem limite trava a suite (o timeout do Vitest nao o interrompe).
+    for (let t = 0; t < PHYSICS.tickHz * 300 && s.lostBlocks === 0; t++) m.step();
+    expect(s.lostBlocks).toBeGreaterThan(0);
     expect(m.trackedBodies).toBe(s.landed.length + (s.active ? 1 : 0));
     const ids = m.snapshot().seats[0]!.bodies.map((b) => b.id);
     expect(new Set(ids).size).toBe(ids.length);

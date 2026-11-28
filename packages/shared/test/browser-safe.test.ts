@@ -13,6 +13,7 @@ describe('exports para o navegador (review #8)', () => {
   });
 
   it('controle: "." carrega o Rapier (o mock acima pega)', async () => {
-    await expect(import('@septower/shared')).rejects.toThrow(/error when mock/);
+    // O Vitest embrulha o erro da fabrica; a causa prova que foi o NOSSO mock do Rapier.
+    await expect(import('@septower/shared')).rejects.toMatchObject({ cause: { message: 'Rapier carregado' } });
   });
 });
