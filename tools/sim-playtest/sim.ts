@@ -61,7 +61,8 @@ export interface SimResult {
   comebacks: number;
   /** Hit dark no lider seguido de troca de lider em ate 5 s. */
   leadChangingHits: number;
-  latencyMs: { n: number; p50: number; p99: number };
+  /** Latencia so dos passos confirmados (TV mostrou o deslocamento). `expired`: sem confirmacao em 500 ms ou peca trocou (parede, colisao, pouso), fora do p99. */
+  latencyMs: { n: number; expired: number; p50: number; p99: number };
   tickP99Ms: number;
   /** p50, max e amostras do tick no servidor (janela do server.stats). */
   tick: { p50: number; max: number; samples: number };
@@ -277,6 +278,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     // Latencia: comando de passo -> primeiro snapshot da TV com a peca deslocada.
     const pending: { seat: number; id: number; x0: number; z0: number; t0: number }[] = [];
     const lat: number[] = [];
+    let latExpired = 0;
     for (let i = 0; i < o.seats; i++) {
       const c = new Client(port);
       clients.push(c);
@@ -317,7 +319,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       for (let i = pending.length - 1; i >= 0; i--) {
         const pe = pending[i]!;
         const a = tv.active(pe.seat);
-        if (!a || a.id !== pe.id || now - pe.t0 > 500) { pending.splice(i, 1); continue; }
+        if (!a || a.id !== pe.id || now - pe.t0 > 500) { latExpired++; pending.splice(i, 1); continue; }
         if (Math.abs(a.pos.x - pe.x0) > 0.25 || Math.abs(a.pos.z - pe.z0) > 0.25) { lat.push(now - pe.t0); pending.splice(i, 1); }
       }
       const span = prev ? snap.tick - prev.tick : 4;
@@ -385,7 +387,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       raceFinishS: raceFinishTick === null ? null : +((raceFinishTick - t0Tick.v) / HZ).toFixed(1),
       winner, winnerCharacter: winner === null ? null : (snap?.seats[winner]?.character ?? null),
       seats, leadChanges, comebacks, leadChangingHits,
-      latencyMs: { n: lat.length, p50: q(lat, 0.5), p99: q(lat, 0.99) },
+      latencyMs: { n: lat.length, expired: latExpired, p50: q(lat, 0.5), p99: q(lat, 0.99) },
       tickP99Ms: +st.tickP99Ms.toFixed(3), tick: { p50: +st.tickP50Ms.toFixed(3), max: +st.tickMaxMs.toFixed(1), samples: st.tickSamples }, errors, exceptions, snapshots,
     };
   } finally {
