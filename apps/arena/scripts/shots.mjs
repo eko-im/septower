@@ -17,6 +17,12 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const out = resolve(opt('--out', join(tmpdir(), 'septower-shots')));
 const update = args.includes('--update');
+// --update grava a referencia e compara com ela mesma (diff 0): no CI isso seria um teste que nunca falha.
+// As referencias sao arquivos commitados; atualizar e passo manual fora do CI.
+if (update && process.env.CI) {
+  console.error('shots: --update recusado no CI (geraria e compararia no mesmo run); copie os PNG do artefato e commite');
+  process.exit(1);
+}
 const fpsSeconds = Number(opt('--fps', '30'));
 /** Fracao maxima de pixels diferentes (canal > 24/255) antes de reprovar. */
 // Medido: 2 execucoes seguidas no mesmo host dao 0 px de diferenca; 0,02% (~400 px) cabe ruido de driver
