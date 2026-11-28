@@ -804,6 +804,44 @@ export class Match {
     seat.penaltyPiecesLeft = seat.mods.lostBlockPenaltyPieces;
   }
 
+  /**
+   * Corpo pousado abaixo do abismo, ou fora da faixa da vaga (meio caminho ate o pedestal
+   * vizinho), caiu da torre: sai como perdido. #59: sem a faixa, um bloco arremessado pousava
+   * na torre vizinha, apoiava a torre dela e seguia contando altura aqui.
+   */
+  private dropLost(seat: SeatState): void {
+    for (let i = seat.landed.length - 1; i >= 0; i--) {
+      const b = seat.landed[i]!;
+      const t = b.translation();
+      if (t.y < PHYSICS.killPlaneY || Math.abs(t.x - seat.originX) > PHYSICS.seatSpacing / 2) {
+        this.removeBody(b);
+        seat.landed.splice(i, 1);
+        this.loseBlock(seat);
+      }
+    }
+    // A viga do Nelcael e fixa: sem nada da torre embaixo ela ficava no ar e segurava a pilha
+    // de cima (#59, seed 99: viga a 9,46 m sobre um so andar no chao). Sem apoio, a viga sai.
+    const bridge = seat.bridge;
+    if (bridge && !this.bridgeSupported(seat, bridge)) {
+      this.removeBody(bridge);
+      seat.bridge = null;
+      seat.fx.delete('bridge');
+    }
+  }
+
+  /** Alguma celula pousada da vaga (ou o pedestal) encosta embaixo de alguma celula da viga. */
+  private bridgeSupported(seat: SeatState, bridge: RAPIER.RigidBody): boolean {
+    const beam = this.cellCenters(bridge);
+    const bottom = bridge.translation().y - 0.5;
+    if (bottom <= 0.25) return true;
+    for (const b of seat.landed) {
+      for (const c of this.cellCenters(b)) {
+        if (c.y < bridge.translation().y && c.y + 0.5 >= bottom - 0.25 && beam.some((k) => Math.abs(k.x - c.x) < 1)) return true;
+      }
+    }
+    return false;
+  }
+
   step(): void {
     const dt = PHYSICS.dt;
     for (const seat of this.seats) this.tickFx(seat);
@@ -833,14 +871,6 @@ export class Match {
         }
       }
 
-      for (let i = seat.landed.length - 1; i >= 0; i--) {
-        const b = seat.landed[i]!;
-        if (b.translation().y < PHYSICS.killPlaneY) {
-          this.removeBody(b);
-          seat.landed.splice(i, 1);
-          this.loseBlock(seat);
-        }
-      }
       this.tiltGuard(seat);
       this.tremor(seat);
       this.steady(seat);
@@ -849,6 +879,8 @@ export class Match {
     this.trackStress();
     this.recordHistory();
     this.world.step();
+    // Depois do step: a altura e a chegada leem so corpos que ainda estao na faixa da vaga.
+    for (const seat of this.seats) if (!seat.finished && !seat.eliminated) this.dropLost(seat);
     this.tick++;
     this.checkFinish();
   }
