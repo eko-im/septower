@@ -141,6 +141,17 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
       for (const y of [-0.08, -0.36]) k.ball(o, 'matte', hex, 0.32, [0.52 * Math.sin(a), y, 0.5 * Math.cos(a) - 0.06]);
     }
   }
+  if (style === 'long-curls') {
+    // Cachos longos: cachos no alto e cascata dos lados e atras ate abaixo do ombro.
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      k.ball(o, 'matte', hex, 0.3, [0.42 * Math.sin(a), 0.36 + 0.06 * Math.cos(a * 2), 0.42 * Math.cos(a) - 0.1]);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (0.45 + (i / 8) * 1.1);
+      for (const y of [-0.08, -0.36, -0.64, -0.92]) k.ball(o, 'matte', hex, 0.32, [0.54 * Math.sin(a), y, 0.5 * Math.cos(a) - 0.08]);
+    }
+  }
   if (style === 'curly') {
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
@@ -481,6 +492,56 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.cyl(o, 'matte', '#2a2a30', 0.18, 0.07, 0.07, [H.x, H.y + 0.1, H.z + 0.12]);
       k.box(o, 'matte', '#d92b2b', [0.34, 0.1, 0.22], [H.x, H.y - 0.02, H.z + 0.12]);
       k.box(o, 'glow', s.glow, [0.3, 0.02, 0.18], [H.x, H.y - 0.08, H.z + 0.12], undefined, 2);
+      return;
+    }
+    case 'cap': {
+      // Bone escuro: copa sobre a cabeca e aba para a frente.
+      const o = { prop: id, part: 'head' as const };
+      k.ball(o, 'matte', '#22252b', 1.12, [0, 0.14, -0.02], [1, 0.8, 1], 0.5);
+      k.box(o, 'matte', '#22252b', [0.7, 0.04, 0.42], [0, 0.18, 0.62], [-0.12, 0, 0]);
+      return;
+    }
+    case 'pendant': {
+      // Cordao fino no pescoco com um pingente pequeno no peito.
+      const o = { prop: id, part: 'body' as const };
+      k.ring(o, 'metal', '#c9ccd2', 0.5, 0.015, [0, 1.16, 0.08], [0.35, 0, 0]);
+      k.ball(o, 'metal', '#c9ccd2', 0.07, [0, 1.0, torsoZ + 0.01]);
+      return;
+    }
+    case 'lasso': {
+      // Laco de vaqueiro enrolado na mao direita.
+      const o = { prop: id, part: 'armR' as const };
+      for (let i = 0; i < 3; i++) k.ring(o, 'matte', '#c8a46a', 0.36 - i * 0.04, 0.03, [H.x + 0.02 * i, H.y - 0.02 * i, H.z + 0.12], [HALF_PI, 0, 0.2]);
+      k.cyl(o, 'matte', '#c8a46a', 0.4, 0.03, 0.03, [H.x + 0.1, H.y - 0.25, H.z + 0.12], [0, 0, 0.3]);
+      return;
+    }
+    case 'sunglasses': {
+      // Oculos escuros: lentes pretas cobrindo os olhos, ponte e hastes.
+      const o = { prop: id, part: 'head' as const };
+      for (const sg of [-1, 1]) {
+        k.ball(o, 'matte', '#101014', 0.26, [sg * 0.19, -0.01, 0.5], [1.15, 0.85, 0.3]);
+        k.box(o, 'matte', '#101014', [0.025, 0.025, 0.42], [sg * 0.34, 0.01, 0.3], [0, sg * 0.35, 0]);
+      }
+      k.box(o, 'matte', '#101014', [0.1, 0.025, 0.025], [0, 0.02, 0.54]);
+      return;
+    }
+    case 'red-lipstick': {
+      // Batom vermelho por cima do sorriso.
+      const o = { prop: id, part: 'head' as const };
+      k.ball(o, 'matte', '#d0182a', 0.15, [0, -0.2, 0.5], [1, 0.45, 0.4]);
+      return;
+    }
+    case 'gold-necklaces': {
+      // Dois colares dourados no pescoco.
+      const o = { prop: id, part: 'body' as const };
+      k.ring(o, 'metal', '#e6c35a', 0.5, 0.025, [0, 1.17, 0.08], [0.35, 0, 0]);
+      k.ring(o, 'metal', '#e6c35a', 0.58, 0.025, [0, 1.1, 0.1], [0.45, 0, 0]);
+      return;
+    }
+    case 'gold-rings': {
+      // Aneis dourados na mao esquerda.
+      const o = { prop: id, part: 'armL' as const };
+      for (const dx of [-0.04, 0.04]) k.ring(o, 'metal', '#e6c35a', 0.09, 0.025, [H.x + dx, H.y - 0.06, H.z * 0.3 + 0.07], [HALF_PI, 0, 0]);
       return;
     }
     default: {

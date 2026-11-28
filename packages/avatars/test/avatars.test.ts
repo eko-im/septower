@@ -1,10 +1,10 @@
-// Os 10 bonequinhos montam sem erro no NullEngine (sem GPU), cada um com silhueta, cor e acessorios proprios.
+// Cada personagem do elenco monta no NullEngine (sem GPU), com sua silhueta, cor e acessórios.
 import { assert, describe, expect, test } from 'vitest';
 import { Mesh, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { ROSTER } from '../../shared/src/roster.js';
 import { CHARACTER_COLOR } from '../../../apps/arena/src/look.js';
 import { AVATARS, KNIT_STRIPES, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
-import { avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
+import { RIG, avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
 import { AvatarCrew, HIPS } from '../src/crew.js';
 import { FLINCH_SECONDS, moodOf, poseAt } from '../src/pose.js';
 import { portraitSvg, portraitUrl } from '../src/portrait.js';
@@ -260,8 +260,43 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
     expect(arm('lauma')).toBeGreaterThan(2);
   });
 
-  test('so o elenco tem boneco: ninguem fora dos 10', () => {
-    expect(Object.keys(AVATARS)).toHaveLength(10);
+  test('Rafael: bone escuro, barba escura com fios grisalhos, camiseta oliva, pingente fino, laco de vaqueiro', () => {
+    for (const p of ['cap', 'short-beard', 'grey-flecks', 'pendant', 'lasso']) both('rafael', p);
+    expect(lum(AVATARS.rafael.beard!), 'barba escura').toBeLessThan(0.2);
+    const [r, g, b] = rgb(AVATARS.rafael.top);
+    expect(g > r && r > b && g < 0.6, 'oliva').toBe(true);
+    // O bone fica no alto da cabeca e a aba sai para a frente do rosto.
+    const cap = buildAvatar(scene, 'rafael', mats).props.get('cap')![0]!;
+    cap.refreshBoundingInfo();
+    const bb = cap.getBoundingInfo().boundingBox;
+    expect(bb.maximum.y, 'copa acima da cabeca').toBeGreaterThan(RIG.headR);
+    expect(bb.maximum.z, 'aba na frente').toBeGreaterThan(RIG.headR + 0.2);
+  });
+
+  test('Rose: cachos loiros longos, oculos escuros, batom vermelho, colares e aneis dourados', () => {
+    for (const p of ['sunglasses', 'red-lipstick', 'gold-necklaces', 'gold-rings']) both('rose', p);
+    expect(AVATARS.rose.hairStyle).toBe('long-curls');
+    hairIn('rose', 'long-curls');
+    expect(lum(AVATARS.rose.hair), 'cabelo loiro').toBeGreaterThan(0.6);
+    expect(portraitSvg('rose'), 'batom vermelho').toMatch(/data-prop="red-lipstick"><path[^>]*stroke="#d0182a"/);
+    // Cachos longos descem abaixo do ombro no 3D (y < -0,8 ao lado do rosto); os cachos da Lauma param antes.
+    const low = (id: 'rose' | 'lauma') => {
+      const pos = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:head:matte`)!.getVerticesData('position')!;
+      let n = 0;
+      for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.4 && pos[i + 1]! < -0.8) n++;
+      return n;
+    };
+    expect(low('rose')).toBeGreaterThan(20);
+    expect(low('lauma')).toBe(0);
+    // Lentes escuras cobrem os olhos (os olhos ficam atras da lente).
+    const sun = buildAvatar(scene, 'rose', mats).props.get('sunglasses')![0]!;
+    const col = sun.getVerticesData('color')!;
+    expect(Math.max(col[0]!, col[1]!, col[2]!), 'lente escura').toBeLessThan(0.1);
+  });
+
+  test('so o elenco tem boneco: ninguem fora dos 12', () => {
+    expect(Object.keys(AVATARS)).toHaveLength(ids.length);
+    expect(ids).toHaveLength(12);
   });
 
   test('Suleiman: o PC existe em 3D e não encobre a xícara nem o pires no retrato', () => {
