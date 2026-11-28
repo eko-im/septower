@@ -14,6 +14,10 @@ function hairSvg(style: HairStyle, c: string, skin: string): string {
   if (style === 'bun') out += `<circle cx="${cx}" cy="${cy - r - 4}" r="8" fill="${c}"/>`;
   if (style === 'spiky') for (let i = 0; i < 5; i++) { const x = cx - 18 + i * 9; out += `<path d="M${x - 5} ${cy - r + 8} L${x} ${cy - r - 8} L${x + 5} ${cy - r + 8}Z" fill="${c}"/>`; }
   if (style === 'swoop') out += `<path d="M${cx - 10} ${cy - r + 2} Q${cx + 22} ${cy - r - 4} ${cx + 24} ${cy - 6} Q${cx + 8} ${cy - 16} ${cx - 10} ${cy - r + 2}Z" fill="${c}"/>`;
+  if (style === 'curly-bob') {
+    for (let i = 0; i < 6; i++) out += `<circle data-hair="curly-bob" cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
+    for (const sg of [-1, 1]) for (let i = 0; i < 4; i++) out += `<circle data-hair="curly-bob" cx="${cx + sg * (r + 1 - (i % 2) * 2)}" cy="${cy - 10 + i * 9}" r="6.5" fill="${c}"/>`;
+  }
   if (style === 'curly') for (let i = 0; i < 6; i++) out += `<circle cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
   // Cabelo volumoso: cachos grandes em arco por cima e dos lados (nao cobrem os olhos).
   if (style === 'afro') for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.1125); out += `<circle data-hair="afro" cx="${(cx + (r + 3) * Math.cos(a)).toFixed(1)}" cy="${(cy - 4 + (r + 3) * Math.sin(a)).toFixed(1)}" r="9" fill="${c}"/>`; }

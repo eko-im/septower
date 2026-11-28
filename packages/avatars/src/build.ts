@@ -117,6 +117,17 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
     }
   }
   if (style === 'swoop') k.ball(o, 'matte', hex, 0.5, [0.16, 0.38, 0.28], [1.4, 0.5, 0.8], 1, [0, 0, -0.35]);
+  if (style === 'curly-bob') {
+    // Cachos ate o ombro: cachos no alto, dos lados e atras, descendo ate a altura do queixo.
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      k.ball(o, 'matte', hex, 0.3, [0.42 * Math.sin(a), 0.36 + 0.06 * Math.cos(a * 2), 0.42 * Math.cos(a) - 0.1]);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (0.45 + (i / 8) * 1.1);
+      for (const y of [-0.08, -0.36]) k.ball(o, 'matte', hex, 0.32, [0.52 * Math.sin(a), y, 0.5 * Math.cos(a) - 0.06]);
+    }
+  }
   if (style === 'curly') {
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;

@@ -5,7 +5,7 @@ import { ROSTER } from '../../shared/src/roster.js';
 import { CHARACTER_COLOR } from '../../../apps/arena/src/look.js';
 import { AVATARS, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
 import { avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
-import { AvatarCrew } from '../src/crew.js';
+import { AvatarCrew, HIPS } from '../src/crew.js';
 import { FLINCH_SECONDS, moodOf, poseAt } from '../src/pose.js';
 import { portraitSvg, portraitUrl } from '../src/portrait.js';
 
@@ -211,6 +211,35 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
     expect(AVATARS.pablo.hairStyle).toBe('curly');
     const l = lum(AVATARS.pablo.hair);
     expect(l > 0.3 && l < 0.6, 'castanho claro').toBe(true);
+  });
+
+  test('Lauma: cachos escuros ate o ombro, oculos finos, camiseta oliva, maos na cintura parada', () => {
+    both('lauma', 'thin-glasses');
+    expect(AVATARS.lauma.hairStyle).toBe('curly-bob');
+    hairIn('lauma', 'curly-bob');
+    expect(portraitSvg('lauma').match(/data-hair="curly-bob"/g), 'cachos no alto e dos lados').toHaveLength(14);
+    expect(lum(AVATARS.lauma.hair), 'cabelo escuro').toBeLessThan(0.2);
+    const [r, g, b] = rgb(AVATARS.lauma.top);
+    expect(g > r && r > b && g < 0.6, 'oliva').toBe(true);
+    // Cachos descem ate o queixo no 3D: vertices ao lado do rosto (|x| > 0,6) abaixo da boca; cachos curtos nao tem.
+    const side = (id: 'lauma' | 'nelcael') => {
+      const pos = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:head:matte`)!.getVerticesData('position')!;
+      let n = 0;
+      for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.6 && pos[i + 1]! < -0.3) n++;
+      return n;
+    };
+    expect(side('lauma')).toBeGreaterThan(20);
+    expect(side('nelcael')).toBe(0);
+    expect(AVATARS.lauma.idle).toBe('hands-on-hips');
+    const s2 = world();
+    const crew = new AvatarCrew(s2);
+    crew.setCharacters(['lauma', 'nelcael']);
+    crew.update([{ x: 0, z: 0, yaw: 0 }, { x: 14, z: 0, yaw: 0 }], 0, true);
+    const arm = (id: string) => s2.getTransformNodeByName(`${id}:armR`)!.rotation.z;
+    expect(arm('lauma') - arm('nelcael')).toBeGreaterThan(HIPS - 0.15); // a respiracao muda um pouco por vaga
+    crew.setWinner(0);
+    crew.update([{ x: 0, z: 0, yaw: 0 }, { x: 14, z: 0, yaw: 0 }], 10, true);
+    expect(arm('lauma')).toBeGreaterThan(2);
   });
 
   test('so o elenco tem boneco: ninguem fora dos 10', () => {

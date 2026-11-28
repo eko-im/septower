@@ -10,7 +10,7 @@ export const TOY_SKIN = '#f3c9a4';
 /** Faixa dos tons de pele de vinil (luminancia 0..1): nem branco de papel, nem escuro demais para ler na TV. */
 export const SKIN_RANGE = { min: 0.55, max: 0.85 } as const;
 
-export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads';
+export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads' | 'curly-bob';
 
 /** Acessorios. O nome vira o nome da malha (`<id>:prop:<nome>`), o teste confere que cada um existe. */
 export type PropId =
@@ -48,6 +48,8 @@ export interface AvatarSpec {
   /** Proporcao do corpo: largura e altura do tronco (1 = padrao). */
   build: { width: number; height: number };
   props: readonly PropId[];
+  /** Pose parado propria (sem o campo: bracos soltos). */
+  idle?: 'hands-on-hips';
   /** Uma linha: o que o boneco veste (texto do elenco). */
   look: string;
 }
@@ -61,9 +63,10 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     look: 'careca, oculos pretos grossos, cavanhaque grisalho, terno escuro, aura dourada de KPI, xicara de espresso, PC bege antigo',
   },
   lauma: {
-    top: '#2b6fd6', bottom: '#27324a', hair: '#7a3b2a', hairStyle: 'bun', skin: TOY_SKIN, accent: '#3fb6ff', glow: '#7fe3ff',
-    build: { width: 0.95, height: 1 }, props: ['headset-left', 'headset-right', 'holo-tablet'],
-    look: 'headset duplo, tablet holografico',
+    // Traco real: cabelo escuro cacheado nos ombros, oculos finos de metal, camiseta verde-oliva, maos na cintura.
+    top: '#6b7a3a', bottom: '#2f4a6e', hair: '#2a1c14', hairStyle: 'curly-bob', skin: TOY_SKIN, accent: '#3fb6ff', glow: '#7fe3ff',
+    build: { width: 0.95, height: 1 }, props: ['headset-left', 'headset-right', 'holo-tablet', 'thin-glasses'], idle: 'hands-on-hips',
+    look: 'cachos escuros nos ombros, oculos finos, camiseta oliva, headset duplo, tablet holografico',
   },
   emilson: {
     // Traco real: oculos finos retangulares, cabelo escuro curto, barba com fios grisalhos, camisa clara.
