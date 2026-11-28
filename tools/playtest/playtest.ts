@@ -189,14 +189,21 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
   const onExc = (e: unknown) => { exceptions.push(String((e as Error)?.stack ?? e).slice(0, 300)); };
   process.on('uncaughtException', onExc);
   process.on('unhandledRejection', onExc);
+  // Tudo que abre aqui fecha no finally: se um waitFor estoura no lobby, nada fica pendurado (servidor, sockets, listeners).
+  let server: SeptowerServer | undefined;
+  let poll: ReturnType<typeof setInterval> | undefined;
+  const clients: Client[] = [];
+  const humans: HumanBot[] = [];
+  let obs: PerformanceObserver | undefined;
+  try {
 
   const gcs: { start: number; dur: number; kind: number }[] = [];
-  const obs = new PerformanceObserver((list) => {
+  obs = new PerformanceObserver((list) => {
     for (const e of list.getEntries()) gcs.push({ start: e.startTime, dur: e.duration, kind: (e as unknown as { detail?: { kind?: number } }).detail?.kind ?? -1 });
   });
   obs.observe({ entryTypes: ['gc'] });
 
-  const server = existing ?? await startServer({
+  server = existing ?? await startServer({
     port: 0, host: '127.0.0.1', publicUrl: 'http://playtest.local', staticDirs: { arena: '.', play: '.' },
     ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
   });
@@ -207,7 +214,9 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
   const errors: Record<string, number> = {};
   const countErr = (who: string) => (m: Msg) => { if (m.t === 'error') errors[`${who}:${m.code}`] = (errors[`${who}:${m.code}`] ?? 0) + 1; };
 
-  const arena = new Client(server.port, 'arena', onClose);
+  const port = server.port;
+  const arena = new Client(port, 'arena', onClose);
+  clients.push(arena);
   await arena.open();
   arena.send({ t: 'create' });
   const code = (await arena.waitFor('room')).state.code;
@@ -215,10 +224,9 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
 
   const rng = new Rng(o.seed);
   const axes = DIFFICULTIES[o.difficulty].rotationAxes;
-  const humans: HumanBot[] = [];
-  const phones: Client[] = [];
   for (const [i, character] of o.humans.entries()) {
-    const c = new Client(server.port, `human${i}`, onClose);
+    const c = new Client(port, `human${i}`, onClose);
+    clients.push(c);
     await c.open();
     c.send({ t: 'join', room: code, name: `humano ${i + 1}` });
     await c.waitFor('seat');
@@ -229,7 +237,6 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
     const errCount = countErr(`human${i}`);
     c.onMsg = (m) => { errCount(m); if (m.t === 'self') h.onSelf(m.seat); };
     humans.push(h);
-    phones.push(c);
   }
 
   // Estado medido na arena.
@@ -292,8 +299,9 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
   const t0 = performance.now();
   const maxJumps: PlaytestResult['maxJumps'] = [];
   let seenMax = 0;
-  const poll = setInterval(() => {
-    const st = server.stats();
+  const live = server;
+  poll = setInterval(() => {
+    const st = live.stats();
     if (st.tickMaxMs > seenMax) {
       seenMax = st.tickMaxMs;
       const now = performance.now();
@@ -314,7 +322,6 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
   clearInterval(poll);
   const wallSeconds = (performance.now() - t0) / 1000;
   const st = server.stats();
-  obs.disconnect();
 
   const res = results as Extract<Msg, { t: 'results' }> | null;
   const finalSnap = last as MatchSnapshot | null;
@@ -338,12 +345,6 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
     };
   });
 
-  arena.close();
-  for (const p of phones) p.close();
-  if (!existing) await server.close();
-  process.off('uncaughtException', onExc);
-  process.off('unhandledRejection', onExc);
-
   const gcDur = gcs.map((g) => g.dur);
   return {
     label, options: o, reachedResults: res !== null, wallSeconds: +wallSeconds.toFixed(1),
@@ -359,6 +360,15 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
       msgsPerSec: +(arenaMsgs / wallSeconds).toFixed(1), bytesPerSec: Math.round(arenaBytes / wallSeconds), shapesMsgs,
     },
   };
+  } finally {
+    for (const h of humans) h.halt();
+    if (poll) clearInterval(poll);
+    obs?.disconnect();
+    for (const c of clients) c.close();
+    if (server && !existing) await server.close();
+    process.off('uncaughtException', onExc);
+    process.off('unhandledRejection', onExc);
+  }
 }
 
 /** Personagens dos humanos por rodada: vai girando o elenco. */

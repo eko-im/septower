@@ -60,6 +60,7 @@ const text = md.join('\n') + '\n';
 if (process.env.PLAYTEST_JSON) writeFileSync(process.env.PLAYTEST_JSON, JSON.stringify({ results, spikes }, null, 1));
 if (process.env.PLAYTEST_REPORT) writeFileSync(process.env.PLAYTEST_REPORT, text);
 console.log(text);
-const failed = results.filter((r) => r.options.mode !== 'RACE' || r.options.devGoalHeight ? !r.reachedResults : false);
+// RACE sem meta dev fica de fora: hoje ninguem chega nos 12 m (outro item corrige). Parenteses so para leitura.
+const failed = results.filter((r) => ((r.options.mode !== 'RACE' || r.options.devGoalHeight) ? !r.reachedResults : false));
 const broken = results.filter((r) => r.nanFields || r.exceptions.length || r.disconnects.length || r.badTarget);
 if (failed.length || broken.length) process.exitCode = 1;

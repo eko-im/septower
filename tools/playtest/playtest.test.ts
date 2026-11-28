@@ -9,10 +9,21 @@ describe('playtest headless no servidor real', () => {
     expect(r.seats).toHaveLength(7);
     expect(r.seats.filter((s) => !s.bot)).toHaveLength(2);
     expect(r.seats.every((s) => s.landed > 0)).toBe(true);
+    // SURVIVAL tem 3 vidas: quem caiu fora perdeu 3 blocos, quem ficou perdeu menos. Prova que perdidos vem do servidor.
+    expect(r.seats.filter((s) => s.eliminated).length).toBeGreaterThan(0);
+    // So campos do results (lives vem do ultimo snapshot, que pode estar 1 frame atras).
+    expect(r.seats.filter((s) => s.eliminated !== s.lostBlocks >= 3)).toEqual([]);
     expect(r.errors).toEqual({});
     expect(r.disconnects).toEqual([]);
     expect(r.nanFields).toBe(0);
     expect(r.exceptions).toEqual([]);
     expect(r.arena.snapshots).toBeGreaterThan(0);
   }, 90_000);
+
+  it('lobby que falha (2 humanos no mesmo personagem) rejeita e nao deixa listener nem servidor pendurado', async () => {
+    const before = [process.listenerCount('uncaughtException'), process.listenerCount('unhandledRejection')];
+    await expect(runPlaytest({ mode: 'SURVIVAL', difficulty: 'INTERN', theme: 'arcane', seed: 1, humans: ['samuel', 'samuel'], maxSeconds: 5 }))
+      .rejects.toThrow(/timeout esperando room/);
+    expect([process.listenerCount('uncaughtException'), process.listenerCount('unhandledRejection')]).toEqual(before);
+  }, 20_000);
 });
