@@ -34,6 +34,8 @@ interface SeatTrack {
   penaltyMul: number;
   /** Nelcael: peca ativa e a acoplada de 6 cubos. */
   coupledId: number | null;
+  /** Supremo que troca a proxima peca (sim.ts forcedNext vence megaPieceEvery): essa peca nao e a acoplada. */
+  forced: boolean;
   texts: { text: string; until: number }[];
 }
 
@@ -61,7 +63,7 @@ export class CueTracker {
   }
 
   private track(i: number): SeatTrack {
-    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, texts: [] });
+    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, texts: [] });
   }
 
   private say(i: number, text: string, now: number): void {
@@ -77,6 +79,7 @@ export class CueTracker {
       if (e.type === 'cast' && e.side === 'light' && who) {
         const text = SPELL_CUE[who].light;
         if (text) this.say(e.from, text, now);
+        if (who === 'frederico') this.track(e.from).forced = true;
         const seat = snap.seats[e.from];
         if (who === 'lauma' && seat) {
           // Solda os ultimos pousados (sem a peca ativa), na ordem do sim (landed.slice(-weldCount)).
@@ -92,6 +95,7 @@ export class CueTracker {
       } else if (e.type === 'hit' && e.to !== undefined && who) {
         const text = SPELL_CUE[who].dark;
         if (text) this.say(e.to, text, now);
+        if (who === 'suleiman' || who === 'frederico') this.track(e.to).forced = true;
         const target = snap.seats[e.to];
         // Fernando: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).
         if (target?.character === 'fernando' && resolveModifiers('fernando').layoutShift > 0) {
@@ -116,8 +120,11 @@ export class CueTracker {
         t.activeId = a.id;
         t.penalizedId = null;
         if (t.penaltyLeft > 0) { t.penaltyLeft--; t.penalizedId = a.id; }
+        // shortcut: o Hold nasce a peca guardada sem gastar forcedNext; aqui o Hold gasta. Mandar `coupled` no snapshot se pesar.
+        const forced = t.forced;
+        t.forced = false;
         const every = resolveModifiers(seat.character).megaPieceEvery;
-        t.coupledId = every > 0 && a.kind === 'MEGA6' ? a.id : null;
+        t.coupledId = !forced && every > 0 && a.kind === 'MEGA6' ? a.id : null;
       } else if (!a || a.id !== t.activeId) t.activeId = a?.id ?? null;
       for (const b of seat.bodies) t.seen.add(b.id);
     }
