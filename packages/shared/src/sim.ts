@@ -148,7 +148,8 @@ export class Match {
     this.world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
     this.world.timestep = PHYSICS.dt;
     const q = PHYSICS.queryHalfExtent;
-    this.cellShape = new RAPIER.Cuboid(q, q, q);
+    const side = PHYSICS.querySideHalfExtent;
+    this.cellShape = new RAPIER.Cuboid(side, q, side);
     this.pending = config.seats.map(() => []);
     this.seats = config.seats.map((s, i) => this.createSeat(i, s.character));
     for (const seat of this.seats) this.spawn(seat);
@@ -242,15 +243,8 @@ export class Match {
     seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, jelly: seat.jellyNext };
     seat.jellyNext = false;
     this.buildColliders(seat.active);
-    if (seat.fx.has('z-index')) {
-      this.phase(seat.active, true);
-      seat.phaseClear = { x: seat.originX, y, z: 0 };
-    }
-  }
-
-  /** Fernando light: a peca atravessa a torre sem empurrar os blocos pousados. */
-  private phase(p: ActivePiece, on: boolean): void {
-    for (const c of p.colliders) c.setSensor(on);
+    // Fernando light: a peca em queda ja e sensor (buildColliders); so o ponto de volta muda.
+    if (seat.fx.has('z-index')) seat.phaseClear = { x: seat.originX, y, z: 0 };
   }
 
   private buildColliders(p: ActivePiece): void {
@@ -260,7 +254,11 @@ export class Match {
         RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5)
           .setTranslation(x, y, z)
           .setFriction(PHYSICS.baseFriction)
-          .setDensity(PHYSICS.baseDensity),
+          .setDensity(PHYSICS.baseDensity)
+          // A peca em queda e um cursor cinematico: a colisao dela e o canPlace. Solida, ela passa
+          // a ate 30 m/s rente aos blocos e o contato do Rapier arremessa a torre (medido: 14 m/s
+          // em blocos parados sem nenhuma sobreposicao). Vira solida no land().
+          .setSensor(true),
         p.body,
       ),
     );
@@ -346,7 +344,6 @@ export class Match {
         if (this.canPlace(cells, p.body.translation(), p.body)) {
           p.cells = cells;
           this.buildColliders(p);
-          if (seat.fx.has('z-index')) this.phase(p, true);
         }
         seat.cooldown = this.cooldownTicks(seat);
         return;
@@ -378,9 +375,15 @@ export class Match {
     p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
     p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    for (const c of p.colliders) c.setSensor(false);
     if (this.difficulty.lockZ) {
+      // Trava z e o giro em y, mas NAO o giro em x. Com os 3 travados (corpo 2D puro) o Rapier
+      // zera o atrito: medido, um bloco a 1 m/s no pedestal desliza sem frear e a torre escorrega
+      // para o abismo. Qualquer 2 dos 3 mantem o atrito. Sem forca em z, o giro em x fica pequeno
+      // e o peso o desfaz (medido: < 0,5 grau nos blocos sobre o pedestal, 7 vagas com vento).
+      // shortcut: o giro em x fica livre; trocar por trava total se o Rapier corrigir o atrito.
       p.body.setEnabledTranslations(true, true, false, true);
-      p.body.setEnabledRotations(false, false, true, true);
+      p.body.setEnabledRotations(true, false, true, true);
     }
     const low = p.body.translation().y < this.lowMassLimit(seat);
     const density = PHYSICS.baseDensity * (low ? seat.mods.lowMassMul : 1);
@@ -505,10 +508,7 @@ export class Match {
         p.body.setTranslation(seat.phaseClear, true);
         this.teleported(p.body);
       }
-      if (id === 'z-index') {
-        seat.phaseClear = null;
-        if (p) this.phase(p, false);
-      }
+      if (id === 'z-index') seat.phaseClear = null;
     }
   }
 
@@ -584,7 +584,6 @@ export class Match {
       case 'fernando':
         seat.fx.set('z-index', this.ticks(SUPREME.fernando.phaseSeconds));
         seat.phaseClear = seat.active ? { ...seat.active.body.translation() } : null;
-        if (seat.active) this.phase(seat.active, true);
         return;
       case 'samuel': {
         const old = seat.history[0];

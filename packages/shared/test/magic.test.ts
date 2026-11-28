@@ -39,6 +39,8 @@ const tiltZ = (deg: number) => {
 describe('economia de magia (docs/0002 secao 3)', () => {
   it('1 carga a cada 8 pousos, maximo 1, recarga de 20 s sem contar pousos', () => {
     const m = make(['rogerio'], { mode: 'RACE' });
+    // Meta alta: a torre agora fica de pe e chegaria aos 12 m antes de a recarga acabar.
+    (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
     const s = m.seats[0]!;
     const events: string[] = [];
     const drop = () => { nextPiece(m, 0); events.push(...m.snapshot().events.map((e) => e.type)); };
@@ -157,7 +159,9 @@ describe('supremos: light e dark', () => {
       }
       // Queda livre de 10 s fica perto de 100 m/s; explosao do solver passa de 300.
       expect(maxSpeed).toBeLessThan(150);
-      expect(maxZ).toBeLessThan(0.05);
+      // O giro em x ficou livre no 2,5D (com os 3 eixos travados o Rapier zera o atrito):
+      // medido 0,067 m (dir 1) e 0,106 m (dir -1) em 10 s. Antes: 0,05. Segue perto do plano.
+      expect(maxZ).toBeLessThan(0.15);
       m.free();
     }
   });
@@ -219,7 +223,10 @@ describe('supremos: light e dark', () => {
     landN(m, 0, 1);
     const b = m.seats[0]!.landed[0]!;
     const t = b.translation();
-    b.setTranslation({ x: t.x + 0.2, y: t.y, z: t.z }, true);
+    // 0,2 m fora da grade a partir da celula exata (o pouso real deixa alguns mm de folga).
+    const ox = m.seats[0]!.originX;
+    const grid = ox + Math.round((t.x - ox) / PHYSICS.gridStep) * PHYSICS.gridStep;
+    b.setTranslation({ x: grid + 0.2, y: t.y, z: t.z }, true);
     const off = () => {
       const d = b.translation().x - m.seats[0]!.originX;
       return Math.abs(d - Math.round(d / PHYSICS.gridStep) * PHYSICS.gridStep);
@@ -282,6 +289,36 @@ describe('supremos: light e dark', () => {
     const x0 = wall.translation().x;
     for (let i = 0; i < 3; i++) send(m, 0, { t: 'move', dx: 1, dz: 0 }), m.run(PHYSICS.inputCooldownTicks);
     expect(Math.abs(wall.translation().x - x0)).toBeLessThan(0.01);
+    m.free();
+  });
+
+  it('Fernando light + Hold: ao expirar dentro de um bloco, a peca nova volta ao proprio ponto livre', () => {
+    const m = make(['fernando']);
+    landN(m, 0, 1);
+    const s = m.seats[0]!;
+    charged(m, 0);
+    light(m, 0);
+    // A peca guardada anda 1 passo para a esquerda: o ponto livre dela fica em originX - 0,5.
+    send(m, 0, { t: 'move', dx: -1, dz: 0 });
+    m.run(PHYSICS.inputCooldownTicks);
+    send(m, 0, { t: 'hold', slot: 0 });
+    const p = s.active!;
+    const spawnX = p.body.translation().x;
+    expect(spawnX).toBeCloseTo(s.originX, 6);
+    // Obstaculo fixo onde a peca nova vai entrar em fase.
+    const wall = s.landed[0]!;
+    const t = p.body.translation();
+    wall.setTranslation({ x: t.x + PHYSICS.gridStep, y: t.y, z: 0 }, true);
+    wall.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    wall.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    wall.setGravityScale(0, true);
+    m.run(PHYSICS.inputCooldownTicks);
+    send(m, 0, { t: 'move', dx: 1, dz: 0 });
+    expect(p.body.translation().x).toBeCloseTo(spawnX + PHYSICS.gridStep, 6);
+    until(m, () => flag(m, 0, 'z-index') === undefined);
+    // Antes do #15 voltava ao ponto da peca guardada (originX - 0,5). Folga de 0,05 m: depois
+    // de voltar a peca segue caindo e assenta pela fisica (medido 0,012 m).
+    expect(Math.abs(p.body.translation().x - spawnX)).toBeLessThan(0.05);
     m.free();
   });
 

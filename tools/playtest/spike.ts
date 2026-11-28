@@ -28,12 +28,12 @@ export async function probeSpike(label: string, difficulty: DifficultyId, theme:
   const m = new Match({ seed: 7, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty, episode: 1, theme });
   (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
   const constructMs = performance.now() - c0;
-  const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, rng: new Rng(500 + i) }));
+  const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(500 + i) }));
   const times: number[] = [];
   const spans: { tick: number; a: number; b: number; cast: boolean; lands: number }[] = [];
   let firstCastTick: number | null = null;
   for (let k = 0; k < seconds * 120; k++) {
-    for (const b of bots) if (m.tick % 90 === b.matchIndex % 90) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);
+    for (const b of bots) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);
     const casts0 = m.seats.reduce((a, s) => a + s.casts, 0);
     const lands0 = m.seats.reduce((a, s) => a + s.landed.length, 0);
     const tick = m.tick;

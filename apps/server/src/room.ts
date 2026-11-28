@@ -1,6 +1,6 @@
 // Uma sala: lobby, vagas, partida e bots. Nao sabe de sockets: fala com `Peer`.
 import { randomInt } from 'node:crypto';
-import { Match, MAX_SEATS, ROSTER, Rng, SNAPSHOT_EVERY_TICKS, DEFAULT_ROOM_CONFIG } from '@septower/shared';
+import { Match, MAX_SEATS, ROSTER, Rng, SNAPSHOT_EVERY_TICKS, DEFAULT_ROOM_CONFIG, placerCommand, type PlacerBot } from '@septower/shared';
 import type {
   CharacterId, ClientMsg, Command, ErrorCode, ModeRules, Phase, ResultRow, RoomConfig, RoomState, SeatInfo, ServerMsg,
 } from '@septower/shared';
@@ -24,22 +24,21 @@ interface Seat {
   matchIndex: number | null;
 }
 
-export interface Bot {
-  matchIndex: number;
+export interface Bot extends PlacerBot {
   rng: Rng;
 }
 
 /**
- * Uma jogada de bot: giros, hard drop e, com carga, um supremo (30% light, senao dark num alvo
- * valido sorteado pelo Rng do bot). Exportado para o teste de balanceamento usar a mesma regra.
+ * Comandos do bot neste tick (chamar todo tick): o bot de encaixe do shared escolhe giro e
+ * coluna e manda 1 comando por vez, como um celular. Junto do hard drop, com carga, um supremo
+ * (30% light, senao dark num alvo valido sorteado pelo Rng do bot). Exportado para o teste de
+ * balanceamento usar a mesma regra.
  */
 export function botTurn(match: Match, bot: Bot): Command[] {
-  const out: Command[] = [];
-  const axes = match.difficulty.rotationAxes;
-  const turns = bot.rng.int(4);
-  for (let i = 0; i < turns; i++) out.push({ t: 'rotate', axis: axes[bot.rng.int(axes.length)]!, dir: bot.rng.next() < 0.5 ? 1 : -1 });
-  out.push({ t: 'hard' });
-  if (match.seats[bot.matchIndex]!.charge > 0) {
+  const cmd = placerCommand(match, bot);
+  if (!cmd) return [];
+  const out: Command[] = [cmd];
+  if (cmd.t === 'hard' && match.seats[bot.matchIndex]!.charge > 0) {
     const targets = match.targetsOf(bot.matchIndex);
     const darkOnly = match.seats[bot.matchIndex]!.character === 'suleiman'; // Suleiman nao tem light
     const light = !darkOnly && (bot.rng.next() < 0.3 || targets.length === 0);
@@ -53,7 +52,7 @@ export interface RoomOptions {
   joinUrl: string;
   /** So dev/E2E: sobrescreve a meta de altura (m) de modos com meta finita. */
   devGoalHeight?: number;
-  /** Bot faz hard drop a cada N ticks. */
+  /** Ticks minimos entre a peca do bot nascer e o hard drop (ritmo do bot). */
   botEveryTicks: number;
   onTick: (ms: number) => void;
 }
@@ -245,7 +244,9 @@ export class Room {
     }
     this.match = match;
     // Cada bot tem seu Rng derivado da seed da partida: replay identico, nunca Math.random.
-    this.bots = playing.filter((s) => s.bot).map((s) => ({ matchIndex: s.matchIndex!, rng: new Rng((seed ^ Math.imul(0x9e3779b9, s.index + 1)) >>> 0) }));
+    this.bots = playing.filter((s) => s.bot).map((s) => ({
+      matchIndex: s.matchIndex!, paceTicks: this.opts.botEveryTicks, rng: new Rng((seed ^ Math.imul(0x9e3779b9, s.index + 1)) >>> 0),
+    }));
     this.phase = 'playing';
     this.broadcastState();
     const shapes = JSON.stringify({ t: 'shapes', shapes: match.shapes() } satisfies ServerMsg);
@@ -257,10 +258,7 @@ export class Room {
   step(): void {
     const match = this.match;
     if (this.phase !== 'playing' || !match) return;
-    for (const bot of this.bots) {
-      if (match.tick % this.opts.botEveryTicks !== bot.matchIndex % this.opts.botEveryTicks) continue;
-      for (const cmd of botTurn(match, bot)) match.push(bot.matchIndex, cmd);
-    }
+    for (const bot of this.bots) for (const cmd of botTurn(match, bot)) match.push(bot.matchIndex, cmd);
     const t0 = performance.now();
     match.step();
     this.opts.onTick(performance.now() - t0);

@@ -7,3 +7,4 @@ export * from './protocol.js';
 export * from './sim.js';
 export type * from './view.js';
 export * from './net.js';
+export * from './bot.js';
