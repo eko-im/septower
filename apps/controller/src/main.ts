@@ -8,6 +8,8 @@ import {
   magicView, screenFor, statusView, takenCharacters, targetOptions, TOKEN_KEY, type Screen, type TargetOption,
 } from './messages.js';
 import { PHYSICS, resolveModifiers, ROSTER } from './shared.js';
+// shortcut: caminho relativo como em ./shared.js (portrait.ts e texto puro, sem Babylon); trocar por '@septower/avatars/portrait' se o controle declarar a dependencia.
+import { portraitUrl } from '../../../packages/avatars/src/portrait.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -163,6 +165,13 @@ for (const c of ROSTER) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'card';
+  const face = document.createElement('img');
+  face.src = portraitUrl(c.id);
+  face.alt = '';
+  face.className = 'portrait';
+  face.width = face.height = 72;
+  face.style.justifySelf = 'center';
+  b.append(face);
   const who = textNode('div', `${c.name} `, 'who');
   who.append(textNode('small', c.role));
   b.append(who, textNode('div', c.title, 'title'));

@@ -1,0 +1,392 @@
+// Monta 1 bonequinho chibi so com primitivas do Babylon (sem arquivo de modelo, sem download).
+// Cor por vertice + 3 materiais PBR divididos por todos (fosco, metal, luz): poucos materiais, poucas trocas.
+// Cada parte que se move (corpo, cabeca, bracos, orbita) vira 1 malha por material; cada acessorio vira
+// a sua propria malha `<id>:prop:<nome>:<material>` (o teste procura por esse nome).
+import { Color3, Mesh, MeshBuilder, PBRMaterial, TransformNode, Vector3, VertexBuffer, type Scene } from '@babylonjs/core';
+import type { CharacterId } from '@septower/shared/view';
+import { AVATARS, TOY_SKIN, rgb, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
+
+export type MatKind = 'matte' | 'metal' | 'glow';
+export type PartId = 'body' | 'head' | 'armL' | 'armR' | 'orbit';
+
+export interface AvatarMaterials {
+  matte: PBRMaterial;
+  metal: PBRMaterial;
+  glow: PBRMaterial;
+}
+
+/** Os 3 materiais da tropa inteira. A cor vem do vertice. */
+export function avatarMaterials(scene: Scene): AvatarMaterials {
+  const make = (name: string, metallic: number, roughness: number, unlit: boolean) => {
+    const m = new PBRMaterial(`avatar-${name}`, scene);
+    m.albedoColor = new Color3(1, 1, 1);
+    m.metallic = metallic;
+    m.roughness = roughness;
+    m.unlit = unlit;
+    // Boneco de vinil le claro mesmo contra o ceu do por do sol (medido no screenshot: com 1/1 a pele saia marrom).
+    m.directIntensity = 1.5;
+    m.environmentIntensity = 1.6;
+    return m;
+  };
+  // Fosco com um pouco de brilho (vinil); metal para armadura e drones; luz sem sombra (o bloom pega).
+  return { matte: make('matte', 0, 0.5, false), metal: make('metal', 0.85, 0.28, false), glow: make('glow', 0, 1, true) };
+}
+
+export interface BuiltAvatar {
+  id: CharacterId;
+  root: TransformNode;
+  parts: Record<PartId, TransformNode>;
+  meshes: Mesh[];
+  props: Map<PropId, Mesh[]>;
+}
+
+/** Medidas do esqueleto (m, antes da escala da raiz). */
+export const RIG = {
+  headY: 1.72, headR: 0.525, shoulderY: 1.12, waistY: 0.55, hand: new Vector3(0, -0.5, 0.06),
+} as const;
+
+type Owner = { part: PartId } | { prop: PropId; part: PartId };
+
+class Kit {
+  readonly buckets = new Map<string, { owner: Owner; mat: MatKind; list: Mesh[] }>();
+  constructor(readonly scene: Scene, readonly seg: number) {}
+
+  private put(m: Mesh, owner: Owner, mat: MatKind, hex: string, boost: number): Mesh {
+    const n = m.getTotalVertices();
+    const [r, g, b] = rgb(hex);
+    const col = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { col[i * 4] = r * boost; col[i * 4 + 1] = g * boost; col[i * 4 + 2] = b * boost; col[i * 4 + 3] = 1; }
+    m.setVerticesData(VertexBuffer.ColorKind, col);
+    const key = 'prop' in owner ? `prop:${owner.prop}:${mat}` : `${owner.part}:${mat}`;
+    let bucket = this.buckets.get(key);
+    if (!bucket) { bucket = { owner, mat, list: [] }; this.buckets.set(key, bucket); }
+    bucket.list.push(m);
+    return m;
+  }
+
+  private at(m: Mesh, p: readonly number[], rot: readonly number[] = [0, 0, 0], scale: readonly number[] = [1, 1, 1]): Mesh {
+    m.position.set(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
+    m.rotation.set(rot[0] ?? 0, rot[1] ?? 0, rot[2] ?? 0);
+    m.scaling.set(scale[0] ?? 1, scale[1] ?? 1, scale[2] ?? 1);
+    return m;
+  }
+
+  box(o: Owner, mat: MatKind, hex: string, size: readonly number[], p: readonly number[], rot?: readonly number[], boost = 1): Mesh {
+    const m = MeshBuilder.CreateBox('b', { width: size[0], height: size[1], depth: size[2] }, this.scene);
+    return this.put(this.at(m, p, rot), o, mat, hex, boost);
+  }
+
+  ball(o: Owner, mat: MatKind, hex: string, d: number, p: readonly number[], scale?: readonly number[], slice = 1, rot?: readonly number[], boost = 1): Mesh {
+    const m = MeshBuilder.CreateSphere('s', { diameter: d, segments: Math.max(4, this.seg >> 1), slice, sideOrientation: slice < 1 ? Mesh.DOUBLESIDE : Mesh.FRONTSIDE }, this.scene);
+    return this.put(this.at(m, p, rot, scale), o, mat, hex, boost);
+  }
+
+  cyl(o: Owner, mat: MatKind, hex: string, h: number, dTop: number, dBot: number, p: readonly number[], rot?: readonly number[], tess = this.seg, boost = 1): Mesh {
+    const m = MeshBuilder.CreateCylinder('c', { height: h, diameterTop: dTop, diameterBottom: dBot, tessellation: tess }, this.scene);
+    return this.put(this.at(m, p, rot), o, mat, hex, boost);
+  }
+
+  capsule(o: Owner, mat: MatKind, hex: string, h: number, r: number, p: readonly number[], rot?: readonly number[], scale?: readonly number[]): Mesh {
+    const m = MeshBuilder.CreateCapsule('k', { height: h, radius: r, tessellation: this.seg, capSubdivisions: Math.max(2, this.seg >> 2) }, this.scene);
+    return this.put(this.at(m, p, rot, scale), o, mat, hex, 1);
+  }
+
+  ring(o: Owner, mat: MatKind, hex: string, d: number, thick: number, p: readonly number[], rot?: readonly number[], boost = 1): Mesh {
+    const m = MeshBuilder.CreateTorus('t', { diameter: d, thickness: thick, tessellation: this.seg * 2 }, this.scene);
+    return this.put(this.at(m, p, rot), o, mat, hex, boost);
+  }
+}
+
+const HALF_PI = Math.PI / 2;
+
+function hair(k: Kit, style: HairStyle, hex: string): void {
+  const o: Owner = { part: 'head' };
+  const R = RIG.headR;
+  // Touca de cabelo: elipsoide deslocado para cima e para tras (nao cobre olho nem boca).
+  const flat = style === 'buzz' ? 0.5 : 0.62;
+  k.ball(o, 'matte', hex, R * 2.08, [0, 0.24, -0.05], [1, flat, 1]);
+  if (style === 'bun') k.ball(o, 'matte', hex, 0.36, [0, 0.5, -0.32]);
+  if (style === 'spiky') {
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      k.cyl(o, 'matte', hex, 0.32, 0, 0.18, [0.28 * Math.sin(a), 0.5, 0.28 * Math.cos(a) - 0.05], [0.5 * Math.cos(a), 0, -0.5 * Math.sin(a)], 6);
+    }
+  }
+  if (style === 'swoop') k.ball(o, 'matte', hex, 0.5, [0.16, 0.38, 0.28], [1.4, 0.5, 0.8], 1, [0, 0, -0.35]);
+  if (style === 'curly') {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      k.ball(o, 'matte', hex, 0.3, [0.42 * Math.sin(a), 0.36 + 0.06 * Math.cos(a * 2), 0.42 * Math.cos(a) - 0.1]);
+    }
+  }
+  if (style === 'slick') k.ball(o, 'matte', hex, 0.42, [-0.18, 0.42, 0.22], [1.3, 0.35, 0.8], 1, [0, 0, 0.3]);
+}
+
+function face(k: Kit, hideEyes: boolean): void {
+  const o: Owner = { part: 'head' };
+  if (!hideEyes) {
+    for (const s of [-1, 1]) {
+      k.ball(o, 'matte', '#1a1420', 0.18, [s * 0.19, -0.02, 0.47], [1, 1.15, 0.5]);
+      k.ball(o, 'glow', '#ffffff', 0.05, [s * 0.19 + 0.03, 0.03, 0.52], undefined, 1, undefined, 1.4);
+    }
+  }
+  for (const s of [-1, 1]) k.ball(o, 'matte', '#ff8fa0', 0.13, [s * 0.31, -0.16, 0.42], [1, 0.7, 0.4]);
+  // Sorriso: meio anel virado para baixo.
+  const smile = k.ring(o, 'matte', '#5a2630', 0.13, 0.025, [0, -0.19, 0.505], [HALF_PI, 0, 0]);
+  smile.scaling.set(1, 1, 0.55);
+}
+
+/** Acessorio -> primitivas. Switch exaustivo: PropId novo sem desenho quebra o tsc. */
+function prop(k: Kit, id: PropId, s: AvatarSpec): void {
+  const bw = s.build.width;
+  const torsoZ = 0.3 * bw + 0.02;
+  const H = RIG.hand;
+  switch (id) {
+    case 'suit': {
+      const o = { prop: id, part: 'body' as const };
+      k.box(o, 'matte', '#f4f1ea', [0.22, 0.34, 0.04], [0, 1.0, torsoZ]);
+      k.box(o, 'matte', s.accent, [0.07, 0.3, 0.05], [0, 0.98, torsoZ + 0.02]);
+      for (const sg of [-1, 1]) k.box(o, 'matte', '#2c3548', [0.1, 0.4, 0.05], [sg * 0.13, 1.0, torsoZ + 0.01], [0, 0, sg * 0.35]);
+      return;
+    }
+    case 'kpi-aura': {
+      const o = { prop: id, part: 'orbit' as const };
+      k.ring(o, 'glow', s.glow, 1.5, 0.05, [0, 0.95, 0], [0.18, 0, 0], 2.2);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        const h = 0.14 + 0.1 * i;
+        k.box(o, 'glow', s.glow, [0.09, h, 0.09], [0.85 * Math.sin(a), 2.45 + h / 2, 0.85 * Math.cos(a)], undefined, 2.5);
+      }
+      return;
+    }
+    case 'espresso': {
+      const o = { prop: id, part: 'armR' as const };
+      k.cyl(o, 'matte', '#fbfbf7', 0.03, 0.26, 0.26, [H.x, H.y - 0.02, H.z + 0.1]);
+      k.cyl(o, 'matte', '#fbfbf7', 0.15, 0.17, 0.13, [H.x, H.y + 0.07, H.z + 0.1]);
+      k.cyl(o, 'matte', '#3b2416', 0.01, 0.15, 0.15, [H.x, H.y + 0.145, H.z + 0.1]);
+      return;
+    }
+    case 'headset-left':
+    case 'headset-right': {
+      const o = { prop: id, part: 'head' as const };
+      const sg = id === 'headset-left' ? -1 : 1;
+      k.ring(o, 'matte', '#2a2f3a', 1.16, 0.05, [0, 0.02, 0], [HALF_PI, sg * 0.32, 0]);
+      k.cyl(o, 'matte', s.accent, 0.12, 0.26, 0.26, [sg * 0.56, -0.02, sg * 0.05], [0, 0, HALF_PI]);
+      // Microfone ate a boca, ponta acesa.
+      k.cyl(o, 'matte', '#2a2f3a', 0.42, 0.03, 0.03, [sg * 0.42, -0.2, 0.3], [HALF_PI - 0.25, sg * -0.7, 0]);
+      k.ball(o, 'glow', s.glow, 0.07, [sg * 0.26, -0.27, 0.48], undefined, 1, undefined, 2);
+      return;
+    }
+    case 'holo-tablet': {
+      const o = { prop: id, part: 'armL' as const };
+      k.box(o, 'glow', s.glow, [0.5, 0.36, 0.02], [H.x - 0.1, H.y + 0.12, H.z + 0.22], [-0.5, 0.4, 0], 1.6);
+      return;
+    }
+    case 'hud-visor': {
+      const o = { prop: id, part: 'head' as const };
+      k.box(o, 'glow', s.glow, [0.82, 0.15, 0.1], [0, 0.0, 0.47], undefined, 2.2);
+      k.box(o, 'metal', '#2b3238', [0.9, 0.05, 0.12], [0, 0.09, 0.45]);
+      return;
+    }
+    case 'drone-anima':
+    case 'drone-forge':
+    case 'drone-advisor': {
+      const o = { prop: id, part: 'orbit' as const };
+      const i = id === 'drone-anima' ? 0 : id === 'drone-forge' ? 1 : 2;
+      const tint = ['#c58bff', '#ff9a3c', '#5fd8ff'][i]!;
+      const a = (i / 3) * Math.PI * 2;
+      const p = [1.0 * Math.sin(a), 2.25 + 0.15 * i, 1.0 * Math.cos(a)];
+      k.ball(o, 'metal', '#c9d2dc', 0.24, p, [1, 0.7, 1]);
+      k.ring(o, 'glow', tint, 0.38, 0.03, [p[0]!, p[1]! + 0.05, p[2]!], undefined, 2.4);
+      k.ball(o, 'glow', tint, 0.08, [p[0]!, p[1]!, p[2]! + 0.1], undefined, 1, undefined, 2.4);
+      return;
+    }
+    case 'half-blazer': {
+      const o = { prop: id, part: 'body' as const };
+      // So o lado esquerdo do tronco (o outro lado e o capacete na cabeca).
+      k.box(o, 'matte', '#2d3a5c', [0.36 * bw, 0.74, 0.66 * bw], [-0.17 * bw, 0.88, 0]);
+      k.box(o, 'matte', '#22304f', [0.08, 0.38, 0.05], [-0.06, 1.02, 0.34 * bw], [0, 0, -0.3]);
+      return;
+    }
+    case 'architect-helmet': {
+      const o = { prop: id, part: 'head' as const };
+      k.ball(o, 'matte', s.accent, 1.12, [0.05, 0.16, -0.02], [1, 0.9, 1], 0.5, [0, 0, -0.32]);
+      k.cyl(o, 'matte', s.accent, 0.03, 0.9, 0.9, [0.2, 0.12, 0.25], [0.12, 0, -0.32]);
+      k.box(o, 'glow', '#ffffff', [0.04, 0.3, 0.5], [0.3, 0.62, 0], [0, 0, -0.32], 1.2);
+      return;
+    }
+    case 'turtleneck': {
+      const o = { prop: id, part: 'body' as const };
+      k.cyl(o, 'matte', '#18181c', 0.14, 0.34, 0.4, [0, 1.22, 0]);
+      return;
+    }
+    case 'neon-ruler': {
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.05, H.z + 0.1];
+      k.box(o, 'glow', s.glow, [0.07, 0.9, 0.025], c, [0.5, 0, 0], 2.6);
+      // Marcas da regua ao longo do eixo dela (eixo y girado 0,5 rad em x).
+      for (let i = 0; i < 6; i++) {
+        const t = -0.35 + i * 0.14;
+        k.box(o, 'matte', '#1a1406', [0.04, 0.012, 0.03], [c[0]! + 0.02, c[1]! + t * Math.cos(0.5), c[2]! + t * Math.sin(0.5)], [0.5, 0, 0]);
+      }
+      return;
+    }
+    case 'rgb-glasses': {
+      const o = { prop: id, part: 'head' as const };
+      k.ring(o, 'glow', '#ff3048', 0.27, 0.045, [-0.19, -0.01, 0.5], [HALF_PI, 0, 0], 2);
+      k.ring(o, 'glow', '#3060ff', 0.27, 0.045, [0.19, -0.01, 0.5], [HALF_PI, 0, 0], 2);
+      k.box(o, 'glow', '#30ff70', [0.12, 0.035, 0.035], [0, 0.0, 0.52], undefined, 2);
+      return;
+    }
+    case 'hoverboard': {
+      const o = { prop: id, part: 'body' as const };
+      k.capsule(o, 'matte', '#262a33', 1.3, 0.24, [0, 0.0, 0.05], [0, 0, HALF_PI], [1, 1, 0.28]);
+      k.box(o, 'glow', s.glow, [1.0, 0.03, 0.3], [0, -0.06, 0.05], undefined, 2.4);
+      for (const sg of [-1, 1]) k.cyl(o, 'glow', '#7af0ff', 0.04, 0.22, 0.22, [sg * 0.4, -0.09, 0.05], undefined, undefined, 2.2);
+      return;
+    }
+    case 'silicon-armor': {
+      const o = { prop: id, part: 'body' as const };
+      k.box(o, 'metal', '#8a97a8', [0.62 * bw, 0.5, 0.12], [0, 0.98, 0.3 * bw]);
+      for (const sg of [-1, 1]) k.ball(o, 'metal', '#9aa7b8', 0.4, [sg * (0.33 * bw + 0.05), 1.18, 0], [1, 0.7, 1]);
+      for (let i = 0; i < 3; i++) k.box(o, 'glow', s.glow, [0.36 - i * 0.08, 0.03, 0.02], [0, 0.88 + i * 0.1, 0.37 * bw], undefined, 2);
+      return;
+    }
+    case 'pg-shield': {
+      const o = { prop: id, part: 'armL' as const };
+      k.cyl(o, 'metal', '#336791', 0.08, 0.8, 0.8, [H.x - 0.05, H.y + 0.15, H.z + 0.22], [HALF_PI, 0, 0]);
+      k.ring(o, 'matte', '#f2f5f8', 0.6, 0.05, [H.x - 0.05, H.y + 0.15, H.z + 0.27], [HALF_PI, 0, 0]);
+      k.ball(o, 'matte', '#f2f5f8', 0.2, [H.x - 0.05, H.y + 0.15, H.z + 0.28], [1, 1.2, 0.4]);
+      return;
+    }
+    case 'hammer': {
+      const o = { prop: id, part: 'armR' as const };
+      k.cyl(o, 'matte', '#7a5230', 0.75, 0.06, 0.06, [H.x, H.y + 0.1, H.z + 0.05]);
+      k.box(o, 'metal', '#b8c2cc', [0.38, 0.2, 0.2], [H.x, H.y + 0.47, H.z + 0.05]);
+      return;
+    }
+    case 'utility-belt': {
+      const o = { prop: id, part: 'body' as const };
+      k.ring(o, 'matte', '#5a3e22', 0.66 * bw, 0.08, [0, RIG.waistY, 0]);
+      k.box(o, 'metal', '#e0b040', [0.12, 0.09, 0.04], [0, RIG.waistY, 0.33 * bw]);
+      for (const a of [-1.1, -0.55, 0.55, 2.6]) k.box(o, 'matte', '#6e5232', [0.12, 0.13, 0.08], [0.34 * bw * Math.sin(a), RIG.waistY - 0.03, 0.34 * bw * Math.cos(a)], [0, a, 0]);
+      return;
+    }
+    case 'angular-badge': {
+      const o = { prop: id, part: 'body' as const };
+      k.cyl(o, 'matte', '#dd0031', 0.04, 0.28, 0.28, [-0.16, 1.02, torsoZ + 0.01], [HALF_PI, 0, 0], 6);
+      k.cyl(o, 'glow', '#ffffff', 0.05, 0.13, 0.13, [-0.16, 1.01, torsoZ + 0.02], [HALF_PI, 0, 0], 3, 1.3);
+      return;
+    }
+    case 'sql-badge': {
+      const o = { prop: id, part: 'body' as const };
+      for (let i = 0; i < 3; i++) k.cyl(o, 'glow', s.glow, 0.06, 0.2, 0.2, [0.16, 0.95 + i * 0.08, torsoZ + 0.03], [HALF_PI, 0, 0], undefined, 1.8);
+      return;
+    }
+    case 'holo-stopwatch': {
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.2, H.z + 0.2];
+      k.ring(o, 'glow', s.glow, 0.36, 0.035, c, [HALF_PI, 0, 0], 2.4);
+      k.box(o, 'glow', s.glow, [0.025, 0.13, 0.02], [c[0]!, c[1]! + 0.05, c[2]!], undefined, 2.4);
+      k.cyl(o, 'glow', s.glow, 0.06, 0.06, 0.06, [c[0]!, c[1]! + 0.22, c[2]!], undefined, undefined, 2.4);
+      return;
+    }
+    case 'aws-clipboard': {
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x + 0.05, H.y + 0.15, H.z + 0.16];
+      k.box(o, 'matte', '#5b4026', [0.4, 0.52, 0.03], c, [-0.25, -0.3, 0]);
+      k.box(o, 'matte', '#1f5fbf', [0.34, 0.42, 0.01], [c[0]!, c[1]! - 0.02, c[2]! + 0.02], [-0.25, -0.3, 0]);
+      k.box(o, 'matte', '#ff9900', [0.16, 0.07, 0.05], [c[0]!, c[1]! + 0.25, c[2]! + 0.01], [-0.25, -0.3, 0]);
+      for (let i = 0; i < 3; i++) k.box(o, 'glow', '#cfe6ff', [0.24, 0.012, 0.01], [c[0]!, c[1]! + 0.08 - i * 0.1, c[2]! + 0.035 - i * 0.025], [-0.25, -0.3, 0], 1.3);
+      return;
+    }
+    case 'cyber-magnifier': {
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.42, H.z + 0.12];
+      k.cyl(o, 'matte', '#2a2a30', 0.34, 0.06, 0.06, [H.x, H.y + 0.12, H.z + 0.12]);
+      k.ring(o, 'metal', '#c7d0da', 0.42, 0.06, c, [HALF_PI, 0, 0]);
+      k.cyl(o, 'glow', '#7fe3ff', 0.02, 0.36, 0.36, c, [HALF_PI, 0, 0], undefined, 1.5);
+      return;
+    }
+    case 'reopened-stamp': {
+      const o = { prop: id, part: 'armL' as const };
+      k.ball(o, 'matte', '#2a2a30', 0.16, [H.x, H.y + 0.24, H.z + 0.12]);
+      k.cyl(o, 'matte', '#2a2a30', 0.18, 0.07, 0.07, [H.x, H.y + 0.1, H.z + 0.12]);
+      k.box(o, 'matte', '#d92b2b', [0.34, 0.1, 0.22], [H.x, H.y - 0.02, H.z + 0.12]);
+      k.box(o, 'glow', s.glow, [0.3, 0.02, 0.18], [H.x, H.y - 0.08, H.z + 0.12], undefined, 2);
+      return;
+    }
+    default: {
+      const never: never = id;
+      return never;
+    }
+  }
+}
+
+/** Monta o boneco `id`. `segments` = detalhe das curvas (16 alto, 8 baixo). */
+export function buildAvatar(scene: Scene, id: CharacterId, mats: AvatarMaterials, segments = 16): BuiltAvatar {
+  const s = AVATARS[id];
+  const k = new Kit(scene, segments);
+  const bw = s.build.width, bh = s.build.height;
+  const body: Owner = { part: 'body' };
+
+  // Pernas e sapatos.
+  for (const sg of [-1, 1]) {
+    k.capsule(body, 'matte', s.bottom, 0.56, 0.13, [sg * 0.15, 0.3, 0]);
+    k.box(body, 'matte', '#20202a', [0.2, 0.1, 0.3], [sg * 0.15, 0.05, 0.05]);
+  }
+  // Tronco: cilindro arredondado (largura e altura do personagem).
+  const torsoH = 0.7 * bh;
+  k.capsule(body, 'matte', s.top, torsoH + 0.2, 0.31 * bw, [0, RIG.waistY + torsoH / 2, 0]);
+  // Cabeca grande (chibi).
+  const head: Owner = { part: 'head' };
+  k.ball(head, 'matte', TOY_SKIN, RIG.headR * 2, [0, 0, 0]);
+  for (const sg of [-1, 1]) k.ball(head, 'matte', TOY_SKIN, 0.16, [sg * RIG.headR, -0.03, 0], [0.5, 1, 1]);
+  hair(k, s.hairStyle, s.hair);
+  face(k, s.props.includes('hud-visor'));
+  // Bracos (giram no ombro) com mao.
+  for (const part of ['armL', 'armR'] as const) {
+    const o: Owner = { part };
+    k.capsule(o, 'matte', s.top, 0.48, 0.1, [0, -0.22, 0]);
+    k.ball(o, 'matte', TOY_SKIN, 0.2, [RIG.hand.x, RIG.hand.y, RIG.hand.z * 0.3]);
+  }
+  for (const p of s.props) prop(k, p, s);
+
+  // Nos: raiz (fica no chao, ao lado do pedestal) > corpo (pula) > cabeca, bracos, orbita.
+  const root = new TransformNode(`avatar:${id}`, scene);
+  const mk = (name: PartId, parent: TransformNode, pos: Vector3) => {
+    const n = new TransformNode(`${id}:${name}`, scene);
+    n.parent = parent;
+    n.position.copyFrom(pos);
+    return n;
+  };
+  const lift = s.props.includes('hoverboard') ? 0.22 : 0;
+  const bodyNode = mk('body', root, new Vector3(0, lift, 0));
+  const shoulderX = 0.31 * bw + 0.1;
+  const parts: Record<PartId, TransformNode> = {
+    body: bodyNode,
+    head: mk('head', bodyNode, new Vector3(0, RIG.headY + (bh - 1) * 0.7, 0)),
+    armL: mk('armL', bodyNode, new Vector3(-shoulderX, RIG.shoulderY + (bh - 1) * 0.7, 0)),
+    armR: mk('armR', bodyNode, new Vector3(shoulderX, RIG.shoulderY + (bh - 1) * 0.7, 0)),
+    orbit: mk('orbit', bodyNode, Vector3.Zero()),
+  };
+
+  const meshes: Mesh[] = [];
+  const props = new Map<PropId, Mesh[]>();
+  for (const [key, b] of k.buckets) {
+    const merged = Mesh.MergeMeshes(b.list, true, true);
+    if (!merged) throw new Error(`avatar ${id}: falhou ao juntar ${key}`);
+    merged.name = `${id}:${key}`;
+    merged.material = mats[b.mat];
+    merged.parent = parts[b.owner.part];
+    merged.isPickable = false;
+    merged.receiveShadows = b.mat !== 'glow';
+    meshes.push(merged);
+    if ('prop' in b.owner) {
+      const list = props.get(b.owner.prop) ?? [];
+      list.push(merged);
+      props.set(b.owner.prop, list);
+    }
+  }
+  return { id, root, parts, meshes, props };
+}
