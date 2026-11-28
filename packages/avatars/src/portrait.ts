@@ -1,7 +1,7 @@
 // Retrato do bonequinho em SVG (texto puro, sem DOM nem Babylon): o celular mostra no card de escolha.
 // Mesmo spec do 3D (spec.ts): cor, cabelo e acessorios batem com o boneco da arena.
 import type { CharacterId } from '@septower/shared/view';
-import { AVATARS, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
+import { AVATARS, KNIT_STRIPES, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
 
 const HEAD = { cx: 50, cy: 42, r: 25 };
 
@@ -67,6 +67,7 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'suit': return `<path d="M44 70 L50 84 L56 70Z" fill="#f4f1ea"/><path d="M48.5 72 L51.5 72 L52 84 L48 84Z" fill="${s.accent}"/>`;
     case 'kpi-aura': return `<circle cx="50" cy="56" r="44" fill="none" stroke="${s.glow}" stroke-width="2.5" opacity="0.9"/><rect x="74" y="10" width="4" height="7" fill="${s.glow}"/><rect x="80" y="6" width="4" height="11" fill="${s.glow}"/><rect x="86" y="2" width="4" height="15" fill="${s.glow}"/>`;
     case 'espresso': return `<g data-prop="espresso"><rect x="76" y="76" width="10" height="9" rx="2" fill="#fbfbf7"/><ellipse cx="81" cy="86" rx="8" ry="2" fill="#fbfbf7"/><path d="M79 73 q2 -3 0 -6 M83 73 q2 -3 0 -6" stroke="#bbb" stroke-width="1" fill="none"/></g>`;
+    case 'chevron-knit': return `<g data-prop="chevron-knit"><path d="M33.5 79 L50 86 L66.5 79 V83 L50 90 L33.5 83Z" fill="${KNIT_STRIPES.blue}"/><path d="M33.5 87 L50 94 L66.5 87 V91 L50 98 L33.5 91Z" fill="${KNIT_STRIPES.ivory}"/></g>`;
     case 'headset-left': return `<path d="M${cx - r - 2} ${cy} A${r + 2} ${r + 2} 0 0 1 ${cx + r + 2} ${cy}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx - r - 6}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/><path d="M${cx - r - 2} ${cy + 6} Q${cx - 16} ${cy + 16} ${cx - 7} ${cy + 12}" stroke="#2a2f3a" stroke-width="1.6" fill="none"/><circle cx="${cx - 7}" cy="${cy + 12}" r="1.8" fill="${s.glow}"/>`;
     case 'headset-right': return `<path d="M${cx - r - 4} ${cy - 4} A${r + 4} ${r + 4} 0 0 1 ${cx + r + 4} ${cy - 4}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx + r - 1}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/>`;
     case 'holo-tablet': return `<rect x="8" y="64" width="22" height="16" rx="2" fill="${s.glow}" opacity="0.75" transform="rotate(-12 19 72)"/><path d="M12 74 l4 -4 4 3 5 -6" stroke="#fff" stroke-width="1.2" fill="none" transform="rotate(-12 19 72)"/>`;

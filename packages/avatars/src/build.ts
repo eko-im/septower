@@ -4,7 +4,7 @@
 // a sua propria malha `<id>:prop:<nome>:<material>` (o teste procura por esse nome).
 import { Color3, Mesh, MeshBuilder, PBRMaterial, TransformNode, Vector3, VertexBuffer, type Scene } from '@babylonjs/core';
 import type { CharacterId } from '@septower/shared/view';
-import { AVATARS, rgb, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
+import { AVATARS, KNIT_STRIPES, rgb, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
 
 export type MatKind = 'matte' | 'metal' | 'glow';
 export type PartId = 'body' | 'head' | 'armL' | 'armR' | 'orbit';
@@ -89,6 +89,19 @@ class Kit {
   capsule(o: Owner, mat: MatKind, hex: string, h: number, r: number, p: readonly number[], rot?: readonly number[], scale?: readonly number[]): Mesh {
     const m = MeshBuilder.CreateCapsule('k', { height: h, radius: r, tessellation: this.seg, capSubdivisions: Math.max(2, this.seg >> 2) }, this.scene);
     return this.put(this.at(m, p, rot, scale), o, mat, hex, 1);
+  }
+
+  /** Faixa em V acompanhando a curva do tronco, sem pontas flutuando sobre a roupa. */
+  chevron(o: Owner, hex: string, radius: number, tipY: number): void {
+    const lower: Vector3[] = [], upper: Vector3[] = [];
+    for (let i = -4; i <= 4; i++) {
+      const a = i * Math.PI / 9;
+      const x = radius * Math.sin(a), z = radius * Math.cos(a), y = tipY + 0.15 * Math.abs(Math.sin(a));
+      lower.push(new Vector3(x, y, z));
+      upper.push(new Vector3(x, y + 0.09, z));
+    }
+    const band = MeshBuilder.CreateRibbon('v', { pathArray: [lower, upper], sideOrientation: Mesh.DOUBLESIDE }, this.scene);
+    this.put(band, o, 'matte', hex, 1);
   }
 
   ring(o: Owner, mat: MatKind, hex: string, d: number, thick: number, p: readonly number[], rot?: readonly number[], boost = 1): Mesh {
@@ -208,6 +221,12 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.cyl(o, 'matte', '#fbfbf7', 0.03, 0.26, 0.26, [H.x, H.y - 0.02, H.z + 0.1]);
       k.cyl(o, 'matte', '#fbfbf7', 0.15, 0.17, 0.13, [H.x, H.y + 0.07, H.z + 0.1]);
       k.cyl(o, 'matte', '#3b2416', 0.01, 0.15, 0.15, [H.x, H.y + 0.145, H.z + 0.1]);
+      return;
+    }
+    case 'chevron-knit': {
+      const o = { prop: id, part: 'body' as const };
+      k.chevron(o, KNIT_STRIPES.ivory, 0.32 * bw, 0.75);
+      k.chevron(o, KNIT_STRIPES.blue, 0.32 * bw, 0.90);
       return;
     }
     case 'headset-left':
