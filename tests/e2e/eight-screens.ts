@@ -343,25 +343,6 @@ try {
     return true;
   }
 
-  /** Espera a torre da vaga parar (pousados sem mexer 2 cm em 0,5 s de jogo), ate 3 s de jogo. */
-  async function settled(seat: number): Promise<void> {
-    const pose = () => {
-      const snap = lastOf(arena.msgs, 'snapshot')?.snap;
-      const s = snap?.seats.find((x) => x.index === seat);
-      return { tick: snap?.tick ?? 0, bodies: new Map((s?.bodies.slice(0, -1) ?? []).map((b) => [b.id, b.pos])) };
-    };
-    const start = pose().tick;
-    let ref = pose();
-    await until(arena, 'torre parada', () => {
-      if (over()) return true;
-      const now = pose();
-      if (now.tick >= start + 360) return true;
-      const moved = [...now.bodies].some(([id, q]) => { const r = ref.bodies.get(id); return !r || Math.hypot(q.x - r.x, q.y - r.y) > 0.02; });
-      if (moved) { ref = now; return false; }
-      return now.tick >= ref.tick + 60;
-    }, WAIT_MS);
-  }
-
   async function play(p: (typeof phones)[number]): Promise<number> {
     const me = matchOf.get(p.character)!;
     const caster = p.character === LIGHT || p.character === DARK;
@@ -413,9 +394,8 @@ try {
         if (!(await steerOff(p, me))) continue;
       } else if (p.character === COPILOT && spellsDone) {
         // Emilson segue a sombra do Copiloto e solta sem o ritmo de 2 s: e quem fecha a partida.
-        // Torre parada antes de mirar: a peca ativa cai devagar enquanto isso e o encaixe vale para a torre de agora.
-        await settled(me);
         if (!(await aim(p, me, press))) break;
+        log(`${p.name}: copiloto, torre ${self.height.toFixed(1)} m`);
       } else {
         // Os lançadores continuam conquistando a carga por pousos; o antigo holdBack os parava
         // já a 6 m. Depois da prova de magia, todos voltam a disputar a meta real no ritmo normal.
