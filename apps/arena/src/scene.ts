@@ -5,7 +5,7 @@ import {
   PBRMaterial, Quaternion, ReflectionProbe, Scene, SceneInstrumentation, ShadowGenerator, StandardMaterial, Texture,
   Vector3, WebGPUEngine,
 } from '@babylonjs/core';
-import type { BodyShape, BodySnapshot, MatchSnapshot } from '@septower/shared/view';
+import type { BodyShape, BodySnapshot, GameEventType, MatchSnapshot } from '@septower/shared/view';
 import { arcLayout, frameCamera, type SeatPlace } from './layout.js';
 import { SnapshotBuffer } from './interp.js';
 import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies } from './instances.js';
@@ -381,7 +381,7 @@ export class Arena {
     collectTints(snap, this.tints);
     if (snap.seats.length !== this.places.length) this.setSeats(snap.seats.length, this.lockZ);
     const hard = (seat: number) => wasHardDrop(seat, prev, this.prev2ById);
-    for (const e of snap.events) react(e, this.sink, hard);
+    for (const e of snap.events) { react(e, this.sink, hard); this.seen[e.type]++; }
     if (wonNow(prev, snap) !== null) this.sink.sound('win');
   }
 
@@ -506,6 +506,8 @@ export class Arena {
   }
 
   quality: Quality = 'high';
+  /** Eventos recebidos por tipo (E2E e ?debug=1). */
+  readonly seen: Record<GameEventType, number> = { cast: 0, hit: 0, blocked: 0, land: 0, lost: 0, charge: 0 };
 
   /**
    * high = MSAA 4x + bloom + sombra; low = sem MSAA, FXAA, sem bloom, sem sombra, render a 2/3 da tela.
@@ -522,7 +524,7 @@ export class Arena {
   }
 
   /** Para o teste de pixel e o ?debug=1: o que esta ligado. */
-  stats(): { engine: EngineKind; quality: Quality; drawCalls: number; cubes: number; bloom: boolean; tonemap: number; groups: string[]; perGroup: number[]; firstColor: number[][] } {
+  stats(): { engine: EngineKind; quality: Quality; drawCalls: number; cubes: number; bloom: boolean; tonemap: number; groups: string[]; perGroup: number[]; firstColor: number[][]; seen: Record<GameEventType, number> } {
     return {
       engine: this.kind,
       quality: this.quality,
@@ -532,6 +534,7 @@ export class Arena {
       tonemap: this.pipeline.imageProcessing.toneMappingType,
       groups: [...THEMES[this.theme].groupNames],
       perGroup: this.batches.map((b) => b.count),
+      seen: { ...this.seen },
       firstColor: this.batches.map((b) => Array.from(b.colors.subarray(0, 3)).map((x) => +x.toFixed(2))),
     };
   }

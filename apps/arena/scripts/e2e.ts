@@ -13,7 +13,7 @@ const outIdx = args.indexOf('--out');
 const out = resolve(outIdx >= 0 ? args[outIdx + 1]! : join(tmpdir(), 'septower-shots'));
 mkdirSync(out, { recursive: true });
 const pwPath = process.env.PLAYWRIGHT;
-const pw = pwPath ? await import(pathToFileURL(join(pwPath, 'index.mjs')).href) : await import('playwright' as string);
+const pw = pwPath ? await import(pathToFileURL(/\.m?js$/.test(pwPath) ? pwPath : join(pwPath, 'index.mjs')).href) : await import('playwright' as string);
 const { chromium } = pw.default ?? pw;
 
 const server = await startServer({
@@ -43,7 +43,10 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(out, 'e2e-results.png') });
   const title = await page.textContent('.results h1');
-  console.log(JSON.stringify({ mid, title, errors, server: server.stats() }, null, 2));
+  const end = await page.evaluate(() => (window as any).__arena.stats());
+  const sounds = await page.evaluate(() => (window as any).__arena.sounds());
+  console.log(JSON.stringify({ mid: { cubes: mid.cubes, drawCalls: mid.drawCalls }, seen: end.seen, sounds, title, errors, server: server.stats() }, null, 2));
+  if (end.seen.land <= 0) fail.push('nenhum evento land chegou');
   if (mid.cubes <= 0) fail.push('nenhum cubo desenhado na partida');
   if (!title) fail.push('tela de resultado sem titulo');
   if (errors.length) fail.push(`erros na pagina: ${errors.join(' | ')}`);

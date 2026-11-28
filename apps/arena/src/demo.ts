@@ -86,6 +86,8 @@ export function demoResults(snap: MatchSnapshot, room: RoomState, winner = 3): {
     return {
       matchIndex: s.index, name: info?.name ?? `vaga ${s.index + 1}`, character: s.character, bot: info?.bot ?? false,
       height: s.height, lostBlocks: s.lostBlocks, finished: s.index === winner, eliminated: s.eliminated,
+      // Fixture nao tem placar de magia: contagem fixa por vaga so para a tela.
+      magicCast: s.index % 3, magicTaken: (s.index + 1) % 2,
     };
   });
   return { winner, rows };

@@ -211,11 +211,11 @@ export class Results {
     this.title.style.setProperty('--c', w ? colorOf(w.character) : '#fff');
     const sorted = [...rows].sort((a, b) => Number(b.matchIndex === winner) - Number(a.matchIndex === winner) || b.height - a.height);
     const head = el('tr');
-    for (const t of ['', 'Jogador', 'Personagem', 'Altura', 'Perdidos', '']) head.append(el('th', undefined, t));
+    for (const t of ['', 'Jogador', 'Personagem', 'Altura', 'Perdidos', 'Magias', '']) head.append(el('th', undefined, t));
     this.table.replaceChildren(head, ...sorted.map((r, i) => {
       const tr = el('tr', r.matchIndex === winner ? 'win' : undefined);
       tr.style.setProperty('--c', colorOf(r.character));
-      for (const t of [`${i + 1}.`, r.bot ? `${r.name} (bot)` : r.name, characterName(r.character), `${r.height.toFixed(1)} m`, String(r.lostBlocks), r.finished ? 'chegou' : r.eliminated ? 'eliminado' : '']) tr.append(el('td', undefined, t));
+      for (const t of [`${i + 1}.`, r.bot ? `${r.name} (bot)` : r.name, characterName(r.character), `${r.height.toFixed(1)} m`, String(r.lostBlocks), `${r.magicCast} lancadas, ${r.magicTaken} recebidas`, r.finished ? 'chegou' : r.eliminated ? 'eliminado' : '']) tr.append(el('td', undefined, t));
       return tr;
     }));
     this.again.hidden = !host;

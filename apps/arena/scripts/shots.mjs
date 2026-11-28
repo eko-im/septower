@@ -24,7 +24,7 @@ const fpsSeconds = Number(opt('--fps', '30'));
 const MAX_DIFF = Number(opt('--max-diff', '0.0002'));
 mkdirSync(out, { recursive: true });
 
-const pw = process.env.PLAYWRIGHT ? await import(pathToFileURL(join(process.env.PLAYWRIGHT, 'index.mjs')).href) : await import('playwright');
+const pw = process.env.PLAYWRIGHT ? await import(pathToFileURL(process.env.PLAYWRIGHT.endsWith('.js') || process.env.PLAYWRIGHT.endsWith('.mjs') ? process.env.PLAYWRIGHT : join(process.env.PLAYWRIGHT, 'index.mjs')).href) : await import('playwright');
 const { chromium } = pw.default ?? pw;
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png' };
