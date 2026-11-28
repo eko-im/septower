@@ -51,7 +51,7 @@ describe('pouso (review P0 #1)', () => {
         }
         m.step();
       }
-      const out = { f: m.fingerprint(), snap: JSON.stringify(m.snapshot()), seats: m.seats.map((s) => s.landed.length) };
+      const out = { f: m.fingerprint(), snap: JSON.stringify(m.snapshot()), seats: m.seats.map((s) => s.lands) }; // pousos: corpo de vaga fora que cai no abismo sai (r6 C1)
       m.free();
       return out;
     };
