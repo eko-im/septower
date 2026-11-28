@@ -1,0 +1,94 @@
+// Auditorias r5 (B1, C1) e chat-90 (N1): vaga eliminada e faixa da peca ativa.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Match, initPhysics, PHYSICS, type MatchConfig } from '../src/index.js';
+
+beforeAll(async () => { await initPhysics(); });
+
+const make = (seats: number, over: Partial<MatchConfig> = {}) => new Match({
+  seed: 1, seats: Array.from({ length: seats }, () => ({ character: null })),
+  mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'arcane', ...over,
+});
+
+/** Leva a peca ativa da vaga 0 para fora do pedestal e solta: cai no abismo, perde 1 vida. */
+const dropIntoAbyss = (m: Match) => {
+  for (let i = 0; i < 8; i++) {
+    m.push(0, { t: 'move', dx: 1, dz: 0 });
+    m.run(PHYSICS.inputCooldownTicks);
+  }
+  m.push(0, { t: 'hard' });
+  const lives = m.seats[0]!.lives;
+  for (let i = 0; i < 10 * PHYSICS.tickHz && m.seats[0]!.lives === lives; i++) m.step();
+};
+
+const eliminateSeat0 = (m: Match) => {
+  for (let k = 0; k < 3 && !m.seats[0]!.eliminated; k++) dropIntoAbyss(m);
+  expect(m.seats[0]!.eliminated).toBe(true);
+};
+
+/** Borda da celula mais distante da origem da vaga, em x. */
+const reach = (m: Match, seat: number) => {
+  const s = m.seats[seat]!;
+  const t = s.active!.body.translation();
+  return Math.max(...s.active!.cells.map(([cx]) => Math.abs(t.x + cx - s.originX) + 0.5));
+};
+
+describe('vaga eliminada (B1, C1)', () => {
+  it('B1: sem peca nova e sem peca congelada no ar; snapshot sem peca ativa', () => {
+    const m = make(2);
+    eliminateSeat0(m);
+    expect(m.seats[0]!.active).toBeNull();
+    m.run(5 * PHYSICS.tickHz);
+    expect(m.seats[0]!.active).toBeNull();
+    const snap = m.snapshot().seats[0]!;
+    expect(snap.eliminated).toBe(true);
+    expect(snap.bodies.length).toBe(m.seats[0]!.landed.length);
+    m.free();
+  });
+
+  it('B1: input de vaga eliminada nao fica guardado', () => {
+    const m = make(2);
+    eliminateSeat0(m);
+    for (let i = 0; i < 50; i++) m.push(0, { t: 'move', dx: 1, dz: 0 });
+    m.step();
+    expect((m as unknown as { pending: unknown[][] }).pending[0]!.length).toBe(0);
+    m.free();
+  });
+
+  it('C1: bloco de vaga eliminada fora da faixa sai (nao apoia a torre vizinha)', () => {
+    const m = make(2);
+    // Um bloco pousado na vaga 0 antes de eliminar.
+    m.push(0, { t: 'hard' });
+    for (let i = 0; i < 5 * PHYSICS.tickHz && m.seats[0]!.landed.length === 0; i++) m.step();
+    expect(m.seats[0]!.landed.length).toBeGreaterThan(0);
+    eliminateSeat0(m);
+    const s0 = m.seats[0]!;
+    const stray = s0.landed[0]!;
+    // Arremessado para cima do pedestal vizinho (o caso do #59).
+    stray.setTranslation({ x: m.seats[1]!.originX, y: 1.5, z: 0 }, true);
+    m.step();
+    expect(s0.landed.includes(stray)).toBe(false);
+    m.free();
+  });
+});
+
+describe('faixa da peca ativa (N1)', () => {
+  it('30 moves para a direita nao passam da faixa', () => {
+    const m = make(2, { mode: 'RACE' });
+    for (let i = 0; i < 30; i++) {
+      m.push(0, { t: 'move', dx: 1, dz: 0 });
+      m.run(PHYSICS.inputCooldownTicks);
+    }
+    expect(reach(m, 0)).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
+    m.free();
+  });
+
+  it('30 moves para a esquerda nao passam da faixa', () => {
+    const m = make(2, { mode: 'RACE' });
+    for (let i = 0; i < 30; i++) {
+      m.push(1, { t: 'move', dx: -1, dz: 0 });
+      m.run(PHYSICS.inputCooldownTicks);
+    }
+    expect(reach(m, 1)).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
+    m.free();
+  });
+});
