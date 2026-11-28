@@ -48,7 +48,9 @@ jobs:
   # so no texto do HUD. Para atualizar: baixar o artefato arena-shots de um run verde e copiar os PNG.
   arena-shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # Medido em 14 runs verdes: render de 337-695 s, job de 353-716 s; 6 de 14 ficaram a 4-18 s do limite de 12 min.
+    # 20 min da folga sobre o pior caso (716 s). Nao muda a comparacao de pixels.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
