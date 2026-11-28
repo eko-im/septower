@@ -195,14 +195,19 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     expect(need('aurelio') - need(null)).toBe(1.5 * PHYSICS.tickHz);
   });
 
-  it('honestidade: todo efeito implemented tem teste nesta suite', () => {
+  it('honestidade: todo efeito implemented.sim tem teste (aqui ou em roster-mechanics); ui ainda nao existe', () => {
     const covered = new Set([
       'suleiman.passive', 'suleiman.deficiency', 'samuel.passive', 'frederico.passive', 'fernando.passive',
       'emilson.deficiency', 'nelcael.deficiency', 'rogerio.deficiency', 'aurelio.deficiency',
+      // roster-mechanics.test.ts (round 2)
+      'lauma.passive', 'pablo.passive', 'pablo.deficiency', 'nelcael.passive', 'frederico.deficiency',
+      'samuel.deficiency', 'aurelio.passive',
     ]);
-    const claimed = ROSTER.flatMap((c) =>
-      (['passive', 'supreme', 'deficiency'] as const).filter((k) => c[k].implemented).map((k) => `${c.id}.${k}`),
-    );
-    expect(new Set(claimed)).toEqual(covered);
+    const claimed = (field: 'sim' | 'ui') => new Set(ROSTER.flatMap((c) =>
+      (['passive', 'supreme', 'deficiency'] as const).filter((k) => c[k].implemented[field]).map((k) => `${c.id}.${k}`),
+    ));
+    expect(claimed('sim')).toEqual(covered);
+    // Nenhum cliente desenha efeito ainda (round 3).
+    expect(claimed('ui')).toEqual(new Set());
   });
 });
