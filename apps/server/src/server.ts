@@ -134,6 +134,8 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
 };
 
+export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
+
 export function lanUrl(port: number): string {
   for (const list of Object.values(networkInterfaces())) {
     for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) return `http://${a.address}:${port}`;
@@ -198,6 +200,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
 
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
+    // Site de time, nao produto publico: nenhum buscador indexa nem segue links (inclui 404/302/405).
+    res.setHeader('x-robots-tag', 'noindex, nofollow');
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405).end();
       return;
@@ -206,6 +210,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     if (path === null) { res.writeHead(400).end(); return; }
     // Checagem de saude do host (Fly, Docker HEALTHCHECK): so diz que o processo responde.
     if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('ok\n'); return; }
+    if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(ROBOTS_TXT); return; }
     if (path === '/' || path === '/arena') { res.writeHead(302, { location: '/arena/' }).end(); return; }
     if (path === '/play') { res.writeHead(302, { location: '/play/' + (req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') }).end(); return; }
     if (path.startsWith('/arena/')) return serveStatic(dirs.arena, path.slice('/arena'.length), res);
