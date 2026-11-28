@@ -1,0 +1,132 @@
+// Screenshot + fps da arena em Chromium headless (WebGL2). Uso, depois de `npm run build -w @septower/arena`:
+//   PLAYWRIGHT=/caminho/node_modules/playwright node apps/arena/scripts/shots.mjs [--out DIR] [--update] [--fps 30]
+// Sem PLAYWRIGHT, tenta `import('playwright')`. O repo nao depende de Playwright (so o Babylon entra neste round),
+// entao isto roda fora do CI.
+// Falha (exit 1) se: uma cena difere da referencia em test/shots/ acima do limite, o raio da magia nao aparece,
+// ou o p95 de fps fica abaixo de 55.
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = fileURLToPath(new URL('..', import.meta.url));
+const dist = join(here, 'dist');
+const refDir = join(here, 'test', 'shots');
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
+const out = resolve(opt('--out', join(here, 'shots-out')));
+const update = args.includes('--update');
+const fpsSeconds = Number(opt('--fps', '30'));
+/** Fracao maxima de pixels diferentes (canal > 24/255) antes de reprovar. */
+const MAX_DIFF = Number(opt('--max-diff', '0.02'));
+mkdirSync(out, { recursive: true });
+
+const pw = process.env.PLAYWRIGHT ? await import(pathToFileURL(join(process.env.PLAYWRIGHT, 'index.mjs')).href) : await import('playwright');
+const { chromium } = pw.default ?? pw;
+
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png' };
+const server = createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/ref/')) {
+    const f = join(refDir, url.pathname.slice(5));
+    if (!existsSync(f)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': 'image/png' }).end(readFileSync(f));
+    return;
+  }
+  let p = url.pathname.replace(/^\/arena\/?/, '');
+  if (!p) p = 'index.html';
+  const f = join(dist, p);
+  if (!f.startsWith(dist) || !existsSync(f)) { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'content-type': types[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/arena/`;
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+const logs = [];
+page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`));
+page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
+
+const failures = [];
+const report = { scenes: {}, fps: null };
+
+/** Fracao de pixels que diferem da referencia, calculada no navegador (sem dependencia de PNG no Node). */
+async function diff(name, png) {
+  if (!existsSync(join(refDir, `${name}.png`))) return null;
+  const b64 = png.toString('base64');
+  return page.evaluate(async ({ ref, cur }) => {
+    const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+    const [a, b] = await Promise.all([load(ref), load(cur)]);
+    const c = new OffscreenCanvas(a.width, a.height);
+    const x = c.getContext('2d');
+    x.drawImage(a, 0, 0);
+    const da = x.getImageData(0, 0, a.width, a.height).data;
+    x.clearRect(0, 0, a.width, a.height);
+    x.drawImage(b, 0, 0, a.width, a.height);
+    const db = x.getImageData(0, 0, a.width, a.height).data;
+    let bad = 0;
+    for (let i = 0; i < da.length; i += 4) {
+      if (Math.abs(da[i] - db[i]) > 24 || Math.abs(da[i + 1] - db[i + 1]) > 24 || Math.abs(da[i + 2] - db[i + 2]) > 24) bad++;
+    }
+    return bad / (da.length / 4);
+  }, { ref: `${base.replace('/arena/', '')}/ref/${name}.png`, cur: `data:image/png;base64,${b64}` });
+}
+
+async function scene(name, query) {
+  await page.goto(`${base}?engine=webgl&freeze=1&${query}`);
+  await page.waitForFunction(() => window.__arena && window.__arena.stats().cubes >= 0, null, { timeout: 30000 });
+  // Deixa o ambiente, as sombras e o bloom assentarem.
+  await page.waitForTimeout(2500);
+  const stats = await page.evaluate(() => ({ ...window.__arena.stats(), beam: window.__arena.beam() }));
+  const png = await page.screenshot({ type: 'png' });
+  writeFileSync(join(out, `${name}.png`), png);
+  if (update) { mkdirSync(refDir, { recursive: true }); writeFileSync(join(refDir, `${name}.png`), png); }
+  const d = update ? 0 : await diff(name, png);
+  report.scenes[name] = { ...stats, diff: d };
+  if (d === null) failures.push(`${name}: sem referencia em test/shots/ (rode com --update)`);
+  else if (d > MAX_DIFF) failures.push(`${name}: ${(d * 100).toFixed(2)}% dos pixels diferem da referencia (limite ${MAX_DIFF * 100}%)`);
+  return stats;
+}
+
+await scene('lobby', 'demo=lobby');
+const match = await scene('match-7', 'demo=match');
+if (match.cubes < 300) failures.push(`match-7: so ${match.cubes} cubos desenhados`);
+const magic = await scene('magic-hit', 'demo=magic');
+if (!magic.beam) failures.push('magic-hit: raio da magia nao esta visivel');
+await scene('results', 'demo=results');
+await scene('match-7-vek', 'demo=match&theme=vek');
+
+if (fpsSeconds > 0) {
+  await page.goto(`${base}?engine=webgl&debug=1&demo=match`);
+  await page.waitForFunction(() => window.__arena, null, { timeout: 30000 });
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => window.__arena.meter.reset());
+  await page.waitForTimeout(fpsSeconds * 1000);
+  const r = await page.evaluate(() => {
+    const s = window.__arena.meter.samples();
+    const sorted = [...s].sort((a, b) => a - b);
+    const p = (q) => sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
+    const st = window.__arena.stats();
+    return { frames: s.length, meanMs: s.reduce((a, b) => a + b, 0) / s.length, p50Ms: p(0.5), p95Ms: p(0.95), drawCalls: st.drawCalls, cubes: st.cubes, engine: st.engine };
+  });
+  // fps p95 = 1000 / (tempo de quadro p95): 95% dos quadros sao pelo menos tao rapidos.
+  r.fpsP95 = 1000 / r.p95Ms;
+  r.renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'desconhecido';
+  });
+  report.fps = r;
+  if (r.fpsP95 < 55) failures.push(`fps: p95 ${r.fpsP95.toFixed(1)} < 55 (${r.renderer})`);
+}
+
+await browser.close();
+server.close();
+writeFileSync(join(out, 'report.json'), JSON.stringify({ report, failures, logs: logs.slice(-40) }, null, 2));
+console.log(JSON.stringify(report, null, 2));
+if (failures.length) {
+  console.error(`shots: ${failures.length} falha(s)\n${failures.join('\n')}`);
+  process.exit(1);
+}
+console.log('shots: ok');

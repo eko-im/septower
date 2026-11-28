@@ -4,13 +4,61 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>septower - arena</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #f4f1ea; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
+      #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      #ui { position: fixed; inset: 0; pointer-events: none; }
+      #ui .screen { pointer-events: auto; }
+      [hidden] { display: none !important; }
+      #status { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); font-size: 22px; color: #ff8a80; }
+      #fps { position: fixed; top: 8px; left: 8px; font: 16px/1.2 ui-monospace, monospace; background: #000a; padding: 4px 8px; border-radius: 4px; }
+
+      .lobby { position: absolute; inset: 0; display: grid; grid-template-columns: 1.1fr 1fr; gap: 4vw; padding: 5vh 5vw; background: linear-gradient(90deg, #000d 0%, #0008 60%, #0004 100%); }
+      .lobby .head { align-self: center; }
+      .lobby .label { font-size: 28px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.12em; }
+      .lobby .code { font-size: min(22vw, 260px); font-weight: 800; letter-spacing: 0.08em; line-height: 1; margin: 0 0 4vh; text-shadow: 0 0 40px #ffd27a88; }
+      .lobby .qr { display: block; width: 300px; height: 300px; image-rendering: pixelated; background: #fff; border-radius: 12px; margin: 0 0 3vh; }
+      .lobby .url { font-size: 34px; font-family: ui-monospace, monospace; word-break: break-all; color: #ffd27a; }
+      .lobby .side { align-self: center; }
+      .lobby h2 { font-size: 34px; margin: 0 0 12px; }
+      .players { list-style: none; margin: 0 0 24px; padding: 0; font-size: 30px; }
+      .players li { display: flex; gap: 16px; align-items: baseline; padding: 6px 12px; border-left: 8px solid var(--c, #888); margin-bottom: 6px; background: #ffffff0d; }
+      .players .pname { font-weight: 700; min-width: 7em; }
+      .players .pchar { color: var(--c); flex: 1; }
+      .players .pready { font-size: 22px; opacity: 0.7; }
+      .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px; }
+      .form label { display: grid; gap: 4px; font-size: 20px; opacity: 0.85; }
+      select { font-size: 22px; padding: 6px; background: #1b1d24; color: inherit; border: 1px solid #555; border-radius: 6px; }
+      button.big { font-size: 40px; font-weight: 800; padding: 16px 48px; border: 0; border-radius: 12px; background: #ffd27a; color: #1a1208; cursor: pointer; }
+      button.big:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+      .note { font-size: 22px; opacity: 0.8; }
+
+      .hud { position: absolute; inset: 0; }
+      .hud .seat { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; text-shadow: 0 2px 6px #000, 0 0 2px #000; transition: background 0.2s; padding: 4px 10px; border-radius: 10px; }
+      .hud .seat.flash { background: #ff1a1a88; }
+      .hud .name { font-size: 32px; font-weight: 800; color: var(--c); }
+      .hud .char { font-size: 22px; opacity: 0.9; }
+      .hud .stats { font-size: 26px; font-weight: 700; }
+      .hud .badge { display: inline-block; font-size: 18px; margin: 2px; padding: 1px 8px; border-radius: 999px; background: #000a; border: 1px solid var(--c); }
+      .hud .charge { font-size: 20px; font-weight: 800; color: #1a1208; background: var(--c); border-radius: 999px; padding: 0 10px; display: inline-block; box-shadow: 0 0 18px var(--c); }
+      .hud .count { font-size: 72px; font-weight: 900; color: #ffd27a; }
+      .hud .count:empty { display: none; }
+      .goal-label { position: absolute; left: 0; top: 0; font-size: 26px; font-weight: 800; letter-spacing: 0.1em; color: #ffd27a; text-shadow: 0 2px 6px #000; padding-right: 12px; }
+
+      .results { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; background: #000b; }
+      .results h1 { font-size: 96px; margin: 0; color: var(--c); text-shadow: 0 0 40px var(--c); }
+      .results table { border-collapse: collapse; font-size: 30px; }
+      .results td, .results th { padding: 8px 20px; text-align: left; }
+      .results th { font-size: 20px; opacity: 0.7; text-transform: uppercase; }
+      .results tr td:nth-child(2) { color: var(--c); font-weight: 700; }
+      .results tr.win { background: #ffd27a22; }
+    </style>
   </head>
   <body>
-    <h1>septower arena</h1>
-    <p>Sala: <strong id="code">...</strong> <span id="role"></span></p>
-    <img id="qr" hidden width="224" height="224" style="image-rendering: pixelated; max-width: 100%; height: auto" alt="Escaneie com a câmera do celular no mesmo Wi-Fi para entrar nesta sala" />
-    <p>Entrar: <a id="join" href="#"></a></p>
-    <pre id="state">conectando...</pre>
+    <canvas id="view"></canvas>
+    <div id="ui"></div>
+    <div id="status">conectando...</div>
+    <div id="fps" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
