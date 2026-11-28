@@ -37,6 +37,12 @@ export function arcLayout(n: number, spacing: number = VIEW_SEAT_SPACING, stepDe
   return out;
 }
 
+/** Lobby: margem a direita (m) para o boneco da ultima vaga e fracao da tela que o chao desce. */
+export interface StageFrame {
+  right: number;
+  lift: number;
+}
+
 export interface CameraFrame {
   pos: { x: number; y: number; z: number };
   target: { x: number; y: number; z: number };
@@ -46,12 +52,12 @@ export interface CameraFrame {
  * Camera que ve todas as vagas e a torre mais alta. Sobe com a torre.
  * fovY em rad, aspect = largura / altura.
  */
-export function frameCamera(places: readonly SeatPlace[], tallest: number, goal: number | null, fovY: number, aspect: number): CameraFrame {
+export function frameCamera(places: readonly SeatPlace[], tallest: number, goal: number | null, fovY: number, aspect: number, stage: StageFrame | null = null): CameraFrame {
   const half = PHYSICS.pedestalHalfWidth + 1.5;
   let minX = -half, maxX = half, maxZ = 0;
   for (const p of places) {
     minX = Math.min(minX, p.x - half);
-    maxX = Math.max(maxX, p.x + half);
+    maxX = Math.max(maxX, p.x + half + (stage?.right ?? 0));
     maxZ = Math.max(maxZ, p.z);
   }
   // Mostra a peca que nasce (sim.ts: altura + spawnClearance, celulas ate ~2 m acima) e, se perto, a meta.
@@ -64,7 +70,8 @@ export function frameCamera(places: readonly SeatPlace[], tallest: number, goal:
   const distH = height / 2 / tanY;
   const dist = Math.max(distW, distH) * 1.05;
   const cx = (minX + maxX) / 2;
-  const cy = (top + bottom) / 2;
+  // Palco do lobby: sobe a camera `lift` da altura da tela, e o chao desce para a faixa de baixo.
+  const cy = (top + bottom) / 2 + (stage ? stage.lift * 2 * dist * tanY : 0);
   // Camera atras da corda (lado +z), um pouco acima, olhando para o meio do arco.
   return {
     pos: { x: cx, y: cy + dist * 0.18, z: maxZ + dist },
