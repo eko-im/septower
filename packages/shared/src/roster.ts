@@ -1,7 +1,7 @@
 /**
  * SSOT do elenco. Os numeros aqui sao lidos pela simulacao (sim.ts).
  * `implemented.sim`: o efeito muda fisica/controle/estado e tem teste que falha sem ele.
- * `implemented.ui`: o cliente desenha o efeito. Fica false ate o round 3 desenhar.
+ * `implemented.ui`: arena ou controle desenha o efeito; regra e prova em apps/arena/test/roster-ui.test.ts.
  */
 export type CharacterId =
   | 'suleiman' | 'lauma' | 'emilson' | 'frederico' | 'pablo'
@@ -109,16 +109,16 @@ export interface Character {
 export const ROSTER: readonly Character[] = [
   {
     id: 'suleiman', name: 'Suleiman', role: 'CEO', title: 'O Visionario do Escopo Infinito',
-    passive: { name: 'Visao de Longo Prazo', text: 'Ve 3 pecas na fila; blocos nos primeiros 3 m pesam +15%.', implemented: { sim: true, ui: false } },
+    passive: { name: 'Visao de Longo Prazo', text: 'Ve 3 pecas na fila; blocos nos primeiros 3 m pesam +15%.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Pivot de Segunda de Manha', text: 'A proxima peca dos rivais vira um monolito estrela.', implemented: { sim: true, ui: false } },
     deficiency: { name: 'Precisava pra Ontem', text: 'Pecas descem 15% mais rapido.', implemented: { sim: true, ui: false } },
     modifiers: { previewCount: 3, lowMassMul: 1.15, lowMassBelowY: 3, fallSpeedMul: 1.15 },
   },
   {
     id: 'lauma', name: 'Lauma', role: 'Manager', title: 'A Maestrina do Alinhamento',
-    passive: { name: 'Gestao de Crise', text: 'Torre inclinada > 12 graus ganha amortecimento por 2 s.', implemented: { sim: true, ui: false } },
+    passive: { name: 'Gestao de Crise', text: 'Torre inclinada > 12 graus ganha amortecimento por 2 s.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Daily Surpresa', text: 'Solda os 3 ultimos blocos ou trava a rotacao dos 2 lideres.', implemented: { sim: true, ui: false } },
-    deficiency: { name: 'Context Switching', text: 'Duas magias em < 8 s invertem esquerda/direita por 2 s.', implemented: { sim: true, ui: false } },
+    deficiency: { name: 'Context Switching', text: 'Duas magias em < 8 s invertem esquerda/direita por 2 s.', implemented: { sim: true, ui: true } },
     modifiers: {
       tiltGuard: { maxTiltDeg: 12, seconds: 2, cooldownSeconds: 12, linearDamping: 2, angularDamping: 6 },
       contextSwitch: { windowSeconds: 8, seconds: 2 },
@@ -128,21 +128,21 @@ export const ROSTER: readonly Character[] = [
     id: 'emilson', name: 'Emilson', role: 'ai-ops', title: 'O Domador de Enxames',
     passive: { name: 'Copiloto Heuristico', text: 'Mostra a sombra da melhor posicao.', implemented: { sim: false, ui: false } },
     supreme: { name: 'Orquestracao Swarm', text: 'Corrige 1 bloco torto ou falsifica a previa dos rivais.', implemented: { sim: true, ui: false } },
-    deficiency: { name: 'HTTP 429 Rate Limit', text: 'Mais de 7 giros na mesma peca travam os comandos por 1,2 s.', implemented: { sim: true, ui: false } },
+    deficiency: { name: 'HTTP 429 Rate Limit', text: 'Mais de 7 giros na mesma peca travam os comandos por 1,2 s.', implemented: { sim: true, ui: true } },
     modifiers: { rotationRateLimit: 7, rateLimitLockSeconds: 1.2 },
   },
   {
     id: 'frederico', name: 'Frederico', role: 'PO, SA', title: 'O Senhor do Backlog',
-    passive: { name: 'Backlog Priorizado', text: '2 slots de Hold.', implemented: { sim: true, ui: false } },
+    passive: { name: 'Backlog Priorizado', text: '2 slots de Hold.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Mudanca de Criterio de Aceite', text: 'Vira viga plana ou joga um NFR 2x2x2 no alvo.', implemented: { sim: true, ui: false } },
-    deficiency: { name: 'Revisao de ADR', text: 'A cada 5 pecas, Hard Drop travado por 2 s.', implemented: { sim: true, ui: false } },
+    deficiency: { name: 'Revisao de ADR', text: 'A cada 5 pecas, Hard Drop travado por 2 s.', implemented: { sim: true, ui: true } },
     modifiers: { holdSlots: 2, hardDropLock: { every: 5, seconds: 2 } },
   },
   {
     id: 'pablo', name: 'Pablo', role: 'UX/UI', title: 'O Monge do Pixel-Perfect',
     passive: { name: 'Snap to Grid', text: 'Encaixe alinhado ganha +40% de atrito.', implemented: { sim: true, ui: false } },
     supreme: { name: 'Auto-Layout', text: 'Realinha 2 blocos ou tira o contraste dos rivais.', implemented: { sim: true, ui: false } },
-    deficiency: { name: 'TOC de 1 Pixel', text: 'Encaixe torto faz a torre tremer por 2 s.', implemented: { sim: true, ui: false } },
+    deficiency: { name: 'TOC de 1 Pixel', text: 'Encaixe torto faz a torre tremer por 2 s.', implemented: { sim: true, ui: true } },
     modifiers: {
       gridSnap: { tolerance: 0.05, frictionMul: 1.4, tremorSeconds: 2, tremorImpulse: 0.3, tremorPeriodTicks: 15 },
     },
@@ -158,27 +158,27 @@ export const ROSTER: readonly Character[] = [
     id: 'samuel', name: 'Samuel', role: 'dev-be', title: 'O Tita do Quarkus',
     passive: { name: 'Transacao ACID', text: 'Blocos na metade de baixo da meta pesam +35%.', implemented: { sim: true, ui: false } },
     supreme: { name: 'ROLLBACK', text: 'Volta a torre 3 s ou congela os rivais (GC).', implemented: { sim: true, ui: false } },
-    deficiency: { name: 'Backend Nao Faz Telinha', text: 'Controle em modo terminal JSON cinza.', implemented: { sim: true, ui: false } },
+    deficiency: { name: 'Backend Nao Faz Telinha', text: 'Controle em modo terminal JSON cinza.', implemented: { sim: true, ui: true } },
     modifiers: { lowMassMul: 1.35, lowMassBelowY: -1 /* -1 = metade da meta, resolvido na partida */, jsonTerminal: true },
   },
   {
     id: 'nelcael', name: 'Nelcael', role: 'dev-fs', title: 'O Canivete Suico Full-Stack',
     passive: { name: 'Versatilidade', text: 'Base mais pesada, topo mais agil.', implemented: { sim: true, ui: false } },
-    supreme: { name: 'Hotfix em Producao', text: 'Ponte entre colunas ou CORS nos rivais.', implemented: { sim: true, ui: false } },
+    supreme: { name: 'Hotfix em Producao', text: 'Ponte entre colunas ou CORS nos rivais.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Aproveita que Ja Ta Mexendo', text: 'A cada 6 pecas vem uma peca acoplada de 6 cubos.', implemented: { sim: true, ui: false } },
     modifiers: { megaPieceEvery: 6, lowMassMul: 1.2, lowMassBelowY: -1, highCooldownMul: 1 / 1.2 },
   },
   {
     id: 'rogerio', name: 'Rogerio', role: 'PM, SA', title: 'O Mestre do Caminho Critico',
-    passive: { name: 'Mitigacao de Risco', text: '1 escudo por partida anula a 1a magia dark recebida.', implemented: { sim: true, ui: false } },
-    supreme: { name: 'Cobranca de Status', text: 'Guia laser ou modal de Status Report nos rivais.', implemented: { sim: true, ui: false } },
+    passive: { name: 'Mitigacao de Risco', text: '1 escudo por partida anula a 1a magia dark recebida.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Cobranca de Status', text: 'Guia laser ou modal de Status Report nos rivais.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Atraso no Caminho Critico', text: 'Perdeu bloco: as 2 proximas pecas caem 25% mais rapido.', implemented: { sim: true, ui: false } },
     modifiers: { lostBlockPenaltyPieces: 2, lostBlockPenaltyFallMul: 1.25, shields: 1 },
   },
   {
     id: 'aurelio', name: 'Aurelio', role: 'BA, QA', title: 'O Cacador de Edge Cases',
-    passive: { name: 'Raio-X de Qualidade', text: 'Ve os blocos prestes a cair em todas as torres.', implemented: { sim: true, ui: false } },
-    supreme: { name: 'Bug Critico na Vespera', text: 'Quality Gate ou bloco de gelatina no lider.', implemented: { sim: true, ui: false } },
+    passive: { name: 'Raio-X de Qualidade', text: 'Ve os blocos prestes a cair em todas as torres.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Bug Critico na Vespera', text: 'Quality Gate ou bloco de gelatina no lider.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Suite de Regressao', text: 'Precisa de +1,5 s de estabilidade na chegada.', implemented: { sim: true, ui: false } },
     modifiers: { finishHoldExtraSeconds: 1.5, stressVision: { angularSpeed: 1.5, holdSeconds: 0.5 } },
   },

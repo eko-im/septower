@@ -34,9 +34,20 @@ jobs:
           npm i --prefix /tmp/pw --no-save --no-audit --no-fund playwright@1.65.1
           /tmp/pw/node_modules/.bin/playwright install --with-deps --only-shell chromium
           npm run screens -w @septower/controller
+      # Pixel-diff da arena contra apps/arena/test/shots/ (WebGL2 em swiftshader). fps fica fora: o runner nao tem GPU.
+      - name: arena shots (pixel diff, sem fps)
+        env:
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright/index.js
+        run: node apps/arena/scripts/shots.mjs --fps 0 --out /tmp/arena-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: controller-screens
           path: /tmp/screens
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arena-shots
+          path: /tmp/arena-shots
           if-no-files-found: ignore
