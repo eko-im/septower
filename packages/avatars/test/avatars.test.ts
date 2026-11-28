@@ -158,9 +158,19 @@ describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
     expect(AVATARS.frederico.props.some((p) => p.includes('glasses'))).toBe(false);
   });
 
-  test('Suleiman: PC bege antigo do lado (era Cobol)', () => {
+  test('Suleiman: o PC existe em 3D e não encobre a xícara nem o pires no retrato', () => {
     expect(has('suleiman', 'retro-pc')).toBe(true);
-    expect(portraitSvg('suleiman')).toContain('data-prop="retro-pc"');
+    const svg = portraitSvg('suleiman');
+    const drawing = (prop: string) => svg.match(new RegExp(`<g data-prop="${prop}">(.*?)</g>`, 's'))?.[1] ?? '';
+    const pc = [...drawing('retro-pc').matchAll(/<rect x="([\d.]+)"[^>]*?width="([\d.]+)"/g)];
+    const cup = drawing('espresso');
+    const body = cup.match(/<rect x="([\d.]+)"/);
+    const saucer = cup.match(/<ellipse cx="([\d.]+)"[^>]*?rx="([\d.]+)"/);
+    expect(pc).toHaveLength(3); // gabinete, tela e teclado
+    expect(body).not.toBeNull();
+    expect(saucer).not.toBeNull();
+    const rightEdge = Math.max(...pc.map(([, x, w]) => Number(x) + Number(w)));
+    expect(rightEdge).toBeLessThan(Math.min(Number(body![1]), Number(saucer![1]) - Number(saucer![2])));
   });
 });
 
