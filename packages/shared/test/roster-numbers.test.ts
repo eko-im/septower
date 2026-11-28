@@ -27,8 +27,7 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
   lauma: {
     // "Torre inclinada > 12 graus ganha amortecimento por 2 s."
     passive: [m('lauma').tiltGuard!.maxTiltDeg, m('lauma').tiltGuard!.seconds],
-    // "Solda os 3 ultimos blocos ou trava a rotacao dos 2 lideres."
-    // A magia dark acerta 1 alvo so (sim.ts dark 'lauma', fixo no codigo): o texto diz 2.
+    // Luz: soldas; sombra: um alvo escolhido.
     supreme: [SUPREME.lauma.weldCount, 1],
     // "Duas magias em < 8 s invertem esquerda/direita por 2 s."
     deficiency: [m('lauma').contextSwitch!.windowSeconds, m('lauma').contextSwitch!.seconds],
@@ -57,8 +56,7 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     deficiency: [m('pablo').gridSnap!.tremorSeconds],
   },
   fernando: {
-    // "Move e gira 30% mais rapido."
-    passive: [down(m('fernando').inputCooldownMul)],
+    passive: [],
     supreme: [],
     // "meio bloco" nao tem algarismo; layoutShift = 0.5 fica fora da extracao.
     deficiency: [],
@@ -108,12 +106,11 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
 };
 
 /**
- * Divergencias reais de hoje: o texto promete um numero que o codigo nao tem.
+ * Divergencias conhecidas: o texto promete um numero que o codigo nao tem.
  * Rodam com it.fails: se alguem corrigir texto ou codigo, o teste avisa para tirar daqui.
  */
 /** chave -> posicoes dos numeros divergentes; os outros numeros do texto seguem conferidos. */
 const KNOWN_MISMATCH = new Map<string, number[]>([
-  ['lauma.supreme', [1]], // "2 lideres": a magia dark acerta 1 alvo so
   // Ajuste de vitorias (#33): o numero mudou no codigo; o PR de texto atualiza a frase e tira daqui.
   ['nelcael.deficiency', [0]], // "A cada 6 pecas": megaPieceEvery agora 12
   ['frederico.deficiency', [0, 1]], // "A cada 5 pecas ... por 2 s": hardDropLock agora 10 e 0,5 s

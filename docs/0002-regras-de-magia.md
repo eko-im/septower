@@ -18,10 +18,10 @@ Numeros em `packages/shared/src/roster.ts` (SSOT). Tudo e funcao do estado do Ra
 | --- | --- | --- |
 | Lauma, Gestao de Crise | **Inclinacao da torre** = media, ponderada pela massa, do angulo entre o eixo y local de cada corpo pousado e a vertical (`Match.towerTilt`). Acima do limite: amortecimento linear e angular em todos os corpos pousados da vaga. | > 12 graus, 2 s, recarga 12 s contada da ativacao, amortecimento 2 / 6 |
 | Pablo, Snap to Grid | **Pouso alinhado** = o deslocamento x e z da peca ate o corpo que a apoia fica a no maximo 0,05 m de um multiplo de 0,5 m. Apoio = 1o colisor logo abaixo de uma celula da peca, na ordem das celulas; sem apoio conta alinhado. Alinhado: atrito x1,4. | folga 0,05 m |
-| Pablo, TOC de 1 Pixel | Pouso torto: pulsos laterais em x, sinal alternado, em todos os corpos pousados da vaga. | 2 s, pulso a cada 15 ticks, 0,3 m/s por pulso |
+| Pablo, Fora da Grade | Pouso torto: pulsos laterais em x, sinal alternado, em todos os corpos pousados da vaga. | 2 s, pulso a cada 15 ticks, 0,3 m/s por pulso |
 | Nelcael, Versatilidade | Abaixo de metade da meta (6 m sem meta): massa x1,2 no pouso. Torre a partir de metade da meta: espera entre mover/girar / 1,2. | 8 ticks -> 7 ticks |
 | Frederico, Revisao de ADR | A peca numero 5, 10, 15... ignora hard drop nos primeiros 2 s depois de nascer. O comando e descartado, nao adiado. | a cada 5, 2 s |
-| Samuel, Backend Nao Faz Telinha | So flag: `json-terminal` sempre ligada na vaga dele. | `ticksLeft = -1` |
+| Samuel, Terminal de Bolso | So flag: `json-terminal` sempre ligada na vaga dele. | `ticksLeft = -1` |
 | Aurelio, Raio-X de Qualidade | So flag: na vaga do Aurelio, `stress:<idDoCorpo>` para cada corpo pousado de qualquer torre com velocidade angular acima do limite. A marca dura 0,5 s depois do ultimo tick acima do limite. | 1,5 rad/s, 0,5 s |
 
 Por que nao o vetor pedestal -> centro de massa (sugestao do review #19): uma unica peca pousada de lado no pedestal ja daria 50 graus ou mais sem a torre estar caindo. O angulo dos corpos so cresce quando os blocos giram de verdade.
