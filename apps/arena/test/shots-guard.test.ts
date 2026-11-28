@@ -40,7 +40,7 @@ describe('pixel-diff da arena sem teatro', () => {
     expect(r.stderr).toMatch(/--update recusado no CI/);
   });
 
-  it('match-7 e match-7-vek (?cast=b) juntas sentam os 10 bonecos, Suleiman e Emilson inclusive', () => {
+  it('match-7 e match-7-vek (?cast=b) juntas sentam os 12 bonecos, Suleiman, Emilson, Rafael e Rose inclusive', () => {
     expect(readFileSync(shots, 'utf8')).toMatch(/scene\('match-7-vek', '[^']*cast=b/);
     const a = FIXTURE.seats.map((s) => s.character);
     const b = recast(FIXTURE, CAST_B).seats.map((s) => s.character);

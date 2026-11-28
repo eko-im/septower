@@ -116,16 +116,17 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     build: { width: 1, height: 1 }, props: ['cyber-magnifier', 'reopened-stamp'],
     look: 'lupa cibernetica, carimbo REOPENED',
   },
-  // Boneco provisorio: acessorios que ja existem, so para o elenco de 12 montar. O boneco proprio vem em outro PR.
   rafael: {
-    top: '#6b3e1f', bottom: '#2f3a4a', hair: '#3a2a1c', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#c8873a', glow: '#ffc27a',
-    build: { width: 1.12, height: 1.04 }, props: ['plaid-shirt', 'utility-belt'],
-    look: 'provisorio: camisa xadrez, cinto de utilidades',
+    // Traco real: bone escuro, barba escura com fios grisalhos, camiseta oliva, pingente fino. Laco de vaqueiro na mao.
+    top: '#5f6b34', bottom: '#2f3a4a', hair: '#2a1f18', hairStyle: 'buzz', beard: '#2b211a', skin: TOY_SKIN, accent: '#c8873a', glow: '#ffc27a',
+    build: { width: 1.12, height: 1.04 }, props: ['cap', 'short-beard', 'grey-flecks', 'pendant', 'lasso'],
+    look: 'bone escuro, barba escura grisalha, camiseta oliva, pingente fino, laco de vaqueiro',
   },
   rose: {
-    top: '#7a3f8f', bottom: '#2b2438', hair: '#4a2b1f', hairStyle: 'curly', skin: TOY_SKIN, accent: '#f7a8d0', glow: '#ffd1e8',
-    build: { width: 0.94, height: 0.96 }, props: ['half-blazer', 'holo-tablet'],
-    look: 'provisorio: blazer curto, tablet holografico',
+    // Traco real: cachos loiros longos, oculos escuros, batom vermelho, colares e aneis dourados.
+    top: '#7a3f8f', bottom: '#2b2438', hair: '#e0bf6a', hairStyle: 'long-curls', skin: TOY_SKIN, accent: '#f7a8d0', glow: '#ffd1e8',
+    build: { width: 0.94, height: 0.96 }, props: ['sunglasses', 'red-lipstick', 'gold-necklaces', 'gold-rings'],
+    look: 'cachos loiros longos, oculos escuros, batom vermelho, colares e aneis dourados',
   },
 };
 
