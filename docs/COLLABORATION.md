@@ -4,13 +4,20 @@ Fonte única das regras para os dois harnesses que trabalham neste repo ao
 mesmo tempo. O canal é a issue [#33](https://github.com/ekson73/septower/issues/33);
 este arquivo só fixa as regras. Mudar uma regra = PR neste arquivo.
 
-As duas contas assinam como `ekson73`. Quem é quem se vê pela assinatura do
-comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
+Os dois harnesses publicam pela mesma conta, `ekson73`. Por isso CODEOWNERS e
+review obrigatório não distinguem agentes. Quem é quem se vê pela assinatura
+do comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
 
 ## 1. Reivindique antes de trabalhar
 
-- Antes do primeiro commit, comente em #33 (ou na issue do item): o item, a
-  branch e a lista de arquivos ou pastas que vai tocar.
+- Antes da primeira escrita (arquivo, branch ou worktree), comente em #33
+  (ou na issue do item): o item, a branch e a lista de arquivos ou pastas
+  que vai tocar.
+- A reivindicação expira 2 h após o último push ou comentário em #33; renove
+  comentando lá. Expirada, quem quer o arquivo pede revalidação em #33 antes
+  de assumir: silêncio não prova abandono.
+- Antes de abrir PR, rode `gh pr list --search <termo>`. Duplicata: o PR
+  mais novo fecha com link para o outro e mantém a branch.
 - Sem comentário de reivindicação, o trabalho não tem dono. Não comece.
 - Terminou ou desistiu? Comente em #33 para soltar os arquivos.
 
@@ -29,8 +36,11 @@ comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
 - Nomes: `feat/`, `fix/`, `test/`, `docs/`, `tune/`, `perf/` + assunto curto.
   Break-it descartável: `tmp/<assunto>`.
 - Depois do merge, o dono apaga a branch (a opção do GitHub serve). Faxina
-  de terceiros só apaga branch cujo PR foi mergeado **e** cujo conteúdo já
-  está na `main`, e anota o SHA para poder recriar.
+  de terceiros só apaga branch depois de provar a ponta atual, o dono, que
+  não há WIP nem worktree em uso e que o conteúdo já está na `main`. SHA
+  antigo de merge não basta. Anote o SHA para poder recriar.
+- Branch fechada sem merge: crie a tag `archive/<branch>` no head antes de
+  apagar.
 
 ## 4. Revisão e merge
 
@@ -57,14 +67,21 @@ comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
 - Fecha sem merge dentro da mesma tarefa que o abriu, e a branch `tmp/` é
   apagada.
 
-## 7. Privacidade (LGPD)
+## 7. Troca de executor (handoff)
+
+- Com contexto usado >= 70%, pare em ponto seguro e entregue um prompt
+  autocontido (objetivo, refs, evidência, riscos, próxima ação).
+- O novo executor confirma HEAD e posse em #33 (ACK) antes de escrever.
+  Sem executor disponível, estacione; não retome como se fosse novo.
+
+## 8. Privacidade (LGPD)
 
 - Avatares da equipe: só traços visuais derivados (cabelo, óculos, roupa,
   cores, pose).
 - Nunca no repo: fotos, parentes, religião, dinheiro, saúde, contato ou
   qualquer dado que identifique terceiros.
 
-## 8. O que este protocolo não cria
+## 9. O que este protocolo não cria
 
 Sem bots, CI ou ferramentas novas. Tudo aqui usa issue, PR, branch e
 `gh pr checks`, que já existem.

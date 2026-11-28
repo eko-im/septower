@@ -74,3 +74,5 @@ a primeira espectadora assume. O celular entra no lobby, escolhe personagem (dis
 vazias viram bots (`config.bots`). O celular guarda a `seatToken` e, ao reconectar, volta para a mesma vaga.
 
 Decisoes e criticas: `docs/0001-critica-do-brief.md`.
+
+Regras de colaboração entre agentes: [`docs/COLLABORATION.md`](docs/COLLABORATION.md).
