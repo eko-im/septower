@@ -13,6 +13,7 @@
     "duel": "npm run start -w @septower/duel",
     "build": "npm run build -w @septower/arena -w @septower/controller",
     "bench": "npm run bench -w @septower/server",
+    "playtest": "tsx tools/playtest/run.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/arena && tsc -p apps/controller",
     "lint:theater": "node scripts/anti-theater.mjs",
