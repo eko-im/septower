@@ -54,7 +54,11 @@ function applyRoom(next: RoomState): void {
   arena.setSeats(Math.max(1, arena.places.length), DIFFICULTIES[c.difficulty].lockZ);
   if (next.phase === 'playing' && was !== 'playing') arena.reset();
   // No lobby o boneco aparece no pedestal assim que o jogador escolhe (na partida vem do snapshot).
-  if (next.phase === 'lobby') arena.avatars.setCharacters(next.seats.map((s) => s.character));
+  if (next.phase === 'lobby') {
+    // Partida anterior menor que o lobby: abre pedestal para quem entrou depois.
+    if (next.seats.length > arena.places.length) arena.setSeats(next.seats.length, DIFFICULTIES[c.difficulty].lockZ);
+    arena.avatars.setCharacters(next.seats.map((s) => s.character));
+  }
   if (next.phase === 'lobby' && was === 'results') { arena.reset(); results = null; }
   showPhase();
 }
