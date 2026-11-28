@@ -5,6 +5,7 @@ import { CHARACTER_COLOR, effectVisual } from './look.js';
 import { finishCountdown } from './juice.js';
 import { DIFFICULTIES, EPISODES, MAX_SEATS, MODES, ROSTER, type EpisodeId, type ThemeId } from './shared.js';
 import type { SeatScreen } from './scene.js';
+import { finishHoldFor, type CueTracker } from './cues.js';
 import qrcode from 'qrcode-generator';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -143,7 +144,7 @@ export class Hud {
     this.flashUntil.set(seat, { until: performance.now() + ms, cls: kind, text, color: colorOf(by) });
   }
 
-  update(snap: MatchSnapshot | null, room: RoomState | null, screens: readonly SeatScreen[], goalScreen: SeatScreen | null, goal: number | null, holdSeconds: number): void {
+  update(snap: MatchSnapshot | null, room: RoomState | null, screens: readonly SeatScreen[], goalScreen: SeatScreen | null, goal: number | null, holdSeconds: number, cues: CueTracker | null = null): void {
     const n = snap?.seats.length ?? 0;
     while (this.boxes.length < n) {
       const b = el('div', 'seat');
@@ -164,13 +165,16 @@ export class Hud {
       else this.reachedAt.delete(i);
       // Cena congelada: o relogio da contagem para no instante da meta (o screenshot nao depende da lentidao do quadro).
       const since = this.reachedAt.get(i) ?? null;
-      const count = finishCountdown(since, this.holdMs !== null && since !== null ? since : now, holdSeconds);
+      // Aurelio (Suite de Regressao): a espera da vaga soma o extra do elenco, entao a contagem comeca mais alta.
+      const count = finishCountdown(since, this.holdMs !== null && since !== null ? since : now, finishHoldFor(s.character, holdSeconds));
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');
+      const extra = finishHoldFor(s.character, 0);
+      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${String(extra).replace('.', ',')} s`] : [])];
       const fl = this.flashUntil.get(i);
       const flash = fl && fl.until > now ? fl : null;
       const charged = s.magic.charge >= 1;
-      const key = [info?.name, s.character, s.lives, s.height.toFixed(1), s.finished, s.eliminated, count, badges.join('|'), charged, flash?.text, flash?.cls].join('/');
+      const key = [info?.name, s.character, s.lives, s.height.toFixed(1), s.finished, s.eliminated, count, badges.join('|'), cueTexts.join('|'), charged, flash?.text, flash?.cls].join('/');
       b.classList.toggle('flash', flash?.cls === 'lost');
       b.classList.toggle('hit', flash?.cls === 'hit' || flash?.cls === 'blocked');
       if (this.last[i] === key) return;
@@ -185,7 +189,7 @@ export class Hud {
       charEl!.textContent = characterName(s.character);
       const lives = s.lives === null ? '' : `  ${'♥'.repeat(Math.max(0, s.lives))}`;
       statsEl!.textContent = s.eliminated ? 'eliminado' : s.finished ? 'chegou!' : `${s.height.toFixed(1)} m${lives}`;
-      badgeEl!.replaceChildren(...badges.map((t) => el('span', 'badge', t)));
+      badgeEl!.replaceChildren(...cueTexts.map((t) => el('span', 'badge cue', t)), ...badges.map((t) => el('span', 'badge', t)));
     });
     for (let i = n; i < this.boxes.length; i++) this.boxes[i]!.hidden = true;
     if (goal !== null && goalScreen?.visible) {

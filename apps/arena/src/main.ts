@@ -90,7 +90,7 @@ function connect(): void {
 function runDemo(which: string): void {
   const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
   const freeze = q.get('freeze') === '1';
-  if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; }
+  if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; arena.cues.holdMs = 1e9; }
   host = true;
   if (which === 'lobby') { applyRoom(demoRoom('lobby')); return; }
   applyRoom(demoRoom('playing'));
@@ -129,7 +129,7 @@ engine.runRenderLoop(() => {
   // Rotulo da meta a direita do pedestal do meio.
   if (goal !== null) arena.project(Math.floor(arena.places.length / 2), PHYSICS.pedestalHalfWidth + 1.4, goal, goalScreen);
   const mode = room ? MODES[room.config.mode] : MODES.RACE;
-  hud.update(arena.buffer.next, room, arena.seatScreen, goal === null ? null : goalScreen, goal, mode.finishHoldSeconds);
+  hud.update(arena.buffer.next, room, arena.seatScreen, goal === null ? null : goalScreen, goal, mode.finishHoldSeconds, arena.cues);
   // Desce a qualidade uma vez, depois de 3 s seguidos acima de 20 ms (p95). Nunca sobe de volta (sem pisca-pisca).
   if (!forcedQuality && arena.quality === 'high' && meter.samples(1).length) {
     const now = performance.now();

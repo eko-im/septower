@@ -10,6 +10,7 @@ import { arcLayout, frameCamera, type SeatPlace } from './layout.js';
 import { SnapshotBuffer } from './interp.js';
 import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies } from './instances.js';
 import { CHARACTER_COLOR, THEMES, type ThemeLook, type Tint } from './look.js';
+import { CueTracker } from './cues.js';
 import { react, wasHardDrop, wonNow, type JuiceSink } from './juice.js';
 import { PHYSICS, type ThemeId } from './shared.js';
 
@@ -115,6 +116,9 @@ export class Arena {
   private readonly prevById = new Map<number, BodySnapshot>();
   private readonly prev2ById = new Map<number, BodySnapshot>();
   private readonly stress = new Set<number>();
+  /** Efeitos sem flag (supremos de evento, solda, teleporte, penalidade): o HUD tambem le. */
+  readonly cues = new CueTracker();
+  private readonly flashAt = (id: number): number => this.cues.flash(id, performance.now());
   private readonly tints: (Tint | null)[] = [];
   private boost: [number, number, number] = [1, 1, 1];
   private lastFillTick = -1;
@@ -381,6 +385,7 @@ export class Arena {
     indexBodies(prev, this.prevById);
     collectStress(snap, this.stress);
     collectTints(snap, this.tints);
+    this.cues.push(snap, nowMs);
     if (snap.seats.length !== this.places.length) this.setSeats(snap.seats.length, this.lockZ);
     const hard = (seat: number) => wasHardDrop(seat, prev, this.prev2ById);
     for (const e of snap.events) { react(e, this.sink, hard); this.seen[e.type]++; }
@@ -394,6 +399,7 @@ export class Arena {
     this.prevById.clear();
     this.prev2ById.clear();
     this.stress.clear();
+    this.cues.reset();
     this.lastFillTick = -1;
     for (const mesh of this.cubeMeshes) this.setCount(mesh, 0);
     this.cubes = 0;
@@ -463,9 +469,9 @@ export class Arena {
     if (next) {
       const alpha = this.buffer.alpha(now);
       // Mesmo tick e mesmo alpha (snapshot parado, tela de resultado): nada a refazer.
-      if (next.tick !== this.lastFillTick || alpha !== this.lastAlpha) {
+      if (next.tick !== this.lastFillTick || alpha !== this.lastAlpha || this.cues.flashUntil.size > 0) {
         this.cubes = fillInstances(
-          { next, prevById: this.prevById, prev2ById: this.prev2ById, alpha, places: this.places, shapes: this.shapes, stress: this.stress, tints: this.tints, boost: this.boost },
+          { next, prevById: this.prevById, prev2ById: this.prev2ById, alpha, places: this.places, shapes: this.shapes, stress: this.stress, tints: this.tints, boost: this.boost, welded: this.cues.welded, flash: this.flashAt },
           this.batches,
         );
         for (let g = 0; g < 3; g++) {

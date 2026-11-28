@@ -1,87 +1,92 @@
 // Honestidade de `implemented.ui` no elenco: o flag so e true quando a arena ou o controle desenha o efeito.
 //
-// Regra (docs: reports/septower-ui-flags.md):
-// - Cada efeito (passivo, supremo, deficiencia) tem 1+ "lados". Um lado e `felt` quando so muda um numero
-//   continuo (massa, atrito, velocidade, espera, tempo de chegada): a pessoa sente, nao ha o que desenhar.
-// - Lado nao `felt` (estado ou evento discreto: trava, flag, fila, escudo, solda, teleporte, peca forcada)
-//   precisa de 1+ desenho proprio na arena ou no controle (`shows`). Vazio = nao desenhado.
-// - ui = sim E existe 1+ lado visto E todo lado visto tem desenho. Efeito so `felt` fica ui:false.
+// Regra (docs: reports/septower-ui-flags.md, reports/septower-ui-effects-rest.md):
+// - Cada efeito (passivo, supremo, deficiencia) tem 1+ "lados". Lado `felt` muda so um numero continuo (massa,
+//   atrito, velocidade, espera, tempo de chegada); lado visto e estado ou evento discreto (trava, flag, fila,
+//   escudo, solda, teleporte, peca forcada).
+// - Todo lado precisa de 1+ desenho proprio na arena ou no controle (`shows`). Lado felt desenha a regra com os
+//   numeros do elenco (etiqueta no controle, contagem na arena); lado visto desenha o estado ou o evento real.
+// - ui = sim E todo lado tem desenho. Lado sem desenho = ui:false.
 // - O raio de lancamento e o flash de acerto (juice.ts) sao genericos de toda magia: nao contam como desenho
 //   do efeito.
 // O teste falha nos dois sentidos: ui:true sem desenho, e desenho completo com ui:false.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { CharacterId, EffectBase, MatchSnapshot } from '@septower/shared/view';
+import type { BodySnapshot, CharacterId, EffectBase, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
 import type { SelfSnapshot } from '@septower/shared/net';
-import { ROSTER } from '../src/shared.js';
+import { ROSTER, resolveModifiers } from '../src/shared.js';
 import { effectVisual } from '../src/look.js';
-import { effectBaseView, lockReasons } from '../../controller/src/effects.js';
+import { CueTracker, finishHoldFor, SPELL_CUE } from '../src/cues.js';
+import { bodyColor, KIND_COLOR } from '../src/instances.js';
+import { effectBaseView, lockReasons, traitChips, type TraitId } from '../../controller/src/effects.js';
 import { magicView, statusView } from '../../controller/src/messages.js';
 
 type Slot = 'passive' | 'supreme' | 'deficiency';
-/** EffectBase = case no switch do desenho; o resto = campo do snapshot que o controle desenha. */
-type Draws = EffectBase | 'queue' | 'holds' | 'shield' | 'locked';
+/** Desenhos da arena que nao vem de flag: ver src/cues.ts. */
+type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra';
+/** EffectBase = case no switch do desenho; o resto = campo do snapshot ou regra do elenco que a tela desenha. */
+type Draws = EffectBase | 'queue' | 'holds' | 'shield' | 'locked' | Cue | `trait:${TraitId}` | `spell:${'light' | 'dark'}`;
 interface Proof { on: 'arena' | 'controller'; draws: Draws }
-type Side = { what: string; felt: true } | { what: string; shows: Proof[] };
+type Side = { what: string; felt?: true; shows: Proof[] };
 
-const felt = (what: string): Side => ({ what, felt: true });
+const felt = (what: string, ...shows: Proof[]): Side => ({ what, felt: true, shows });
 const seen = (what: string, ...shows: Proof[]): Side => ({ what, shows });
 const A = (draws: Draws): Proof => ({ on: 'arena', draws });
 const C = (draws: Draws): Proof => ({ on: 'controller', draws });
 /** Efeito na vaga: selo/tinta na arena e selo/trava no controle. */
 const both = (b: EffectBase): Proof[] => [A(b), C(b)];
 
-/** Onde cada efeito aparece. Fonte: sim.ts (o que o efeito liga) + look.ts / effects.ts / main.ts (quem desenha). */
+/** Onde cada efeito aparece. Fonte: sim.ts (o que o efeito liga) + look.ts / cues.ts / effects.ts / main.ts (quem desenha). */
 const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
   suleiman: {
-    passive: [seen('fila de 3 pecas', C('queue')), felt('+15% massa nos 3 m de baixo')],
-    supreme: [seen('dark: proxima peca do alvo vira MEGA6 (forcedNext, fora da fila)')],
-    deficiency: [felt('queda 15% mais rapida')],
+    passive: [seen('fila de 3 pecas', C('queue')), felt('+15% massa nos 3 m de baixo', C('trait:lowMassMul'))],
+    supreme: [seen('dark: proxima peca do alvo vira MEGA6 (forcedNext)', A('spell:dark'))],
+    deficiency: [felt('queda 15% mais rapida', C('trait:fallSpeedMul'))],
   },
   lauma: {
     passive: [seen('amortecimento de crise', ...both('crisis'))],
-    supreme: [seen('light: solda os 3 ultimos blocos (junta, sem flag)'), seen('dark: giro travado', ...both('rotation-lock'))],
+    supreme: [seen('light: solda os 3 ultimos blocos', A('spell:light'), A('weld')), seen('dark: giro travado', ...both('rotation-lock'))],
     deficiency: [seen('esquerda/direita invertidas', ...both('context-switch'))],
   },
   emilson: {
     passive: [seen('sombra da melhor posicao (sim:false)')],
-    supreme: [seen('light: endireita o bloco mais torto (teleporte, sem marca)'), seen('dark: previa falsa', ...both('fake-preview'))],
+    supreme: [seen('light: endireita o bloco mais torto (teleporte)', A('spell:light'), A('teleport')), seen('dark: previa falsa', ...both('fake-preview'))],
     deficiency: [seen('HTTP 429: comandos travados', C('locked'))],
   },
   frederico: {
     passive: [seen('2 slots de hold', C('holds'))],
-    supreme: [seen('light: proxima peca vira I (forcedNext, fora da fila)'), seen('dark: NFR 2x2x2 no alvo (forcedNext)')],
+    supreme: [seen('light: proxima peca vira I (forcedNext)', A('spell:light')), seen('dark: NFR 2x2x2 no alvo (forcedNext)', A('spell:dark'))],
     deficiency: [seen('hard drop travado', ...both('adr-review'))],
   },
   pablo: {
-    passive: [felt('+40% atrito no encaixe alinhado')],
-    supreme: [seen('light: realinha 2 blocos (teleporte, sem marca)'), seen('dark: sem contraste', ...both('low-contrast'))],
+    passive: [felt('+40% atrito no encaixe alinhado', C('trait:gridSnap'))],
+    supreme: [seen('light: realinha 2 blocos (teleporte)', A('spell:light'), A('teleport')), seen('dark: sem contraste', ...both('low-contrast'))],
     deficiency: [seen('torre tremendo', ...both('pixel-tremor'))],
   },
   fernando: {
-    passive: [felt('move e gira 30% mais rapido')],
-    supreme: [seen('light: atravessa a lateral', ...both('z-index')), seen('dark: empurra o topo do alvo (impulso, sem marca)')],
-    deficiency: [seen('peca pula meio bloco ao levar magia (teleporte, sem marca)')],
+    passive: [felt('move e gira 30% mais rapido', C('trait:inputCooldownMul'))],
+    supreme: [seen('light: atravessa a lateral', ...both('z-index')), seen('dark: empurra o topo do alvo (impulso)', A('spell:dark'))],
+    deficiency: [seen('peca pula meio bloco ao levar magia (teleporte)', A('layout-shift'), A('teleport'))],
   },
   samuel: {
-    passive: [felt('+35% massa na metade de baixo')],
-    supreme: [seen('light: ROLLBACK de 3 s (teleporte, sem marca)'), seen('dark: congela o alvo', C('locked'))],
+    passive: [felt('+35% massa na metade de baixo', C('trait:lowMassMul'))],
+    supreme: [seen('light: ROLLBACK de 3 s (teleporte)', A('spell:light'), A('teleport')), seen('dark: congela o alvo', C('locked'), A('spell:dark'))],
     deficiency: [seen('controle em terminal JSON cinza', ...both('json-terminal'))],
   },
   nelcael: {
-    passive: [felt('base mais pesada, espera menor no topo')],
+    passive: [felt('base mais pesada', C('trait:lowMassMul')), felt('espera menor no topo', C('trait:highCooldownMul'))],
     supreme: [seen('light: ponte', ...both('bridge')), seen('dark: CORS no alvo', ...both('cors'))],
-    deficiency: [seen('a cada 6 pecas vem MEGA6 (fora da fila, sem marca)')],
+    deficiency: [seen('a cada 6 pecas vem MEGA6 (fora da fila)', A('coupled'))],
   },
   rogerio: {
     passive: [seen('escudo contra a 1a magia dark', A('shield'), C('shield'))],
     supreme: [seen('light: linha-guia', ...both('laser')), seen('dark: modal de Status Report', ...both('status-modal'))],
-    deficiency: [felt('2 pecas caem 25% mais rapido apos perder bloco')],
+    deficiency: [felt('2 pecas caem 25% mais rapido apos perder bloco', A('penalty'), C('trait:lostBlockPenalty'))],
   },
   aurelio: {
     passive: [seen('blocos instaveis marcados em todas as torres', ...both('stress'))],
     supreme: [seen('light: Quality Gate', ...both('quality-gate')), seen('dark: gelatina no alvo', ...both('jelly'))],
-    deficiency: [felt('+1,5 s de estabilidade na chegada')],
+    deficiency: [felt('+1,5 s de estabilidade na chegada', A('finish-extra'), C('trait:finishHoldExtra'))],
   },
 };
 
@@ -89,8 +94,80 @@ const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtur
 const { bodies: _bodies, ...seat0 } = fixture.seats[0]!;
 const self = (over: Partial<SelfSnapshot>): SelfSnapshot => ({ ...seat0, targets: [1], ...over });
 
-/** true quando o desenho existe de fato (case no switch, ou funcao pura que a tela le devolve o campo). */
-function renders(p: Proof): boolean {
+// Cenas pequenas para o CueTracker: 2 vagas (0 = quem age, 1 = rival).
+const body = (id: number, kind: PieceKind = 'O', snap = false): BodySnapshot =>
+  ({ id, kind, pos: { x: 0, y: id, z: 0 }, rot: { x: 0, y: 0, z: 0, w: 1 }, ...(snap ? { snap: true as const } : {}) });
+const seatOf = (index: number, character: CharacterId | null, bodies: BodySnapshot[]): SeatSnapshot =>
+  ({ ...seat0, index, character, effects: [], bodies });
+const snapOf = (tick: number, seats: SeatSnapshot[], events: GameEvent[] = []): MatchSnapshot => ({ tick, winner: null, seats, events });
+const RIVAL = (ids: number[] = [90]) => seatOf(1, 'aurelio', ids.map((i) => body(i)));
+
+/** Roda a cena e devolve o tracker no fim (relogio fixo: nada expira). */
+function run(...snaps: MatchSnapshot[]): CueTracker {
+  const t = new CueTracker();
+  snaps.forEach((s, i) => t.push(s, i * 33));
+  return t;
+}
+const has = (texts: string[], part: string) => texts.some((x) => x.includes(part));
+
+/** Desenho de cada efeito da arena sem flag, rodando o CueTracker numa cena com o evento real do sim. */
+function rendersCue(cue: Cue, who: CharacterId): boolean {
+  switch (cue) {
+    case 'weld': {
+      const t = run(
+        snapOf(1, [seatOf(0, who, [1, 2, 3, 4, 5].map((i) => body(i))), RIVAL()]),
+        snapOf(2, [seatOf(0, who, [1, 2, 3, 4, 5].map((i) => body(i))), RIVAL()], [{ tick: 2, type: 'cast', from: 0, side: 'light', character: who }]),
+      );
+      const out: [number, number, number] = [0, 0, 0];
+      const plain = [...KIND_COLOR.O];
+      const c = bodyColor(3, 'O', null, new Set(), t.welded, 0, out);
+      return [2, 3, 4].every((i) => t.welded.has(i)) && !t.welded.has(5) && !t.welded.has(1) && c.some((x, i) => Math.abs(x - plain[i]!) > 0.1);
+    }
+    case 'teleport': {
+      const t = run(snapOf(1, [seatOf(0, who, [body(1), body(2, 'T', true)]), RIVAL()]));
+      const out: [number, number, number] = [0, 0, 0];
+      const lit = [...bodyColor(2, 'T', null, new Set(), undefined, t.flash(2, 33), out)];
+      const plain = [...KIND_COLOR.T];
+      return t.flash(2, 33) > 0 && t.flash(1, 33) === 0 && lit.some((x, i) => x - plain[i]! > 0.5);
+    }
+    case 'layout-shift': {
+      const t = run(
+        snapOf(1, [seatOf(0, who, [body(1), body(2)]), RIVAL()]),
+        snapOf(2, [seatOf(0, who, [body(1), body(2, 'O', true)]), RIVAL()], [{ tick: 2, type: 'hit', from: 1, to: 0, side: 'dark', character: 'lauma' }]),
+      );
+      return has(t.texts(0, 66), 'Layout Shift');
+    }
+    case 'coupled': {
+      const t = run(snapOf(1, [seatOf(0, who, [body(1)]), RIVAL()]), snapOf(2, [seatOf(0, who, [body(1), body(2, 'MEGA6')]), RIVAL()]));
+      const other = run(snapOf(1, [seatOf(0, 'lauma', [body(1)]), RIVAL()]), snapOf(2, [seatOf(0, 'lauma', [body(1), body(2, 'MEGA6')]), RIVAL()]));
+      return has(t.texts(0, 66), 'Acoplada') && !has(other.texts(0, 66), 'Acoplada');
+    }
+    case 'penalty': {
+      const ids = (n: number) => Array.from({ length: n }, (_, i) => body(i + 1));
+      const snaps = [
+        snapOf(1, [seatOf(0, who, ids(2)), RIVAL()]),
+        snapOf(2, [seatOf(0, who, ids(2)), RIVAL()], [{ tick: 2, type: 'lost', from: 0 }]),
+        snapOf(3, [seatOf(0, who, ids(3)), RIVAL()]),
+        snapOf(4, [seatOf(0, who, ids(4)), RIVAL()]),
+        snapOf(5, [seatOf(0, who, ids(5)), RIVAL()]),
+      ];
+      const t = new CueTracker();
+      const seen: boolean[] = [];
+      snaps.forEach((s, i) => { t.push(s, i); seen.push(has(t.texts(0, i), 'Caminho critico')); });
+      const n = resolveModifiers(who).lostBlockPenaltyPieces;
+      // Peca ativa na hora da perda nao muda; as n seguintes sim; a depois delas nao.
+      return n === 2 && seen.join() === 'false,false,true,true,false';
+    }
+    case 'finish-extra': return finishHoldFor(who, 3) > finishHoldFor(null, 3);
+    default: {
+      const never: never = cue;
+      return never;
+    }
+  }
+}
+
+/** true quando o desenho existe de fato (case no switch, funcao pura que a tela le, ou cena no CueTracker). */
+function renders(p: Proof, who: CharacterId): boolean {
   if (p.draws === 'queue') {
     const v = statusView(self({ queue: ['I', 'O', 'T'], effects: [] }));
     return v.queue.length === 3 && !v.fakePreview;
@@ -98,21 +175,36 @@ function renders(p: Proof): boolean {
   if (p.draws === 'holds') return statusView(self({ holds: ['I', null] })).holds.length === 2;
   if (p.draws === 'shield') return magicView(self({ magic: { ...seat0.magic, shield: true } }), 120).shield;
   if (p.draws === 'locked') return p.on === 'controller' && lockReasons(self({ lockedTicks: 60, effects: [] }), 120).length > 0;
+  if (p.draws.startsWith('trait:')) {
+    const id = p.draws.slice(6) as TraitId;
+    return p.on === 'controller' && traitChips(resolveModifiers(who)).some((t) => t.id === id && t.text.length > 0);
+  }
+  if (p.draws === 'spell:light' || p.draws === 'spell:dark') {
+    const side = p.draws === 'spell:light' ? 'light' : 'dark';
+    const text = SPELL_CUE[who][side];
+    if (!text) return false;
+    const ev: GameEvent = side === 'light'
+      ? { tick: 2, type: 'cast', from: 0, side, character: who }
+      : { tick: 2, type: 'hit', from: 0, to: 1, side, character: who };
+    const t = run(snapOf(2, [seatOf(0, who, [body(1)]), RIVAL()], [ev]));
+    return has(t.texts(side === 'light' ? 0 : 1, 33), text);
+  }
+  if (['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra'].includes(p.draws)) return p.on === 'arena' && rendersCue(p.draws as Cue, who);
   if (p.on === 'arena') {
-    const v = effectVisual(p.draws) as unknown;
+    const v = effectVisual(p.draws as EffectBase) as unknown;
     if (typeof v !== 'object' || v === null) return false; // case removido: o default devolve o proprio id
     const { badge, tint, onBody } = v as ReturnType<typeof effectVisual>;
     return badge !== '' || tint !== null || onBody;
   }
   try {
-    return effectBaseView(p.draws).text.length > 0;
+    return effectBaseView(p.draws as EffectBase).text.length > 0;
   } catch {
     return false; // case removido: o default lanca
   }
 }
 
 const SLOTS: readonly Slot[] = ['passive', 'supreme', 'deficiency'];
-const rows = ROSTER.flatMap((c) => SLOTS.map((slot) => ({ key: `${c.id}.${slot}`, ability: c[slot], sides: UI_PROOF[c.id][slot] })));
+const rows = ROSTER.flatMap((c) => SLOTS.map((slot) => ({ key: `${c.id}.${slot}`, who: c.id, ability: c[slot], sides: UI_PROOF[c.id][slot] })));
 
 describe('implemented.ui so com desenho', () => {
   it('toda linha do elenco tem prova declarada (30 efeitos)', () => {
@@ -120,10 +212,9 @@ describe('implemented.ui so com desenho', () => {
     for (const r of rows) expect(r.sides.length, r.key).toBeGreaterThan(0);
   });
 
-  it.each(rows)('$key: ui bate com a regra', ({ key, ability, sides }) => {
-    const looked = sides.filter((s): s is { what: string; shows: Proof[] } => !('felt' in s));
-    for (const s of looked) for (const p of s.shows) expect(renders(p), `${key}: ${p.on} desenha ${p.draws}`).toBe(true);
-    const drawn = looked.length > 0 && looked.every((s) => s.shows.length > 0);
+  it.each(rows)('$key: ui bate com a regra', ({ key, who, ability, sides }) => {
+    for (const s of sides) for (const p of s.shows) expect(renders(p, who), `${key}: ${p.on} desenha ${p.draws}`).toBe(true);
+    const drawn = sides.length > 0 && sides.every((s) => s.shows.length > 0);
     expect(ability.implemented.ui, `${key}: ui deveria ser ${ability.implemented.sim && drawn}`).toBe(ability.implemented.sim && drawn);
   });
 
@@ -135,11 +226,21 @@ describe('implemented.ui so com desenho', () => {
     expect(hud).toMatch(/effectVisual\(effectBase\(e\.id\)\)\.badge/);
     expect(hud).toMatch(/s\.magic\.shield\) badges\.push\('escudo'\)/);
     expect(inst).toMatch(/effectVisual\(effectBase\(e\.id\)\)\.tint/);
-    expect(inst).toMatch(/stress\.has\(body\.id\) \? STRESS_COLOR/);
+    expect(inst).toMatch(/if \(stress\.has\(id\)\) return STRESS_COLOR/);
     expect(phone).toMatch(/effectView\(fx\)/);
     expect(phone).toMatch(/lockReasons\(self, PHYSICS\.tickHz\)/);
     expect(phone).toMatch(/pieces\('fila', queue\)/);
     expect(phone).toMatch(/pieces\('hold', v\.holds\)/);
     expect(phone).toMatch(/mv\.shield/);
+    const scene = src('../src/scene.ts');
+    expect(scene).toMatch(/this\.cues\.push\(snap, nowMs\)/);
+    expect(scene).toMatch(/welded: this\.cues\.welded, flash: this\.flashAt/);
+    expect(inst).toMatch(/const col = bodyColor\(body\.id/);
+    expect(hud).toMatch(/cues\?\.texts\(i, now\)/);
+    expect(hud).toMatch(/finishHoldFor\(s\.character, holdSeconds\)/);
+    expect(hud).toMatch(/cueTexts\.map\(\(t\) => el\('span', 'badge cue', t\)\)/);
+    expect(phone).toMatch(/traitChips\(resolveModifiers\(self\.character\)\)/);
+    expect(phone).toMatch(/chip\.dataset\.trait = t\.id/);
+    expect(src('../src/main.ts')).toMatch(/mode\.finishHoldSeconds, arena\.cues\)/);
   });
 });

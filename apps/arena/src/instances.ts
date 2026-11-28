@@ -21,6 +21,10 @@ export const KIND_COLOR: Readonly<Record<PieceKind, readonly [number, number, nu
   T: [0.55, 0.35, 0.9], MEGA6: [0.95, 0.75, 0.2], NFR8: [0.9, 0.9, 0.95],
 };
 export const STRESS_COLOR: readonly [number, number, number] = [1.6, 0.05, 0.05];
+/** Lauma light: blocos soldados ganham brilho de solda (ouro quente, o bloom pega). */
+export const WELD_COLOR: readonly [number, number, number] = [1.5, 1.05, 0.35];
+/** Teleporte (ROLLBACK, realinhar, endireitar, CLS): o corpo acende branco e apaga em FLASH_MS. */
+export const FLASH_COLOR: readonly [number, number, number] = [2.2, 2.2, 2.5];
 
 /** Lado visual do cubo: um pouco menor que 1 m para as juntas aparecerem. */
 export const CUBE_SCALE = 0.94;
@@ -121,11 +125,24 @@ export interface FillInput {
   tints: readonly (Tint | null)[];
   /** Multiplicador de cor por lote (ThemeLook.groups[].boost). */
   boost: readonly [number, number, number];
+  /** Corpos soldados (CueTracker.welded). */
+  welded?: ReadonlySet<number>;
+  /** 0..1 de brilho de teleporte por corpo (CueTracker.flash). */
+  flash?: (id: number) => number;
+}
+
+/** Cor do corpo: stress vence; depois teleporte (mistura ate branco), solda, tinta da vaga. */
+export function bodyColor(id: number, kind: PieceKind, tint: Tint | null, stress: ReadonlySet<number>, welded: ReadonlySet<number> | undefined, flash: number, out: [number, number, number]): readonly [number, number, number] {
+  if (stress.has(id)) return STRESS_COLOR;
+  const base = welded?.has(id) ? WELD_COLOR : KIND_COLOR[kind];
+  tintColor(base, tint, out);
+  if (flash > 0) for (let i = 0; i < 3; i++) out[i] = out[i]! + (FLASH_COLOR[i]! - out[i]!) * flash;
+  return out;
 }
 
 /** Preenche os 3 lotes. Devolve quantos cubos foram escritos. */
 export function fillInstances(input: FillInput, batches: readonly [InstanceBatch, InstanceBatch, InstanceBatch]): number {
-  const { next, prevById, prev2ById, alpha, places, shapes, stress, tints, boost } = input;
+  const { next, prevById, prev2ById, alpha, places, shapes, stress, tints, boost, welded, flash } = input;
   for (const b of batches) b.count = 0;
   const s = CUBE_SCALE * PHYSICS.cellSize;
   for (const seat of next.seats) {
@@ -158,7 +175,7 @@ export function fillInstances(input: FillInput, batches: readonly [InstanceBatch
       const batch = batches[group];
       const k0 = boost[group];
       batch.ensure(batch.count + shape.cells.length);
-      const col = stress.has(body.id) ? STRESS_COLOR : tintColor(KIND_COLOR[shape.kind], tints[seat.index] ?? null, rgb);
+      const col = bodyColor(body.id, shape.kind, tints[seat.index] ?? null, stress, welded, flash ? flash(body.id) : 0, rgb);
       for (const cell of shape.cells) {
         const lx = cell[0] * PHYSICS.cellSize, ly = cell[1] * PHYSICS.cellSize, lz = cell[2] * PHYSICS.cellSize;
         // Posicao local a vaga = pos + R(q) * celula.

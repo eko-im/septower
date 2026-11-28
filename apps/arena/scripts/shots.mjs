@@ -111,8 +111,8 @@ if (match.names !== 7) failures.push(`match-7: ${match.names} nomes no HUD, espe
 if (match.cubePx < 16) failures.push(`match-7: cubo com ${match.cubePx.toFixed(1)} px na tela (< 16)`);
 if (match.nameFontPx < 28) failures.push(`match-7: nome com ${match.nameFontPx} px (< 28)`);
 const magic = await scene('magic-hit', 'demo=magic');
-// Fixture: 2 cast (pablo -> samuel, aurelio light) = 2 raios.
-if (magic.beam < 2) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is), esperado 2`);
+// Fixture: 2 cast (pablo -> samuel, aurelio light) + 2 de demo.ts cueEvents (lauma, samuel light) = 4; o pool tem 3 raios.
+if (magic.beam < 3) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is), esperado 3`);
 await scene('results', 'demo=results');
 await scene('match-7-vek', 'demo=match&theme=vek');
 
