@@ -5,7 +5,7 @@ import { lockReasons, effectView } from './effects.js';
 import { diffActions, Edges, enabledActions, keyAction, padActions, repeatIntervalMs, type Action } from './input.js';
 import {
   buildCmd, buildJoin, buildMagic, buildPick, buildReady, buildResume, ERROR_TEXT, mySeat, normalizeRoom,
-  magicView, screenFor, statusView, takenCharacters, targetOptions, TOKEN_KEY, type Screen,
+  magicView, screenFor, statusView, takenCharacters, targetOptions, TOKEN_KEY, type Screen, type TargetOption,
 } from './messages.js';
 import { PHYSICS, ROSTER } from './shared.js';
 
@@ -94,6 +94,7 @@ function onMessage(raw: string): void {
       resumeToken = null;
       break;
     case 'room':
+      if (room && room.code !== m.state.code) { closePicker(); self = null; }
       if (room?.phase !== 'playing' && m.state.phase === 'playing') results = null;
       room = m.state;
       if (room.phase !== 'playing') self = null;
@@ -271,10 +272,19 @@ setInterval(() => { for (const cmd of edges.due(performance.now())) send(buildCm
 function castLight(): void {
   if (self && magicView(self, PHYSICS.tickHz).canLight) { send(buildMagic('light')); buzz(40); }
 }
+let pickerRoom: RoomState | null = null;
+let pickerOptions: TargetOption[] = [];
 function openPicker(): void {
-  if (self && magicView(self, PHYSICS.tickHz).canDark) { $('picker').hidden = false; renderPicker(); }
+  if (!$('picker').hidden || !self || !magicView(self, PHYSICS.tickHz).canDark) return;
+  $('picker').hidden = false;
+  renderPicker();
+  $('picker-list').querySelector('button')?.focus();
 }
-function closePicker(): void { $('picker').hidden = true; }
+function closePicker(): void {
+  $('picker').hidden = true;
+  pickerRoom = null;
+  pickerOptions.length = 0;
+}
 function castDark(target: number): void {
   if (!self?.targets.includes(target)) return;
   send(buildMagic('dark', target));
@@ -283,18 +293,26 @@ function castDark(target: number): void {
 }
 function renderPicker(): void {
   if ($('picker').hidden) return;
+  if (!self?.targets.length) { closePicker(); return; }
+  const sameOrder = self.targets.length === pickerOptions.length &&
+    self.targets.every((target, i) => target === pickerOptions[i]!.matchIndex);
+  if (sameOrder && room === pickerRoom) return;
+  const opts = targetOptions(room, self.targets);
+  pickerRoom = room;
+  if (sameOrder && opts.every((o, i) => o.name === pickerOptions[i]!.name && o.character === pickerOptions[i]!.character)) return;
+  pickerOptions = opts;
   const list = $('picker-list');
   list.replaceChildren();
-  const opts = self ? targetOptions(room, self.targets) : [];
   opts.forEach((o, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.target = String(o.matchIndex);
     b.textContent = `${i + 1}. ${o.name}${o.character ? ` (${o.character})` : ''}`;
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); castDark(o.matchIndex); });
+    // Teclado e tecnologia assistiva ativam por click, sem pointerdown.
+    b.addEventListener('click', (e) => { if (e.detail === 0) castDark(o.matchIndex); });
     list.append(b);
   });
-  if (!opts.length) closePicker();
 }
 $('magic-light').addEventListener('pointerdown', (e) => { e.preventDefault(); castLight(); });
 $('magic-dark').addEventListener('pointerdown', (e) => { e.preventDefault(); openPicker(); });
@@ -315,6 +333,7 @@ function magicKey(code: string): boolean {
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.target instanceof HTMLInputElement) return;
+  if (e.code === 'Space' && e.target instanceof HTMLElement && e.target.closest('#picker-list button')) return;
   if (screenFor(room, seatIndex) === 'play' && magicKey(e.code)) { e.preventDefault(); return; }
   const a = keyAction(e.code);
   if (!a || screenFor(room, seatIndex) !== 'play') return;
