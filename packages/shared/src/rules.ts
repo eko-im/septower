@@ -11,13 +11,19 @@ export interface Difficulty {
   rotationAxes: readonly ('x' | 'y' | 'z')[];
   fallSpeedMul: number;
   windMul: number;
+  /** Economia de magia da RACE nesta dificuldade, por cima de MODES.RACE (corrida 3D dura ~40 s, nao ~13 s). */
+  raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
 }
+
+// 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
+// 1 carga inicial + 8 pousos + recarga 10 s: 2,85 magias e perda 17,1% (STAFF ep. 1, 12 seeds).
+const RACE_MAGIC_3D = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds: 10 } as const;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5 },
   PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67 },
-  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5 },
-  FRIDAY_18H: { id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 2 },
+  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_3D },
+  FRIDAY_18H: { id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 2, raceMagic: RACE_MAGIC_3D },
 };
 
 export interface Episode {
