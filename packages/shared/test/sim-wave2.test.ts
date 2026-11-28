@@ -16,8 +16,10 @@ const dropIntoAbyss = (m: Match) => {
     m.run(PHYSICS.inputCooldownTicks);
   }
   m.push(0, { t: 'hard' });
-  const lives = m.seats[0]!.lives;
-  for (let i = 0; i < 10 * PHYSICS.tickHz && m.seats[0]!.lives === lives; i++) m.step();
+  // Para no bloco perdido, nao na vida: no RACE a vida e infinita e o laco seguia 10 s,
+  // a peca nova pousava e o pouso zerava o hard, escondendo o CA-07 (review #76).
+  const lost = m.seats[0]!.lostBlocks;
+  for (let i = 0; i < 10 * PHYSICS.tickHz && m.seats[0]!.lostBlocks === lost; i++) m.step();
 };
 
 const eliminateSeat0 = (m: Match) => {
@@ -43,6 +45,21 @@ describe('vaga eliminada (B1, C1)', () => {
     const snap = m.snapshot().seats[0]!;
     expect(snap.eliminated).toBe(true);
     expect(snap.bodies.length).toBe(m.seats[0]!.landed.length);
+    m.free();
+  });
+
+  it('B1: ultima vida perdida por bloco pousado com peca ativa: a peca sai do mundo', () => {
+    const m = make(2);
+    const s0 = m.seats[0]!;
+    m.push(0, { t: 'hard' });
+    for (let i = 0; i < 5 * PHYSICS.tickHz && s0.landed.length === 0; i++) m.step();
+    expect(s0.landed.length).toBeGreaterThan(0);
+    expect(s0.active).not.toBeNull();
+    s0.lives = 1;
+    s0.landed[0]!.setTranslation({ x: s0.originX, y: PHYSICS.killPlaneY - 1, z: 0 }, true);
+    m.step();
+    expect(s0.eliminated).toBe(true);
+    expect(s0.active).toBeNull();
     m.free();
   });
 
