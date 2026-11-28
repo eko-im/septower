@@ -16,6 +16,8 @@ O modo de **salas** abaixo continua disponível via `npm start`: cada sala mostr
 
 Com Node 22.2 ou superior, as dependências instaladas (`npm ci`) e `rsvg-convert` (librsvg) no `PATH`, rode `node --import tsx scripts/folha-elenco.mjs dist/elenco` apontando para um diretório **novo**. O comando grava um PNG e um índice de nomes e acessórios. A primeira seção combina as malhas 3D projetadas em CPU com os retratos do controle de salas; a última reúne estudos fictícios sem vaga jogável. Não requer servidor, navegador, rede ou GPU.
 
+Os dois estudos também têm [modelos GLB, guia de importação e prévia de frente e costas](docs/arte/convidados/README.md). Podem ser girados offline e não ocupam vagas no jogo.
+
 ## Componentes
 
 - `packages/shared`: simulacao autoritativa (Rapier deterministico, 120 Hz), pecas, elenco, regras, protocolo,
