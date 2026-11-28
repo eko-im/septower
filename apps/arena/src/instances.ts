@@ -134,7 +134,7 @@ export interface FillInput {
 /** Cor do corpo: stress vence; depois teleporte (mistura ate branco), solda, tinta da vaga. */
 export function bodyColor(id: number, kind: PieceKind, tint: Tint | null, stress: ReadonlySet<number>, welded: ReadonlySet<number> | undefined, flash: number, out: [number, number, number]): readonly [number, number, number] {
   if (stress.has(id)) return STRESS_COLOR;
-  const base = welded?.has(id) ? WELD_COLOR : KIND_COLOR[kind];
+  const base = KIND_COLOR[kind];
   tintColor(base, tint, out);
   if (flash > 0) for (let i = 0; i < 3; i++) out[i] = out[i]! + (FLASH_COLOR[i]! - out[i]!) * flash;
   return out;
