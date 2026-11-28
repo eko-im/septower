@@ -35,6 +35,9 @@ jobs:
           docker run -d --name sp -p 8080:8080 -e PUBLIC_URL=https://septower.example septower:ci
           for i in $(seq 1 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' sp)" = healthy ] && break; sleep 2; done
           docker inspect -f 'health={{.State.Health.Status}} user={{.Config.User}}' sp
+          [ "$(docker inspect -f '{{.State.Health.Status}}' sp)" = healthy ] || { echo "::error::HEALTHCHECK nao ficou healthy"; exit 1; }
+          [ "$(docker inspect -f '{{.Config.User}}' sp)" = node ] || { echo "::error::imagem roda como root"; exit 1; }
+          if docker exec sp sh -c 'ls -d /app/private /app/docs /app/.git 2>/dev/null; find /app -path /app/node_modules -prune -o -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.heic" -o -iname "*.png" \) -print' | grep .; then echo "::error::arquivo pessoal ou de repo na imagem"; exit 1; fi
           docker cp apps/server/scripts/smoke.mjs sp:/app/smoke.mjs
           docker exec sp node /app/smoke.mjs http://127.0.0.1:8080
           docker stats --no-stream --format 'mem={{.MemUsage}}' sp
@@ -47,6 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: fly-production
+    environment: production
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:

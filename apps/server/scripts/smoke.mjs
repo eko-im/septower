@@ -13,7 +13,7 @@ console.log('healthz 200');
 const wsUrl = `${base.replace(/^http/, 'ws')}/ws`;
 const open = (url) => new Promise((ok, ko) => { const w = new WebSocket(url); w.once('open', () => ok(w)); w.once('error', ko); });
 const arena = await open(wsUrl).catch((e) => fail(`ws: ${e.message}`));
-const phone = await open(wsUrl);
+const phone = await open(wsUrl).catch((e) => fail(`ws (controle): ${e.message}`));
 const send = (w, m) => w.send(JSON.stringify(m));
 
 arena.on('message', (d) => {
