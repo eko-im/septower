@@ -40,6 +40,21 @@ describe('Rafael: Laco Certeiro (a cada 4 pousos)', () => {
     m.free();
   });
 
+  it('dois lacos seguidos: o primeiro bloco segue amortecido ate o proprio prazo', () => {
+    const m = make(['rafael']);
+    const s = m.seats[0]!;
+    landTo(m, 0, g.every);
+    const first = s.landed[s.landed.length - 1]!;
+    s.lands = 2 * g.every - 1; // o proximo pouso laca de novo dentro do 1,5 s do primeiro
+    landTo(m, 0, 2 * g.every);
+    const second = s.landed[s.landed.length - 1]!;
+    expect(second).not.toBe(first);
+    expect(s.landed).toContain(first);
+    expect(first.linearDamping()).toBe(g.linearDamping);
+    expect(second.linearDamping()).toBe(g.linearDamping);
+    m.free();
+  });
+
   it('sem Rafael o 4o pouso nao amortece', () => {
     const m = make([null]);
     landTo(m, 0, g.every);

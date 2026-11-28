@@ -111,9 +111,8 @@ export interface SeatState {
   hitsTaken: number;
   /** Pousos da vaga (Rafael: laco e help desk contam por aqui; a arena conta os eventos `land`). */
   lands: number;
-  /** Rafael: bloco no laco e ticks restantes; rodeio (light) na torre inteira. */
-  lassoBody: RAPIER.RigidBody | null;
-  lassoTicks: number;
+  /** Rafael: blocos no laco -> ticks restantes (cada um com o proprio prazo); rodeio (light) na torre inteira. */
+  lassoed: Map<RAPIER.RigidBody, number>;
   rodeoTicks: number;
   /** Rafael: amortecimento ligado no tick anterior (para desligar 1 vez no fim). */
   steadyOn: boolean;
@@ -191,7 +190,7 @@ export class Match {
       charge: 0, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
-      lands: 0, lassoBody: null, lassoTicks: 0, rodeoTicks: 0, steadyOn: false,
+      lands: 0, lassoed: new Map(), rodeoTicks: 0, steadyOn: false,
     };
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
     return seat;
@@ -433,10 +432,7 @@ export class Match {
     this.events.push({ tick: this.tick, type: 'land', from: seat.index });
     seat.lands++;
     const lasso = seat.mods.lasso;
-    if (lasso && seat.lands % lasso.every === 0) {
-      seat.lassoBody = p.body;
-      seat.lassoTicks = this.ticks(lasso.seconds);
-    }
+    if (lasso && seat.lands % lasso.every === 0) seat.lassoed.set(p.body, this.ticks(lasso.seconds));
     const desk = seat.mods.helpDesk;
     if (desk && seat.lands % desk.every === 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(desk.seconds));
     if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && ++seat.chargeProgress >= MAGIC.piecesPerCharge) {
@@ -515,13 +511,15 @@ export class Match {
   private steady(seat: SeatState): void {
     const g = seat.mods.lasso;
     if (!g) return;
-    if (seat.lassoTicks > 0) seat.lassoTicks--;
+    for (const [b, left] of seat.lassoed) {
+      if (left > 1 && seat.landed.includes(b)) seat.lassoed.set(b, left - 1);
+      else seat.lassoed.delete(b);
+    }
     if (seat.rodeoTicks > 0) seat.rodeoTicks--;
-    if (seat.lassoTicks === 0) seat.lassoBody = null;
-    const on = seat.lassoTicks > 0 || seat.rodeoTicks > 0;
+    const on = seat.lassoed.size > 0 || seat.rodeoTicks > 0;
     if (!on && !seat.steadyOn) return;
     for (const b of seat.landed) {
-      const held = seat.rodeoTicks > 0 || b === seat.lassoBody;
+      const held = seat.rodeoTicks > 0 || seat.lassoed.has(b);
       b.setLinearDamping(held ? g.linearDamping : 0);
       b.setAngularDamping(held ? g.angularDamping : 0);
     }
