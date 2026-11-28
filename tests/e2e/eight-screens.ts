@@ -26,7 +26,8 @@ const GOAL = Number(process.env.E2E_GOAL ?? 12);
 const HOLD_BACK_M = 6;
 /** Teto de cada espera por estado. Passou disso, e falha (nunca "segue assim mesmo"). */
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 60_000);
-const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 240_000);
+// Medido em 8 runs locais: 78 a 176 s (pior antes do ritmo pos-lance: 234 s). 360 s da folga sem estourar os 12 min do job.
+const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 360_000);
 /** PHYSICS.tickHz (o "." de @septower/shared carrega o Rapier; aqui so tipos). */
 const TICK_HZ = 120;
 /** Queda acima disto so com SOLTAR (hardDropSpeed 30 m/s; a mais rapida sem ele: 2 x 1,15 x 1,25 x 3 soft = 8,6). */
