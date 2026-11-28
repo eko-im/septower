@@ -85,6 +85,8 @@ export class Arena {
   cubes = 0;
   /** Quanto o raio dura (ms). Cena congelada (?freeze=1) segura o raio para o screenshot. */
   beamMs = 900;
+  /** Cena congelada (?freeze=1): sem tremor de camera e sem poeira (dependem do ritmo dos quadros e do acaso). */
+  still = false;
   /** Som e HUD (de fora); burst e raio a arena faz. */
   outside: Pick<JuiceSink, 'sound' | 'flash'> = { sound: () => {}, flash: () => {} };
   readonly sink: JuiceSink = {
@@ -407,7 +409,7 @@ export class Arena {
 
   burst(seat: number, x: number, y: number, z: number, hard: boolean): void {
     const ps = this.bursts[seat];
-    if (!ps) return;
+    if (!ps || this.still) return;
     this.local(seat, x, y - 0.5, z, ps.emitter as Vector3);
     ps.manualEmitCount = hard ? 50 : 18;
     if (hard) this.shake = Math.min(1, this.shake + 0.35);
@@ -493,7 +495,7 @@ export class Arena {
     this.camTarget.y += (f.target.y - this.camTarget.y) * k;
     this.camTarget.z += (f.target.z - this.camTarget.z) * k;
     this.camera.position.copyFrom(this.camPos);
-    if (this.shake > 0.001) {
+    if (this.shake > 0.001 && !this.still) {
       const t = now * 0.05;
       this.camera.position.x += Math.sin(t * 1.7) * this.shake * 0.35;
       this.camera.position.y += Math.cos(t * 2.3) * this.shake * 0.25;
