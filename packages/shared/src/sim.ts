@@ -155,7 +155,8 @@ export class Match {
     }
     this.difficulty = DIFFICULTIES[config.difficulty];
     this.episode = EPISODES[config.episode];
-    this.mode = MODES[config.mode];
+    const race = config.mode === 'RACE' ? this.difficulty.raceMagic : undefined;
+    this.mode = race ? { ...MODES[config.mode], ...race } : MODES[config.mode];
     this.world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
     this.world.timestep = PHYSICS.dt;
     // 3D: 2 iteracoes do solver em vez de 4 (padrao do Rapier). Medido no STAFF com 7 torres de
@@ -190,7 +191,7 @@ export class Match {
       soft: false, hard: false, penaltyPiecesLeft: 0,
       finishTicks: 0, finished: false, eliminated: false,
       tiltTicks: 0, tiltCooldown: 0, tremorTicks: 0,
-      charge: 0, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
+      charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
       lands: 0, lassoed: new Map(), rodeoTicks: 0, steadyOn: false,
@@ -446,7 +447,7 @@ export class Match {
     if (lasso && seat.lands % lasso.every === 0) seat.lassoed.set(p.body, this.ticks(lasso.seconds));
     const desk = seat.mods.helpDesk;
     if (desk && seat.lands % desk.every === 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(desk.seconds));
-    if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && ++seat.chargeProgress >= MAGIC.piecesPerCharge) {
+    if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && (seat.chargeProgress += this.mode.chargePerLand) >= MAGIC.piecesPerCharge) {
       seat.charge++;
       seat.chargeProgress = 0;
       this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
@@ -614,7 +615,7 @@ export class Match {
     seat.charge--;
     seat.casts++;
     seat.chargeProgress = 0;
-    seat.magicCooldown = this.ticks(MAGIC.cooldownSeconds);
+    seat.magicCooldown = this.ticks(this.mode.magicCooldownSeconds);
   }
 
   private light(seat: SeatState, id: Exclude<CharacterId, 'suleiman'>): void {
