@@ -1,7 +1,7 @@
 // Desenho dos efeitos que nao ligam flag no snapshot: supremos de evento (cast/hit), teleporte (`snap`),
 // solda, peca forcada e penalidade. Puro (sem Babylon): le snapshots e eventos, devolve texto e ids de corpo.
 // O sim nao manda estes estados; aqui so se espelha o que os eventos e os corpos do snapshot ja provam.
-import type { BodySnapshot, CharacterId, MatchSnapshot, SeatSnapshot } from '@septower/shared/view';
+import { effectBase, type BodySnapshot, type CharacterId, type MatchSnapshot, type SeatSnapshot } from '@septower/shared/view';
 import { resolveModifiers, SUPREME } from './shared.js';
 
 /**
@@ -74,7 +74,13 @@ export class CueTracker {
 
   push(snap: MatchSnapshot, now: number): void {
     const flashFor = this.holdMs ?? FLASH_MS;
-    for (const e of snap.events) {
+    // Ponte do Nelcael: o efeito `bridge` vive enquanto o corpo vive, e sim.ts bodiesOf poe a ponte por ultimo.
+    // Assim a arena que entra no meio (snapshot sem o evento cast) tambem acha a ponte.
+    for (const seat of snap.seats) {
+      const last = seat.bodies[seat.bodies.length - 1];
+      if (last && seat.effects.some((x) => effectBase(x.id) === 'bridge')) this.bridges.add(last.id);
+    }
+    for (const [k, e] of snap.events.entries()) {
       const who = e.character;
       if (e.type === 'cast' && e.side === 'light' && who) {
         const text = SPELL_CUE[who].light;
@@ -83,8 +89,11 @@ export class CueTracker {
         const seat = snap.seats[e.from];
         if (who === 'lauma' && seat) {
           // Solda os ultimos pousados (sem a peca ativa), na ordem do sim (landed.slice(-weldCount)).
+          // Pecas que pousaram depois do cast, ainda antes deste snapshot, nao estavam na solda: tirar do fim.
           const landed = seat.bodies.filter((b) => !this.bridges.has(b.id));
           landed.pop();
+          const after = snap.events.slice(k + 1).filter((x) => x.type === 'land' && x.from === e.from).length;
+          landed.length = Math.max(0, landed.length - after);
           for (const b of landed.slice(-SUPREME.lauma.weldCount)) this.welded.add(b.id);
         }
         if (who === 'nelcael' && seat) {
@@ -144,6 +153,16 @@ export class CueTracker {
     }
     if (t.activeId !== null && t.activeId === t.coupledId) out.push('Acoplada: MEGA6');
     return out;
+  }
+
+  /**
+   * true enquanto algum brilho precisa de quadro novo. Tira os vencidos aqui (o fim da partida para os snapshots,
+   * entao push() nao limpa mais) e devolve true uma ultima vez para o quadro que apaga o brilho.
+   */
+  flashing(now: number): boolean {
+    let ended = false;
+    if (this.holdMs === null) for (const [id, until] of this.flashUntil) if (until <= now) { this.flashUntil.delete(id); ended = true; }
+    return ended || this.flashUntil.size > 0;
   }
 
   /** 0..1: brilho de teleporte do corpo agora. */

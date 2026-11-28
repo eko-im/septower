@@ -235,6 +235,7 @@ describe('implemented.ui so com desenho', () => {
     const scene = src('../src/scene.ts');
     expect(scene).toMatch(/this\.cues\.push\(snap, nowMs\)/);
     expect(scene).toMatch(/welded: this\.cues\.welded, flash: this\.flashAt/);
+    expect(scene).toMatch(/this\.cues\.flashing\(now\)/);
     expect(inst).toMatch(/const col = bodyColor\(body\.id/);
     expect(hud).toMatch(/cues\?\.texts\(i, now\)/);
     expect(hud).toMatch(/finishHoldFor\(s\.character, holdSeconds\)/);

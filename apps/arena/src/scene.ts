@@ -469,7 +469,7 @@ export class Arena {
     if (next) {
       const alpha = this.buffer.alpha(now);
       // Mesmo tick e mesmo alpha (snapshot parado, tela de resultado): nada a refazer.
-      if (next.tick !== this.lastFillTick || alpha !== this.lastAlpha || this.cues.flashUntil.size > 0) {
+      if (next.tick !== this.lastFillTick || alpha !== this.lastAlpha || this.cues.flashing(now)) {
         this.cubes = fillInstances(
           { next, prevById: this.prevById, prev2ById: this.prev2ById, alpha, places: this.places, shapes: this.shapes, stress: this.stress, tints: this.tints, boost: this.boost, welded: this.cues.welded, flash: this.flashAt },
           this.batches,
