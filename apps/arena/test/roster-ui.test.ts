@@ -11,6 +11,7 @@
 //   do efeito.
 // O teste falha nos dois sentidos: ui:true sem desenho, e desenho completo com ui:false.
 import { readFileSync } from 'node:fs';
+import { InstancedMesh, NullEngine, Scene, StandardMaterial } from '@babylonjs/core';
 import { describe, expect, it } from 'vitest';
 import type { BodySnapshot, CharacterId, EffectBase, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
 import type { SelfSnapshot } from '@septower/shared/net';
@@ -18,6 +19,8 @@ import { ROSTER, resolveModifiers } from '../src/shared.js';
 import { effectVisual } from '../src/look.js';
 import { CueTracker, finishHoldFor, SPELL_CUE } from '../src/cues.js';
 import { bodyColor, KIND_COLOR } from '../src/instances.js';
+import { PlacementGhost } from '../src/placement.js';
+import { copilotoSample } from '../src/demo.js';
 import { effectBaseView, lockReasons, traitChips, type TraitId } from '../../controller/src/effects.js';
 import { magicView, statusView } from '../../controller/src/messages.js';
 
@@ -26,7 +29,7 @@ type Slot = 'passive' | 'supreme' | 'deficiency';
 type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra' | 'lasso' | 'help-desk' | 'firm-hand' | 'slow-hard';
 const CUES: readonly Cue[] = ['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra', 'lasso', 'help-desk', 'firm-hand', 'slow-hard'];
 /** EffectBase = case no switch do desenho; o resto = campo do snapshot ou regra do elenco que a tela desenha. */
-type Draws = EffectBase | 'queue' | 'holds' | 'shield' | 'locked' | Cue | `trait:${TraitId}` | `spell:${'light' | 'dark'}`;
+type Draws = EffectBase | 'queue' | 'holds' | 'shield' | 'locked' | 'placement-hint' | Cue | `trait:${TraitId}` | `spell:${'light' | 'dark'}`;
 interface Proof { on: 'arena' | 'controller'; draws: Draws }
 type Side = { what: string; felt?: true; shows: Proof[] };
 
@@ -50,7 +53,7 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     deficiency: [seen('esquerda/direita invertidas', ...both('context-switch'))],
   },
   emilson: {
-    passive: [seen('sombra da melhor posicao (sim:false)')],
+    passive: [seen('sombra do encaixe recomendado ao receber a peca', A('placement-hint'))],
     supreme: [seen('light: endireita o bloco mais torto (teleporte)', A('spell:light'), A('teleport')), seen('dark: previa falsa', ...both('fake-preview'))],
     deficiency: [seen('HTTP 429: comandos travados', C('locked'))],
   },
@@ -113,6 +116,15 @@ const seatOf = (index: number, character: CharacterId | null, bodies: BodySnapsh
 const snapOf = (tick: number, seats: SeatSnapshot[], events: GameEvent[] = []): MatchSnapshot => ({ tick, winner: null, seats, events });
 const RIVAL = (ids: number[] = [90]) => seatOf(1, 'aurelio', ids.map((i) => body(i)));
 
+const places = [{ x: 0, z: 0, yaw: 0 }, { x: 10, z: -8, yaw: Math.PI / 2 }];
+const hint = { x: 0.5, y: 2.5, z: -0.5, cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, 1]] as const };
+const hintedSeat = (who: CharacterId) => ({ ...seatOf(1, who, [body(8, 'L')]), placementHint: hint });
+function withGhost<T>(test: (ghost: PlacementGhost, scene: Scene) => T): T {
+  const engine = new NullEngine(), scene = new Scene(engine);
+  try { return test(new PlacementGhost(scene), scene); }
+  finally { scene.dispose(); engine.dispose(); }
+}
+
 /** Roda a cena e devolve o tracker no fim (relogio fixo: nada expira). */
 function run(...snaps: MatchSnapshot[]): CueTracker {
   const t = new CueTracker();
@@ -172,7 +184,7 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
     case 'finish-extra': return finishHoldFor(who, 3) > finishHoldFor(null, 3);
     case 'lasso': case 'help-desk': case 'firm-hand': {
       // Texto depois do pouso numero n (eventos `land`), e so para quem tem o efeito.
-      const part = { lasso: 'Laco', 'help-desk': 'Help desk', 'firm-hand': 'Mao firme' }[cue];
+      const part = { lasso: 'Laco', 'help-desk': 'Help desk', 'firm-hand': 'Calculo estrutural' }[cue];
       const m = resolveModifiers(who);
       const every = cue === 'lasso' ? m.lasso?.every : cue === 'help-desk' ? m.helpDesk?.every : 1;
       if (!every) return false;
@@ -189,7 +201,7 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       const fall = (c: CharacterId, dy: number) => {
         const at = (y: number): BodySnapshot => ({ ...body(7), pos: { x: 0, y, z: 0 } });
         const t = run(snapOf(4, [seatOf(0, c, [body(1), at(20)]), RIVAL()]), snapOf(8, [seatOf(0, c, [body(1), at(20 - dy)]), RIVAL()]));
-        return has(t.texts(0, 33), 'Passo a passo');
+        return has(t.texts(0, 33), 'Acabamento impecavel');
       };
       return fall(who, 1) && !fall(who, 0.1) && !fall('lauma', 1);
     }
@@ -202,6 +214,16 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
 
 /** true quando o desenho existe de fato (case no switch, funcao pura que a tela le, ou cena no CueTracker). */
 function renders(p: Proof, who: CharacterId): boolean {
+  if (p.draws === 'placement-hint') return p.on === 'arena' && withGhost((ghost, scene) => {
+    ghost.update(snapOf(1, [hintedSeat(who)]), places);
+    // Centros de mundo das malhas reais: L girado em profundidade no pedestal 1, nao a forma/pose do corpo.
+    const want = [[8.5, 2.5, -8.5], [9.5, 2.5, -8.5], [10.5, 2.5, -8.5], [10.5, 3.5, -8.5]];
+    const meshes = scene.meshes.filter((m) => m.isEnabled() && m.isVisible);
+    return meshes.length === want.length && meshes.every((m, i) => {
+      const pos = m.computeWorldMatrix(true).getTranslation().asArray();
+      return m.getTotalVertices() > 0 && want[i]!.every((v, j) => Math.abs(v - pos[j]!) < 1e-5);
+    });
+  });
   if (p.draws === 'queue') {
     const v = statusView(self({ queue: ['I', 'O', 'T'], effects: [] }));
     return v.queue.length === 3 && !v.fakePreview;
@@ -241,9 +263,10 @@ const SLOTS: readonly Slot[] = ['passive', 'supreme', 'deficiency'];
 const rows = ROSTER.flatMap((c) => SLOTS.map((slot) => ({ key: `${c.id}.${slot}`, who: c.id, ability: c[slot], sides: UI_PROOF[c.id][slot] })));
 
 describe('implemented.ui so com desenho', () => {
-  it('toda linha do elenco tem prova declarada (3 efeitos por personagem)', () => {
+  it('toda linha do elenco tem prova declarada (3 efeitos por personagem, todos com sim e ui)', () => {
     expect(rows).toHaveLength(ROSTER.length * 3);
     expect(Object.keys(UI_PROOF).sort()).toEqual(ROSTER.map((c) => c.id).sort());
+    expect(rows.filter((r) => r.ability.implemented.sim && r.ability.implemented.ui)).toHaveLength(ROSTER.length * 3);
     for (const r of rows) expect(r.sides.length, r.key).toBeGreaterThan(0);
   });
 
@@ -252,6 +275,47 @@ describe('implemented.ui so com desenho', () => {
     const drawn = sides.length > 0 && sides.every((s) => s.shows.length > 0);
     expect(ability.implemented.ui, `${key}: ui deveria ser ${ability.implemented.sim && drawn}`).toBe(ability.implemented.sim && drawn);
   });
+
+  it('a fixture visual A/B so difere pelo campo placementHint', () => {
+    const sample = copilotoSample(true);
+    const { placementHint, ...seat } = sample.seats[0]!;
+    expect(placementHint?.cells).toHaveLength(4);
+    expect({ ...sample, seats: [seat] }).toEqual(copilotoSample(false));
+  });
+
+  it('Copiloto: troca a orientacao e a origem, reaproveita os recursos e desliga malhas obsoletas', () => withGhost((ghost, scene) => {
+    const seat = hintedSeat('emilson'), snap = snapOf(1, [seat]);
+    const visible = () => scene.meshes.filter((m) => m.isEnabled() && m.isVisible);
+    ghost.update(snap, places);
+    const cells = visible(), material = cells[0]!.material;
+    expect(cells).toHaveLength(4);
+    expect(material instanceof StandardMaterial && material.needAlphaBlending()).toBe(true);
+    for (const cell of cells.slice(1)) {
+      expect(cell instanceof InstancedMesh && cell.sourceMesh).toBe(cells[0]);
+      expect(cell.material).toBe(material);
+    }
+    const textures = scene.textures.length;
+    ghost.update(structuredClone(snap), places); // Igual por valor, como em outro pacote JSON.
+    expect(scene.meshes).toHaveLength(4);
+    visible().forEach((m, i) => expect(m).toBe(cells[i]));
+    expect(scene.textures).toHaveLength(textures);
+    const turned = { x: -1, y: 6, z: 2, cells: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [1, 1, 1]] as const };
+    ghost.update(snapOf(2, [{ ...seat, placementHint: turned }]), places);
+    expect(visible()[3]!.computeWorldMatrix(true).getTranslation().asArray()).toEqual([13, 7, -8]);
+    ghost.update(snapOf(3, [{ ...seat, placementHint: { ...hint, cells: [...hint.cells, ...turned.cells] } }]), places);
+    expect(visible()).toHaveLength(8);
+    ghost.update(snap, places);
+    expect(visible()).toHaveLength(4);
+    expect(scene.meshes).toHaveLength(8); // As quatro extras continuam no pool, mas nao na tela.
+    // Nem uma dica antiga no pacote pode vazar para outra personagem, eliminada, chegada ou resultado.
+    for (const off of [null, snapOf(3, []), snapOf(3, [seatOf(1, 'emilson', [])]), snapOf(3, [hintedSeat('lauma')]),
+      snapOf(3, [{ ...seat, eliminated: true }]), snapOf(3, [{ ...seat, finished: true }]), { ...snap, winner: 0 }]) {
+      ghost.update(snap, places);
+      expect(visible()).toHaveLength(4);
+      ghost.update(off, places);
+      expect(visible()).toHaveLength(0);
+    }
+  }));
 
   it('as telas chamam os desenhos (caminho ate o pixel)', () => {
     const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -269,6 +333,8 @@ describe('implemented.ui so com desenho', () => {
     expect(phone).toMatch(/mv\.shield/);
     const scene = src('../src/scene.ts');
     expect(scene).toMatch(/this\.cues\.push\(snap, nowMs\)/);
+    expect(scene).toMatch(/this\.placement\.update\(this\.showPlacement \? this\.buffer\.next : null, this\.places\)/);
+    expect(src('../src/main.ts')).toMatch(/arena\.setPlacementVisible\(phase === 'playing' && results === null\)/);
     expect(scene).toMatch(/welded: this\.cues\.welded, flash: this\.flashAt/);
     expect(scene).toMatch(/this\.cues\.flashing\(now\)/);
     expect(inst).toMatch(/const col = bodyColor\(body\.id/);

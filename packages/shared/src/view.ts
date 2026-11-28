@@ -64,6 +64,15 @@ export interface BodyShape {
   cells: readonly Cell[];
 }
 
+/** Encaixe sugerido ao receber a peca, relativo ao pedestal da vaga (nao acompanha a torre). */
+export interface PlacementHint {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** Celulas da peca ja giradas para a orientacao sugerida. */
+  readonly cells: readonly Cell[];
+}
+
 export interface SeatSnapshot {
   index: number;
   character: CharacterId | null;
@@ -80,6 +89,8 @@ export interface SeatSnapshot {
   effects: EffectFlag[];
   /** Magia (docs/0002 secao 3). `progress` = pousos contados para a proxima carga (0..MAGIC.piecesPerCharge-1). */
   magic: { charge: number; progress: number; cooldownTicks: number; shield: boolean };
+  /** Somente o Copiloto do Emilson, com peca ativa e encaixe possivel. */
+  placementHint?: PlacementHint;
   /** Pousados + peca ativa. Corpo que sumiu da lista foi removido. */
   bodies: BodySnapshot[];
 }

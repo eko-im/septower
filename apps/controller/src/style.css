@@ -43,6 +43,7 @@ button:disabled { opacity: 0.35; }
 .card.mine { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok) inset; }
 .card .who { font-size: 1.1rem; font-weight: 700; }
 .card .title { color: var(--dim); font-style: italic; }
+.card .flavor { font-size: 0.8rem; color: var(--dim); }
 .card .ab { font-size: 0.85rem; }
 .card .ab b { color: var(--accent); }
 .card .taken { color: var(--warn); font-size: 0.8rem; }

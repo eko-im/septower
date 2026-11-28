@@ -133,7 +133,7 @@ describe('Rafael: Rodeio no Rack', () => {
 });
 
 describe('Rose', () => {
-  it('Mao Firme: o bloco pousado tem +25% de atrito', () => {
+  it('Calculo Estrutural: o bloco pousado tem +25% de atrito', () => {
     const friction = (c: CharacterId | null) => {
       const m = make([c]);
       landTo(m, 0, 1);
@@ -144,7 +144,7 @@ describe('Rose', () => {
     expect(friction('rose') / friction(null)).toBeCloseTo(mods('rose').landFrictionMul!, 6);
   });
 
-  it('Passo a Passo: hard drop 30% mais lento (a mesma queda leva mais ticks)', () => {
+  it('Acabamento Impecavel: hard drop 30% mais lento (a mesma queda leva mais ticks)', () => {
     const ticks = (c: CharacterId | null) => {
       const m = make([c]);
       m.step();
@@ -158,7 +158,7 @@ describe('Rose', () => {
     expect(ticks('rose')).toBeGreaterThan(ticks(null));
   });
 
-  it('Porto Seguro light: ganha 1 escudo (maximo 1) e o escudo anula a magia dark seguinte', () => {
+  it('Planta Aprovada light: ganha 1 escudo (maximo 1) e o escudo anula a magia dark seguinte', () => {
     const m = make(['rose', 'lauma']);
     expect(m.seats[0]!.shields).toBe(0);
     charged(m, 0);
@@ -176,7 +176,7 @@ describe('Rose', () => {
     m.free();
   });
 
-  it('Porto Seguro dark: a proxima peca do alvo vira S', () => {
+  it('Planta Aprovada dark: a proxima peca do alvo vira S', () => {
     const nextKind = (cast: boolean) => {
       const m = make(['rose', null]);
       m.step();

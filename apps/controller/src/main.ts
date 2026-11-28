@@ -175,6 +175,7 @@ for (const c of ROSTER) {
   const who = textNode('div', `${c.name} `, 'who');
   who.append(textNode('small', c.role));
   b.append(who, textNode('div', c.title, 'title'));
+  if (c.flavor) b.append(textNode('div', c.flavor, 'flavor'));
   const ability = (label: string, a: { name: string; text: string }) => {
     const row = textNode('div', '', 'ab');
     row.append(textNode('b', `${label}: ${a.name}.`), ` ${a.text}`);

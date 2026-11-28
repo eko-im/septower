@@ -20,7 +20,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   rogerio: { light: null, dark: null },
   aurelio: { light: null, dark: null },
   rafael: { light: `Rodeio: torre domada ${SUPREME.rafael.rodeoSeconds} s`, dark: 'Laco: peca puxada pro meio' },
-  rose: { light: 'Porto Seguro: +1 escudo', dark: `Porto Seguro: vem ${SUPREME.rose.darkPiece}` },
+  rose: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.rose.darkPiece}` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
@@ -136,7 +136,7 @@ export class CueTracker {
         t.lands++;
         if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laco: bloco firme ${sec(m.lasso.seconds)} s`, now);
         if (m.helpDesk && t.lands % m.helpDesk.every === 0) this.say(e.from, 'Help desk: telefone tocando', now);
-        if (m.landFrictionMul !== 1) this.say(e.from, `Mao firme: +${pct(m.landFrictionMul)}% atrito`, now);
+        if (m.landFrictionMul !== 1) this.say(e.from, `Calculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
       }
     }
     for (const seat of snap.seats) {
@@ -159,7 +159,7 @@ export class CueTracker {
       if (a && mul !== 1) {
         const f = t.fall;
         if (f && f.id === a.id && snap.tick > f.tick && (f.y - a.pos.y) / ((snap.tick - f.tick) / PHYSICS.tickHz) > HARD_FALL) {
-          this.say(seat.index, `Passo a passo: hard drop -${pct(mul)}%`, now);
+          this.say(seat.index, `Acabamento impecavel: hard drop -${pct(mul)}%`, now);
         }
         t.fall = { id: a.id, y: a.pos.y, tick: snap.tick };
       }

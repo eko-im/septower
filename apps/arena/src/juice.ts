@@ -46,6 +46,36 @@ export function react(e: GameEvent, sink: JuiceSink, hard: (seat: number) => boo
   }
 }
 
+interface Pulse { duration: number; until?: number }
+interface SeatFeedback {
+  loss?: Pulse;
+  magic?: Pulse & { kind: 'hit' | 'blocked'; by: CharacterId | null };
+}
+
+/** A duração começa quando a vaga aparece no HUD, e não quando o socket recebeu o evento. */
+export class HudFeedback {
+  private readonly seats = new Map<number, SeatFeedback>();
+
+  push(seat: number, kind: 'lost' | 'hit' | 'blocked', by: CharacterId | null, duration: number): void {
+    let slot = this.seats.get(seat);
+    if (!slot) { slot = {}; this.seats.set(seat, slot); }
+    if (kind === 'lost') slot.loss = { duration };
+    else slot.magic = { duration, kind, by };
+  }
+
+  paint(seat: number, now: number): SeatFeedback | undefined {
+    const slot = this.seats.get(seat);
+    if (!slot) return undefined;
+    if (slot.loss && (slot.loss.until ??= now + slot.loss.duration) <= now) delete slot.loss;
+    if (slot.magic && (slot.magic.until ??= now + slot.magic.duration) <= now) delete slot.magic;
+    if (slot.loss || slot.magic) return slot;
+    this.seats.delete(seat);
+    return undefined;
+  }
+
+  clear(): void { this.seats.clear(); }
+}
+
 /** Vitoria nao e evento: e a troca de `winner` de null para um indice. */
 export function wonNow(prev: MatchSnapshot | null, next: MatchSnapshot): number | null {
   return next.winner !== null && (prev?.winner ?? null) === null ? next.winner : null;

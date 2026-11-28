@@ -72,8 +72,8 @@ export function traitChips(m: Modifiers): Trait[] {
   }
   if (m.finishHoldExtraSeconds > 0) out.push({ id: 'finishHoldExtra', icon: '✓', text: `regressao: +${sec(m.finishHoldExtraSeconds)} s estavel na chegada` });
   if (m.lasso) out.push({ id: 'lasso', icon: '◎', text: `laco: a cada ${m.lasso.every} pousos, bloco firme ${sec(m.lasso.seconds)} s` });
-  if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `mao firme: +${pct(m.landFrictionMul)}% de atrito no pouso` });
-  if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `passo a passo: hard drop -${pct(m.hardDropMul)}%` });
+  if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `calculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
+  if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecavel: hard drop -${pct(m.hardDropMul)}%` });
   return out;
 }
 

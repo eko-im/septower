@@ -2,7 +2,7 @@
 import type { ArenaMsg, ResultRow, RoomConfig, RoomState } from '@septower/shared/net';
 import { effectBase, type CharacterId, type MatchSnapshot } from '@septower/shared/view';
 import { CHARACTER_COLOR, effectVisual } from './look.js';
-import { finishCountdown } from './juice.js';
+import { finishCountdown, HudFeedback } from './juice.js';
 import { DIFFICULTIES, EPISODES, MAX_SEATS, MODES, ROSTER, type EpisodeId, type ThemeId } from './shared.js';
 import type { SeatScreen } from './scene.js';
 import { finishHoldFor, type CueTracker } from './cues.js';
@@ -129,7 +129,7 @@ export class Hud {
   private readonly boxes: HTMLDivElement[] = [];
   private readonly goal = el('div', 'goal-label');
   private readonly reachedAt = new Map<number, number>();
-  private readonly flashUntil = new Map<number, { until: number; cls: 'lost' | 'hit' | 'blocked'; text: string; color: string }>();
+  private readonly feedback = new HudFeedback();
   private readonly last: string[] = [];
   /** Cena congelada (?freeze=1): segura o destaque para o screenshot. */
   holdMs: number | null = null;
@@ -140,8 +140,13 @@ export class Hud {
 
   /** lost = flash vermelho; hit = nome e cor de quem lancou; blocked = escudo anulou. */
   flash(seat: number, kind: 'lost' | 'hit' | 'blocked', by: CharacterId | null, ms = this.holdMs ?? (kind === 'lost' ? 600 : 1600)): void {
-    const text = kind === 'hit' ? `⚡ ${characterName(by)}` : kind === 'blocked' ? `escudo! (${characterName(by)})` : '';
-    this.flashUntil.set(seat, { until: performance.now() + ms, cls: kind, text, color: colorOf(by) });
+    this.feedback.push(seat, kind, by, ms);
+  }
+
+  reset(): void {
+    this.feedback.clear();
+    this.reachedAt.clear();
+    this.last.length = 0;
   }
 
   update(snap: MatchSnapshot | null, room: RoomState | null, screens: readonly SeatScreen[], goalScreen: SeatScreen | null, goal: number | null, holdSeconds: number, cues: CueTracker | null = null): void {
@@ -171,19 +176,19 @@ export class Hud {
       if (s.magic.shield) badges.push('escudo');
       const extra = finishHoldFor(s.character, 0);
       const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${String(extra).replace('.', ',')} s`] : [])];
-      const fl = this.flashUntil.get(i);
-      const flash = fl && fl.until > now ? fl : null;
+      const signal = this.feedback.paint(i, now);
+      const magic = signal?.magic;
       const charged = s.magic.charge >= 1;
-      const key = [info?.name, s.character, s.lives, s.height.toFixed(1), s.finished, s.eliminated, count, badges.join('|'), cueTexts.join('|'), charged, flash?.text, flash?.cls].join('/');
-      b.classList.toggle('flash', flash?.cls === 'lost');
-      b.classList.toggle('hit', flash?.cls === 'hit' || flash?.cls === 'blocked');
+      const key = [info?.name, s.character, s.lives, s.height.toFixed(1), s.finished, s.eliminated, count, badges.join('|'), cueTexts.join('|'), charged, magic?.kind, magic?.by].join('/');
+      b.classList.toggle('flash', !!signal?.loss);
+      b.classList.toggle('hit', !!magic);
       if (this.last[i] === key) return;
       this.last[i] = key;
       b.style.setProperty('--c', colorOf(s.character));
       const [countEl, hitEl, chargeEl, nameEl, charEl, statsEl, badgeEl] = Array.from(b.children) as HTMLElement[];
       countEl!.textContent = count === null ? '' : String(count);
-      hitEl!.textContent = flash?.text ?? '';
-      hitEl!.style.setProperty('--by', flash?.color ?? '#fff');
+      hitEl!.textContent = !magic ? '' : magic.kind === 'hit' ? `⚡ ${characterName(magic.by)}` : `escudo! (${characterName(magic.by)})`;
+      hitEl!.style.setProperty('--by', magic ? colorOf(magic.by) : '#fff');
       chargeEl!.hidden = !charged;
       nameEl!.textContent = info?.name ?? `vaga ${i + 1}`;
       charEl!.textContent = characterName(s.character);

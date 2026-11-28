@@ -96,9 +96,10 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.page.click('button[type=submit]');
   await s.page.waitForSelector('#s-pick:not([hidden])');
   check(await s.page.locator('.card').count() === ROSTER_IDS.length, `pick: ${ROSTER_IDS.length} cartas`);
-  for (const [who, ability] of [['Rafael', 'Laco Certeiro'], ['Rose', 'Porto Seguro']]) {
+  for (const [who, ability] of [['Rafael', 'Laco Certeiro'], ['Rose', 'Planta Aprovada']]) {
     check(await s.page.locator('.card', { hasText: who }).filter({ hasText: ability }).count() === 1, `pick: carta de ${who} com ${ability}`);
   }
+  check(await s.page.locator('.card .flavor', { hasText: 'Mooosher' }).count() === 1, 'pick: linha de sabor no card (Fernando)');
   check(await s.page.locator('.card', { hasText: 'Lauma' }).isDisabled(), 'pick: Lauma tomada e desligada');
   check(await s.page.locator('#ready').isDisabled(), 'pick: pronto desligado sem personagem');
   await s.shot('2-pick.png');

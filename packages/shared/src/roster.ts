@@ -114,6 +114,8 @@ export interface Character {
   name: string;
   role: string;
   title: string;
+  /** Uma linha de sabor no card do celular (so texto; nao muda efeito). */
+  flavor?: string;
   passive: Ability;
   supreme: Ability;
   deficiency: Ability;
@@ -123,6 +125,7 @@ export interface Character {
 export const ROSTER: readonly Character[] = [
   {
     id: 'suleiman', name: 'Suleiman', role: 'CEO', title: 'O Visionario do Escopo Infinito',
+    flavor: 'Goiano raiz, nao resiste a um queijo. Viiixi!',
     passive: { name: 'Visao de Longo Prazo', text: 'Ve 3 pecas na fila; blocos nos primeiros 3 m pesam +15%.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Pivot de Segunda de Manha', text: 'A proxima peca dos rivais vira um monolito estrela.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Precisava pra Ontem', text: 'Pecas descem 15% mais rapido.', implemented: { sim: true, ui: true } },
@@ -140,13 +143,14 @@ export const ROSTER: readonly Character[] = [
   },
   {
     id: 'emilson', name: 'Emilson', role: 'ai-ops', title: 'O Domador de Enxames',
-    passive: { name: 'Copiloto Heuristico', text: 'Mostra a sombra da melhor posicao.', implemented: { sim: false, ui: false } },
+    passive: { name: 'Copiloto Heuristico', text: 'Ao receber uma peca, ve a sombra do encaixe sugerido.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Orquestracao Swarm', text: 'Corrige 1 bloco torto ou falsifica a previa dos rivais.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'HTTP 429 Rate Limit', text: 'Mais de 7 giros na mesma peca travam os comandos por 1,2 s.', implemented: { sim: true, ui: true } },
     modifiers: { rotationRateLimit: 7, rateLimitLockSeconds: 1.2 },
   },
   {
     id: 'frederico', name: 'Frederico', role: 'PO, SA', title: 'O Senhor do Backlog',
+    flavor: 'Nas horas vagas, solda circuitos e desmonta eletronicos.',
     passive: { name: 'Backlog Priorizado', text: '2 slots de Hold.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Mudanca de Criterio de Aceite', text: 'Vira viga plana ou joga um NFR 2x2x2 no alvo.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Revisao de ADR', text: 'A cada 5 pecas, Hard Drop travado por 2 s.', implemented: { sim: true, ui: true } },
@@ -154,6 +158,7 @@ export const ROSTER: readonly Character[] = [
   },
   {
     id: 'pablo', name: 'Pablo', role: 'UX/UI', title: 'O Monge do Pixel-Perfect',
+    flavor: 'Puxa ferro na academia, encara 1 kg de comida por refeicao e ainda faz aula de canto.',
     passive: { name: 'Snap to Grid', text: 'Encaixe alinhado ganha +40% de atrito.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Auto-Layout', text: 'Realinha 2 blocos ou tira o contraste dos rivais.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'TOC de 1 Pixel', text: 'Encaixe torto faz a torre tremer por 2 s.', implemented: { sim: true, ui: true } },
@@ -163,6 +168,7 @@ export const ROSTER: readonly Character[] = [
   },
   {
     id: 'fernando', name: 'Fernando', role: 'dev-fe', title: 'O Velocista dos 120 Hz',
+    flavor: 'Gotico de carteirinha, o "Mooosher" (com o u mugido). Os amigos juram que ele marca encontro no cemiterio.',
     passive: { name: 'Zero Input Lag', text: 'Move e gira 30% mais rapido.', implemented: { sim: true, ui: true } },
     supreme: { name: 'z-index: 99999', text: 'Atravessa a lateral ou empurra o topo do rival.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Cumulative Layout Shift', text: 'Ao levar magia, a peca pula meio bloco.', implemented: { sim: true, ui: true } },
@@ -170,6 +176,7 @@ export const ROSTER: readonly Character[] = [
   },
   {
     id: 'samuel', name: 'Samuel', role: 'dev-be', title: 'O Tita do Quarkus',
+    flavor: 'O Samurska: cara de pedra, nem pisca. Puxa ferro na academia e encara 1 kg de comida por refeicao.',
     passive: { name: 'Transacao ACID', text: 'Blocos na metade de baixo da meta pesam +35%.', implemented: { sim: true, ui: true } },
     supreme: { name: 'ROLLBACK', text: 'Volta a torre 3 s ou congela os rivais (GC).', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Backend Nao Faz Telinha', text: 'Controle em modo terminal JSON cinza.', implemented: { sim: true, ui: true } },
@@ -198,6 +205,7 @@ export const ROSTER: readonly Character[] = [
   },
   {
     id: 'rafael', name: 'Rafael', role: 'ex-TI', title: 'O Cowboy do Data Center',
+    flavor: 'Trocou o rack de servidores pela sela: hoje laca bois em vez de chamados.',
     passive: { name: 'Laco Certeiro', text: 'A cada 4 pousos, o laco firma o bloco por 1,5 s.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Rodeio no Rack', text: 'Doma a propria torre por 3 s ou laca a peca do rival pro meio.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Saudade do Help Desk', text: 'A cada 10 pousos, toca o telefone do suporte: comandos travados por 0,8 s.', implemented: { sim: true, ui: true } },
@@ -207,10 +215,11 @@ export const ROSTER: readonly Character[] = [
     },
   },
   {
-    id: 'rose', name: 'Rose', role: 'guardia', title: 'A Guardia da Base',
-    passive: { name: 'Mao Firme', text: 'Blocos pousados ganham +25% de atrito.', implemented: { sim: true, ui: true } },
-    supreme: { name: 'Porto Seguro', text: 'Ganha 1 escudo ou manda uma peca S para o rival.', implemented: { sim: true, ui: true } },
-    deficiency: { name: 'Passo a Passo', text: 'Hard drop 30% mais lento.', implemented: { sim: true, ui: true } },
+    id: 'rose', name: 'Rose', role: 'designer, arquiteta', title: 'A Arquiteta da Torre Perfeita',
+    flavor: 'Cabeleireira, administradora, designer de primeira e arquiteta. Hoje, empreendedora de sucesso.',
+    passive: { name: 'Calculo Estrutural', text: 'Blocos pousados ganham +25% de atrito: a estrutura fica firme.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Planta Aprovada', text: 'Blinda a obra com 1 escudo ou manda ao rival uma peca S fora do projeto.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Acabamento Impecavel', text: 'Capricha em cada detalhe: hard drop 30% mais lento.', implemented: { sim: true, ui: true } },
     modifiers: { landFrictionMul: 1.25, hardDropMul: 0.7 },
   },
 ];
