@@ -2,8 +2,8 @@
 //   PLAYWRIGHT=/caminho/node_modules/playwright node apps/arena/scripts/shots.mjs [--out DIR] [--update] [--fps 30]
 // Sem PLAYWRIGHT, tenta `import('playwright')`. O repo nao depende de Playwright: o CI instala em /tmp e roda
 // isto com --fps 0 (pixel-diff sem medir fps, o runner nao tem GPU).
-// Falha (exit 1) se: uma cena difere da referencia em test/shots/ acima do limite, o raio da magia nao aparece,
-// ou o p95 de fps fica abaixo de 55.
+// Falha (exit 1) por regressao contra os PNG versionados, raio ausente, Copiloto sem pixels nas celulas
+// recomendadas ou p95 de fps abaixo de 55.
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -60,13 +60,12 @@ page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
 const failures = [];
 const report = { scenes: {}, fps: null };
 
-/** Fracao de pixels que diferem da referencia, calculada no navegador (sem dependencia de PNG no Node). */
-async function diff(name, png) {
-  if (!existsSync(join(refDir, `${name}.png`))) return null;
-  const b64 = png.toString('base64');
-  return page.evaluate(async ({ ref, cur }) => {
+/** Compara o quadro INTEIRO. Sondas opcionais contam tambem os pixels alterados junto a cada celula. */
+async function pixelDelta(ref, png, probes = [], cellPx = 0) {
+  return page.evaluate(async ({ ref, cur, probes, cellPx }) => {
     const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
     const [a, b] = await Promise.all([load(ref), load(cur)]);
+    if (a.width !== b.width || a.height !== b.height) throw new Error('dimensoes diferentes no pixel-diff');
     const c = new OffscreenCanvas(a.width, a.height);
     const x = c.getContext('2d');
     x.drawImage(a, 0, 0);
@@ -74,12 +73,23 @@ async function diff(name, png) {
     x.clearRect(0, 0, a.width, a.height);
     x.drawImage(b, 0, 0, a.width, a.height);
     const db = x.getImageData(0, 0, a.width, a.height).data;
-    let bad = 0;
+    let bad = 0, outside = 0;
+    const perCell = probes.map(() => 0);
     for (let i = 0; i < da.length; i += 4) {
-      if (Math.abs(da[i] - db[i]) > 24 || Math.abs(da[i + 1] - db[i + 1]) > 24 || Math.abs(da[i + 2] - db[i + 2]) > 24) bad++;
+      if (Math.abs(da[i] - db[i]) <= 24 && Math.abs(da[i + 1] - db[i + 1]) <= 24 && Math.abs(da[i + 2] - db[i + 2]) <= 24) continue;
+      bad++;
+      if (!probes.length) continue;
+      const px = (i / 4) % a.width, py = Math.floor(i / 4 / a.width);
+      let near = false;
+      for (let j = 0; j < probes.length; j++) {
+        const dist = Math.max(Math.abs(px - probes[j].x), Math.abs(py - probes[j].y));
+        if (dist <= cellPx * 0.35) perCell[j]++;
+        if (dist <= cellPx * 1.5) near = true;
+      }
+      if (!near) outside++;
     }
-    return bad / (da.length / 4);
-  }, { ref: `${base.replace('/arena/', '')}/ref/${name}.png`, cur: `data:image/png;base64,${b64}` });
+    return { fraction: bad / (da.length / 4), pixels: da.length / 4, changed: bad, perCell, outside };
+  }, { ref, cur: `data:image/png;base64,${png.toString('base64')}`, probes, cellPx });
 }
 
 async function scene(name, query) {
@@ -97,7 +107,8 @@ async function scene(name, query) {
   const png = await page.screenshot({ type: 'png', timeout: 120000 });
   writeFileSync(join(out, `${name}.png`), png);
   if (update) { mkdirSync(refDir, { recursive: true }); writeFileSync(join(refDir, `${name}.png`), png); }
-  const d = update ? 0 : await diff(name, png);
+  const ref = `${base.replace('/arena/', '')}/ref/${name}.png`;
+  const d = update ? 0 : existsSync(join(refDir, `${name}.png`)) ? (await pixelDelta(ref, png)).fraction : null;
   report.scenes[name] = { ...stats, diff: d };
   if (d === null) failures.push(`${name}: sem referencia em test/shots/ (rode com --update)`);
   else if (d > MAX_DIFF) failures.push(`${name}: ${(d * 100).toFixed(2)}% dos pixels diferem da referencia (limite ${MAX_DIFF * 100}%)`);
@@ -116,8 +127,38 @@ if (magic.beam < 3) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is),
 await scene('results', 'demo=results');
 await scene('match-7-vek', 'demo=match&theme=vek');
 
+// Prova diferencial sem golden novo: cena e camera identicas, so a presenca de placementHint varia.
+// Checa o quadro inteiro e as quatro celulas do T girado (coordenadas da fixture, nao do renderer).
+await page.setViewportSize({ width: 800, height: 500 });
+report.copiloto = {};
+for (const theme of ['arcane', 'vek']) {
+  const watch = theme === 'vek' ? '&room=KXTR' : ''; // Segundo par: mesma dica publica na TV espectadora.
+  let baseline;
+  for (const on of [false, true]) {
+    await page.goto(`${base}?engine=webgl&quality=high&freeze=1&demo=copiloto&theme=${theme}&hint=${Number(on)}${watch}`);
+    await page.waitForFunction(() => window.__arena?.stats().cubes === 8, null, { timeout: 120000 });
+    await page.evaluate(() => window.__arena.ready());
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const { viewer, hintCells, cellPx, probes } = await page.evaluate(() => ({
+      viewer: document.querySelector('.lobby button.big').hidden ? 'spectator' : 'host',
+      hintCells: window.__arena.stats().hintCells, cellPx: window.__arena.cubePx(),
+      probes: [[-1.5, 0.5], [-1.5, 1.5], [-1.5, 2.5], [-0.5, 1.5]].map(([x, y]) => window.__arena.project(0, x, y)),
+    }));
+    const name = `copiloto-${theme}-${on ? 'com' : 'sem'}`;
+    const png = await page.screenshot({ path: join(out, `${name}.png`), timeout: 120000 });
+    if (viewer !== (watch ? 'spectator' : 'host')) failures.push(`${name}: papel inesperado da TV: ${viewer}`);
+    if (hintCells !== (on ? 4 : 0)) failures.push(`${name}: ${hintCells} celulas no desenho`);
+    if (!on) { baseline = { png, hintCells }; continue; }
+    const d = await pixelDelta(`data:image/png;base64,${baseline.png.toString('base64')}`, png, probes, cellPx);
+    report.copiloto[theme] = { viewer, withoutHint: baseline.hintCells, hintCells, cellPx, probes, ...d };
+    if (!Number.isFinite(cellPx) || cellPx <= 0 || probes.some((p) => !p.visible) || d.perCell.some((px) => px < Math.max(12, cellPx * cellPx * 0.04))) failures.push(`${name}: falta contraste nas posicoes previstas (${d.perCell})`);
+    if (d.outside > d.pixels * MAX_DIFF) failures.push(`${name}: ${d.outside} pixels tambem mudaram fora da dica`);
+  }
+}
+
 const fpsQuality = opt('--quality', 'high');
 if (fpsSeconds > 0) {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`${base}?engine=webgl&debug=1&demo=match&quality=${fpsQuality}`);
   await page.waitForFunction(() => window.__arena, null, { timeout: 30000 });
   await page.waitForTimeout(2000);

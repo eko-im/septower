@@ -9,6 +9,7 @@ import type { BodyShape, BodySnapshot, GameEventType, MatchSnapshot } from '@sep
 import { arcLayout, frameCamera, type SeatPlace } from './layout.js';
 import { SnapshotBuffer } from './interp.js';
 import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies } from './instances.js';
+import { PlacementGhost } from './placement.js';
 import { CHARACTER_COLOR, THEMES, type ThemeLook, type Tint } from './look.js';
 import { CueTracker } from './cues.js';
 import { react, wasHardDrop, wonNow, type JuiceSink } from './juice.js';
@@ -103,6 +104,8 @@ export class Arena {
   readonly avatars: AvatarCrew;
   private readonly batches: [InstanceBatch, InstanceBatch, InstanceBatch] = [new InstanceBatch(), new InstanceBatch(), new InstanceBatch()];
   private readonly cubeMeshes: Mesh[] = [];
+  private readonly placement: PlacementGhost;
+  private showPlacement = false;
   /** Buffer que cada malha usa hoje (InstanceBatch.ensure pode trocar). */
   private readonly bound: Float32Array[] = [];
   private readonly cubeMats: PBRMaterial[] = [];
@@ -143,6 +146,7 @@ export class Arena {
     scene.clearColor = new Color4(0, 0, 0, 1);
     scene.skipPointerMovePicking = true;
     this.instrumentation = new SceneInstrumentation(scene);
+    this.placement = new PlacementGhost(scene);
 
     this.camera = new FreeCamera('cam', this.camPos.clone(), scene);
     this.camera.fov = 0.62;
@@ -369,6 +373,7 @@ export class Arena {
     this.goals.isVisible = this.goal !== null;
     while (this.seatScreen.length < n) this.seatScreen.push({ x: 0, y: 0, visible: false });
     this.seatScreen.length = n;
+    this.refreshPlacement();
   }
 
   setGoal(goal: number | null): void {
@@ -378,6 +383,17 @@ export class Arena {
 
   addShapes(list: readonly BodyShape[]): void {
     for (const s of list) this.shapes.set(s.id, s);
+  }
+
+  /** A dica publica vale nas duas TVs; resultados e lobby a retiram sem esperar outro tick. */
+  setPlacementVisible(on: boolean): void {
+    if (this.showPlacement === on) return;
+    this.showPlacement = on;
+    this.refreshPlacement();
+  }
+
+  private refreshPlacement(): void {
+    this.placement.update(this.showPlacement ? this.buffer.next : null, this.places);
   }
 
   /** Novo snapshot: so guarda (e deriva eventos). O desenho e no proximo quadro. */
@@ -392,6 +408,7 @@ export class Arena {
     collectTints(snap, this.tints);
     this.cues.push(snap, nowMs);
     if (snap.seats.length !== this.places.length) this.setSeats(snap.seats.length, this.lockZ);
+    else this.refreshPlacement();
     this.avatars.setCharacters(snap.seats.map((s) => s.character));
     this.avatars.setWinner(snap.winner);
     const hard = (seat: number) => wasHardDrop(seat, prev, this.prev2ById);
@@ -402,6 +419,7 @@ export class Arena {
   /** Esquece a partida (lobby / jogar de novo). */
   reset(): void {
     this.buffer.clear();
+    this.refreshPlacement();
     this.shapes.clear();
     this.prevById.clear();
     this.prev2ById.clear();
@@ -542,12 +560,13 @@ export class Arena {
   }
 
   /** Para o teste de pixel e o ?debug=1: o que esta ligado. */
-  stats(): { engine: EngineKind; quality: Quality; drawCalls: number; cubes: number; bloom: boolean; tonemap: number; groups: string[]; perGroup: number[]; firstColor: number[][]; seen: Record<GameEventType, number> } {
+  stats(): { engine: EngineKind; quality: Quality; drawCalls: number; cubes: number; hintCells: number; bloom: boolean; tonemap: number; groups: string[]; perGroup: number[]; firstColor: number[][]; seen: Record<GameEventType, number> } {
     return {
       engine: this.kind,
       quality: this.quality,
       drawCalls: this.instrumentation.drawCallsCounter.current,
       cubes: this.cubes,
+      hintCells: this.placement.count,
       bloom: this.pipeline.bloomEnabled,
       tonemap: this.pipeline.imageProcessing.toneMappingType,
       groups: [...THEMES[this.theme].groupNames],

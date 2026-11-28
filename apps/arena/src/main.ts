@@ -1,9 +1,9 @@
 // Arena (TV): conecta em /ws, cria ou assiste a sala e desenha os snapshots. Nunca roda fisica.
-// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results cena fixa sem servidor.
+// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results|copiloto cena fixa sem servidor.
 import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultRow, type RoomState } from '@septower/shared/net';
 import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
-import { FIXTURE, demoResults, demoRoom, towerize } from './demo.js';
+import { FIXTURE, copilotoSample, demoResults, demoRoom, shapesOf, towerize } from './demo.js';
 import { Arena, createEngine, type SeatScreen } from './scene.js';
 import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
@@ -45,26 +45,29 @@ arena.outside = {
 };
 
 function applyRoom(next: RoomState): void {
-  const was = room?.phase;
+  // Outra sala pode estar na mesma fase e recomecar os ticks: nao reaproveite o snapshot anterior.
+  if (room?.code !== next.code || (room?.phase !== next.phase && next.phase !== 'results')) {
+    arena.reset();
+    results = null;
+  }
   room = next;
   const c = next.config;
   if (arena.theme !== c.theme) arena.setTheme(c.theme);
   const goal = MODES[c.mode].goalHeight;
   arena.setGoal(Number.isFinite(goal) ? goal : null);
   arena.setSeats(Math.max(1, arena.places.length), DIFFICULTIES[c.difficulty].lockZ);
-  if (next.phase === 'playing' && was !== 'playing') arena.reset();
   // No lobby o boneco aparece no pedestal assim que o jogador escolhe (na partida vem do snapshot).
   if (next.phase === 'lobby') {
     // Partida anterior menor que o lobby: abre pedestal para quem entrou depois.
     if (next.seats.length > arena.places.length) arena.setSeats(next.seats.length, DIFFICULTIES[c.difficulty].lockZ);
     arena.avatars.setCharacters(next.seats.map((s) => s.character));
   }
-  if (next.phase === 'lobby' && was === 'results') { arena.reset(); results = null; }
   showPhase();
 }
 
 function showPhase(): void {
   const phase = room?.phase ?? 'lobby';
+  arena.setPlacementVisible(phase === 'playing' && results === null);
   lobby.root.hidden = phase !== 'lobby';
   hud.root.hidden = phase !== 'playing';
   resultsUi.root.hidden = phase !== 'results' || !results;
@@ -76,7 +79,7 @@ function connect(): void {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   const watch = q.get('room');
   ws.addEventListener('open', () => { status.textContent = ''; send(isRoomCode(watch) ? { t: 'watch', room: watch } : { t: 'create' }); });
-  ws.addEventListener('close', () => { status.textContent = 'desconectado do servidor'; });
+  ws.addEventListener('close', () => { arena.setPlacementVisible(false); status.textContent = 'desconectado do servidor'; });
   ws.addEventListener('message', (e) => {
     const m = parseServerMsg(String(e.data));
     if (!m) return;
@@ -94,13 +97,19 @@ function connect(): void {
 }
 
 function runDemo(which: string): void {
-  const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
   const freeze = q.get('freeze') === '1';
   if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; arena.cues.holdMs = 1e9; }
-  host = true;
+  host = !isRoomCode(q.get('room')); // Na demo sem socket, ?room= reproduz a TV que assiste.
   if (which === 'lobby') { applyRoom(demoRoom('lobby')); return; }
-  applyRoom(demoRoom('playing'));
+  const sample = which === 'copiloto' ? copilotoSample(q.get('hint') !== '0') : FIXTURE;
+  applyRoom(demoRoom('playing', sample));
   if (q.get('theme') === 'vek') arena.setTheme('vek');
+  if (which === 'copiloto') {
+    arena.addShapes(shapesOf(sample));
+    arena.push(sample, performance.now());
+    return;
+  }
+  const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
   arena.addShapes(dm.shapes);
   const start = performance.now();
   // Dois snapshots para a interpolacao ter prev e next. Os eventos da fixture (cast, hit...) so em ?demo=magic.
@@ -162,7 +171,8 @@ function cubePx(): number {
   }
   return min;
 }
-(window as unknown as { __arena: unknown }).__arena = { stats: () => arena.stats(), meter, beam: () => arena.beamVisible, sounds: () => sfx.played, cubePx };
+const project = (seat: number, x: number, y: number) => arena.project(seat, x, y, { x: 0, y: 0, visible: false });
+Object.assign(window, { __arena: { stats: () => arena.stats(), meter, beam: () => arena.beamVisible, sounds: () => sfx.played, cubePx, project, ready: () => arena.scene.whenReadyAsync() } });
 
 if (demo) { status.textContent = ''; runDemo(demo); }
 else connect();

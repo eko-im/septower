@@ -22,6 +22,20 @@ export function shapesOf(snap: MatchSnapshot): BodyShape[] {
   return snap.seats.flatMap((s) => s.bodies.map((b) => ({ id: b.id, kind: b.kind, cells: PIECE_CELLS[b.kind] })));
 }
 
+/** Par A/B exclusivo da captura do Copiloto. Mesmo O pousado e T ativo; so varia o campo da dica. */
+export function copilotoSample(withHint: boolean): MatchSnapshot {
+  const rot = { x: 0, y: 0, z: 0, w: 1 };
+  const seat: SeatSnapshot = {
+    ...FIXTURE.seats[0]!, index: 0, character: 'emilson', effects: [], height: 2,
+    bodies: [
+      { id: 1, kind: 'O', pos: { x: 0.5, y: 0.5, z: 0 }, rot },
+      { id: 2, kind: 'T', pos: { x: 0.5, y: 7.5, z: 0 }, rot },
+    ],
+  };
+  if (withHint) seat.placementHint = { x: -1.5, y: 1.5, z: 0, cells: [[0, -1, 0], [0, 0, 0], [0, 1, 0], [1, 0, 0]] };
+  return { tick: FIXTURE.tick, winner: null, events: [], seats: [seat] };
+}
+
 /**
  * Em ?demo=magic, alem dos eventos da fixture: 2 supremos light sem flag (solda da Lauma, ROLLBACK do Samuel),
  * para a cena mostrar o desenho de cues.ts. Mesma forma de evento que o sim manda.
