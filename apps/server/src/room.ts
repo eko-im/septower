@@ -54,7 +54,7 @@ export interface RoomOptions {
   devGoalHeight?: number;
   /** Ticks minimos entre a peca do bot nascer e o hard drop (ritmo do bot). */
   botEveryTicks: number;
-  onTick: (ms: number) => void;
+  matchSeed?: number;
 }
 
 export class Room {
@@ -216,7 +216,7 @@ export class Room {
     if (this.phase !== 'lobby') return 'wrong_phase';
     const humans = this.seats.filter((s): s is Seat => s !== null);
     if (humans.some((s) => s.peer && !s.ready)) return 'not_ready';
-    const seed = randomInt(2 ** 31);
+    const seed = this.opts.matchSeed ?? randomInt(2 ** 31);
     const rng = new Rng(seed);
     const free = this.seats.map((s, i) => (s ? -1 : i)).filter((i) => i >= 0);
     const taken = new Set(humans.map((s) => s.character));
@@ -254,17 +254,20 @@ export class Room {
     return null;
   }
 
-  /** Um passo de 120 Hz. */
-  step(): void {
+  /** Soma os segmentos desta sala no passo do agendador; true inclusive no passo que manda os resultados. */
+  step(parts: { botMs: number; physicsMs: number }): boolean {
     const match = this.match;
-    if (this.phase !== 'playing' || !match) return;
+    if (this.phase !== 'playing' || !match) return false;
+    const botStart = this.bots.length ? performance.now() : 0;
     for (const bot of this.bots) for (const cmd of botTurn(match, bot)) match.push(bot.matchIndex, cmd);
-    const t0 = performance.now();
+    const physicsStart = performance.now();
     match.step();
-    this.opts.onTick(performance.now() - t0);
+    parts.physicsMs += performance.now() - physicsStart;
+    if (this.bots.length) parts.botMs += physicsStart - botStart;
     const over = match.winner !== null || match.seats.every((s) => s.finished || s.eliminated);
     if (over || match.tick % SNAPSHOT_EVERY_TICKS === 0) this.sendSnapshots(match);
     if (over) this.finish(match);
+    return true;
   }
 
   private sendSnapshots(match: Match): void {

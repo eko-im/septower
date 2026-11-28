@@ -8,7 +8,7 @@ beforeAll(async () => { await initPhysics(); });
 const peer = (): Peer => ({ send: () => undefined, sendRaw: () => undefined, close: () => undefined });
 
 it('socket do celular cai com soft drop apertado: a vaga solta o soft', () => {
-  const room = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 90, onTick: () => undefined });
+  const room = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 90, matchSeed: 42 });
   const arena = peer();
   const phone = peer();
   room.addArena(arena);

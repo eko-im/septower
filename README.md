@@ -16,12 +16,12 @@ O modo de **salas** abaixo continua disponível via `npm start`: cada sala mostr
 
 Com Node 22.2 ou superior, as dependências instaladas (`npm ci`) e `rsvg-convert` (librsvg) no `PATH`, rode `node --import tsx scripts/folha-elenco.mjs dist/elenco` apontando para um diretório **novo**. O comando grava um PNG e um índice de nomes e acessórios. A primeira seção combina as malhas 3D projetadas em CPU com os retratos do controle de salas; a última reúne estudos fictícios sem vaga jogável. Não requer servidor, navegador, rede ou GPU.
 
-## Estado (corte 2)
+## Componentes
 
 - `packages/shared`: simulacao autoritativa (Rapier deterministico, 120 Hz), pecas, elenco, regras, protocolo,
   contrato de snapshot (`view.ts`) e mensagens de rede (`net.ts`, exportado como `@septower/shared/net`, sem Rapier).
 - `apps/server`: Node 22 + `ws`. Salas, lobby, vagas, reconnect, bots e o laco de fisica. Unico lugar onde a fisica roda.
-- `apps/arena` e `apps/controller`: esqueletos Vite que conectam em `/ws` e mostram o estado em texto (3D e telas no round 3).
+- `apps/arena` desenha a sala 3D; `apps/controller` mostra a escolha de personagem, os comandos e o placar. Os dois recebem o estado por `/ws`; os bonecos e retratos leem as especificações de `packages/avatars`.
 
 ## Rodar
 
@@ -30,8 +30,14 @@ npm install
 npm start          # build das 2 paginas + servidor na porta 8080
 npm run check      # typecheck + anti-theater + testes
 npm run build      # so o build Vite (arena e controle)
-npm run bench      # p99 de Match.step() com 7 vagas (BENCH_SECONDS=30)
+npm run bench      # resumo do tick de servidor com 7 vagas (BENCH_SECONDS=30)
 ```
+
+### Aceitar uma versão sem abrir portas na estação de trabalho
+
+Use **Actions → race-acceptance → Run workflow** para rodar a matriz no runner do GitHub. O runner abre um servidor de loopback próprio; a estação de trabalho não participa da partida. Os artefatos JSON e Markdown identificam o ambiente, as seeds, o vencedor de cada corrida, p99 de bots, física e tick completo, e os ticks descartados. O tick completo inclui a preparação e o envio síncrono dos snapshots, não a latência até o celular.
+
+Para reproduzir **em uma máquina liberada para hospedar o jogo**, `npm run playtest -- --race` joga com dois controles de script e cinco bots nos dois temas, em INTERN e STAFF, com a meta normal de 12 m. Uma corrida sem vencedor não passa; em STAFF o p99 do tick completo precisa caber em um passo de 120 Hz, sem multiplicador de CI.
 
 Um porto so (padrao `8080`, mude com `PORT`):
 

@@ -1,9 +1,10 @@
 // Playtest sem navegador: 1 arena + 7 vagas (2 humanos de script + 5 bots do servidor) no servidor REAL, via WebSocket.
 // Tudo que sai daqui e medido na partida. Nada de Math.random: o acaso dos humanos vem do Rng do jogo.
 import { PerformanceObserver } from 'node:perf_hooks';
+import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
 import {
-  DIFFICULTIES, MODES, ROSTER, Rng, SUPREME,
+  DIFFICULTIES, MODES, Rng, SUPREME,
   type CharacterId, type DifficultyId, type ModeId, type ServerMsg, type ThemeId,
 } from '@septower/shared';
 import type { MatchSnapshot, SelfSnapshot } from '@septower/shared';
@@ -56,6 +57,7 @@ export interface PlaytestResult {
   matchTicks: number;
   winner: number | null;
   seats: SeatReport[];
+  load: { arenas: number; humans: number; bots: number; minActiveSeats: number | null; peakActiveSeats: number };
   /** Erros do servidor por codigo, por cliente. */
   errors: Record<string, number>;
   badTarget: number;
@@ -64,7 +66,8 @@ export interface PlaytestResult {
   disconnects: string[];
   nanFields: number;
   exceptions: string[];
-  tick: { p50: number; p99: number; max: number; count: number; window: number };
+  /** p50/p99 completos e p99 por segmento na janela final; count e droppedTicks cobrem o cenário inteiro. */
+  tick: { p50: number; p99: number; max: number; count: number; window: number; botP99Ms: number; physicsP99Ms: number; droppedTicks: number };
   /** Cada vez que o max do tick subiu: quando, quanto, e o que havia por perto. */
   maxJumps: { atMs: number; matchTick: number; maxMs: number; gcNear: string | null; magicSoFar: number }[];
   gc: { count: number; maxMs: number; totalMs: number };
@@ -102,8 +105,6 @@ class Client {
   }
   close(): void { this.ws.close(); }
 }
-
-const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
 /**
  * Humano de script: pensa, mexe no maximo 1 casa para cada lado, gira 0..2 vezes, hard drop.
@@ -164,12 +165,6 @@ class HumanBot {
   halt(): void { this.stop = true; }
 }
 
-const quantile = (xs: number[], p: number) => {
-  if (!xs.length) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.floor(p * s.length))]!;
-};
-
 /** Numero que veio null/nao-numero do JSON = NaN ou Infinity no servidor. */
 function badNumbers(snap: MatchSnapshot): number {
   let bad = 0;
@@ -182,7 +177,7 @@ function badNumbers(snap: MatchSnapshot): number {
   return bad;
 }
 
-export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer): Promise<PlaytestResult> {
+export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
   const label = `${o.mode}/${o.difficulty}/${o.theme}`;
   const maxSeconds = o.maxSeconds ?? 300;
   const exceptions: string[] = [];
@@ -203,8 +198,8 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
   });
   obs.observe({ entryTypes: ['gc'] });
 
-  server = existing ?? await startServer({
-    port: 0, host: '127.0.0.1', publicUrl: 'http://playtest.local', staticDirs: { arena: '.', play: '.' },
+  server = await startServer({
+    port: 0, host: '127.0.0.1', publicUrl: 'http://playtest.local', staticDirs: { arena: '.', play: '.' }, matchSeed: o.seed,
     ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
   });
 
@@ -242,6 +237,8 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
   // Estado medido na arena.
   const arenaErr = countErr('arena');
   let snapshots = 0, snapBytes = 0, snapMax = 0, arenaMsgs = 0, arenaBytes = 0, shapesMsgs = 0, nanFields = 0, magicSoFar = 0;
+  let minActiveSeats: number | null = null;
+  let peakActiveSeats = 0;
   let last: MatchSnapshot | null = null;
   const per = new Map<number, { landed: number; cast: number; light: number; dark: number; hit: number; blocked: number; alive: number; locked: number; enemyLocked: number; enemyUntil: number; samuelUntil: number; maxHeight: number; taken: number }>();
   let roomState: Extract<Msg, { t: 'room' }>['state'] | null = null;
@@ -252,6 +249,7 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
   };
   const samuelTicks = Math.round(SUPREME.samuel.freezeSeconds * 120);
   let results: Extract<Msg, { t: 'results' }> | null = null;
+  const endScenario = new AbortController();
   arena.onMsg = (m, raw) => {
     arenaErr(m);
     if (m.t === 'room') roomState = m.state;
@@ -259,7 +257,7 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
     arenaMsgs++;
     arenaBytes += raw.length;
     if (m.t === 'shapes') shapesMsgs++;
-    if (m.t === 'results') results = m;
+    if (m.t === 'results') { results = m; endScenario.abort(); }
     if (m.t !== 'snapshot') return;
     snapshots++;
     snapBytes += raw.length;
@@ -279,9 +277,11 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
       }
       if (e.type === 'blocked') s.blocked++;
     }
+    let active = 0;
     for (const seat of snap.seats) {
       seatOf(seat.index).maxHeight = Math.max(seatOf(seat.index).maxHeight, seat.height);
       if (seat.finished || seat.eliminated) continue;
+      active++;
       const s = seatOf(seat.index);
       s.alive += span;
       const modal = seat.effects.some((f) => f.id === 'status-modal');
@@ -292,42 +292,47 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
       const enemy = modal ? 1 : seat.lockedTicks > 0 && snap.tick <= s.samuelUntil ? 1 : cors ? 0.5 : 0;
       s.enemyLocked += enemy * span;
     }
+    if (snap.winner === null) {
+      minActiveSeats = minActiveSeats === null ? active : Math.min(minActiveSeats, active);
+      peakActiveSeats = Math.max(peakActiveSeats, active);
+    }
     last = snap;
   };
 
   // Max do tick do servidor: amostra a cada 100 ms e guarda cada subida.
+  const droppedBeforeStart = server.stats().droppedTicks;
   const t0 = performance.now();
   const maxJumps: PlaytestResult['maxJumps'] = [];
   let seenMax = 0;
   const live = server;
   poll = setInterval(() => {
-    const st = live.stats();
-    if (st.tickMaxMs > seenMax) {
-      seenMax = st.tickMaxMs;
+    const maxMs = live.tickMaxMs();
+    if (maxMs > seenMax) {
+      seenMax = maxMs;
       const now = performance.now();
       const near = gcs.filter((g) => g.start > now - 150 && g.start <= now);
       const big = near.sort((a, b) => b.dur - a.dur)[0];
-      maxJumps.push({ atMs: Math.round(now - t0), matchTick: last?.tick ?? 0, maxMs: +st.tickMaxMs.toFixed(3), gcNear: big ? `kind ${big.kind} ${big.dur.toFixed(1)} ms` : null, magicSoFar });
+      maxJumps.push({ atMs: Math.round(now - t0), matchTick: last?.tick ?? 0, maxMs: +maxMs.toFixed(3), gcNear: big ? `kind ${big.kind} ${big.dur.toFixed(1)} ms` : null, magicSoFar });
     }
   }, 100);
 
   playing = true;
   arena.send({ t: 'start' });
   const plays = humans.map((h) => h.play());
-  const deadline = Date.now() + maxSeconds * 1000;
-  while (!results && Date.now() < deadline) await sleep(50);
+  try { await sleep(maxSeconds * 1000, undefined, { signal: endScenario.signal }); }
+  catch (e) { if (!endScenario.signal.aborted) throw e; }
   playing = false;
-  for (const h of humans) h.halt();
-  await Promise.all(plays);
   clearInterval(poll);
   const wallSeconds = (performance.now() - t0) / 1000;
   const st = server.stats();
+  for (const h of humans) h.halt();
+  await Promise.all(plays);
 
   const res = results as Extract<Msg, { t: 'results' }> | null;
   const finalSnap = last as MatchSnapshot | null;
   // Sem results (teto de tempo), as vagas saem do ultimo snapshot da arena e do lobby.
   const lobby = (roomState as Extract<Msg, { t: 'room' }>['state'] | null)?.seats ?? [];
-  const rows = res?.rows ?? (finalSnap?.seats ?? []).map((fs) => {
+  const rows = res ? res.rows : (finalSnap?.seats ?? []).map((fs) => {
     const info = lobby.find((x) => x.matchIndex === fs.index);
     return { matchIndex: fs.index, name: info?.name ?? `vaga ${fs.index}`, character: fs.character, bot: info?.bot ?? false,
       height: fs.height, lostBlocks: fs.lostBlocks, finished: fs.finished, eliminated: fs.eliminated, magicCast: seatOf(fs.index).cast, magicTaken: seatOf(fs.index).taken };
@@ -337,7 +342,7 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
     const fs = finalSnap?.seats[r.matchIndex];
     return {
       matchIndex: r.matchIndex, name: r.name, character: r.character, bot: r.bot,
-      height: +r.height.toFixed(2), maxHeight: +s.maxHeight.toFixed(2), lives: fs?.lives ?? null, lostBlocks: r.lostBlocks, landed: s.landed,
+      height: r.height, maxHeight: +s.maxHeight.toFixed(2), lives: fs?.lives ?? null, lostBlocks: r.lostBlocks, landed: s.landed,
       finished: r.finished, eliminated: r.eliminated,
       casts: r.magicCast, castsLight: s.light, castsDark: s.dark, hits: s.hit, blockedByShield: s.blocked, hitsTaken: r.magicTaken,
       lockedShare: s.alive ? s.locked / s.alive : 0,
@@ -347,12 +352,16 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
 
   const gcDur = gcs.map((g) => g.dur);
   return {
-    label, options: o, reachedResults: res !== null, wallSeconds: +wallSeconds.toFixed(1),
+    label, options: o, reachedResults: res !== null, wallSeconds,
     matchTicks: finalSnap?.tick ?? 0, winner: res?.winner ?? null, seats, errors,
+    load: { arenas: snapshots > 0 ? 1 : 0, humans: humans.length, bots: seats.filter((s) => s.bot).length, minActiveSeats, peakActiveSeats },
     badTarget: Object.entries(errors).filter(([k]) => k.endsWith(':bad_target')).reduce((a, [, v]) => a + v, 0),
     humanDarkSent: humans.reduce((a, h) => a + h.darkSent, 0),
     disconnects, nanFields, exceptions,
-    tick: { p50: +st.tickP50Ms.toFixed(3), p99: +st.tickP99Ms.toFixed(3), max: +Math.max(seenMax, st.tickMaxMs).toFixed(3), count: st.ticks, window: Math.min(st.ticks, 1 << 14) },
+    tick: {
+      p50: st.tickP50Ms, p99: st.tickP99Ms, max: Math.max(seenMax, st.tickMaxMs), count: st.ticks, window: st.tickSamples,
+      botP99Ms: st.tickBotP99Ms, physicsP99Ms: st.tickPhysicsP99Ms, droppedTicks: st.droppedTicks - droppedBeforeStart,
+    },
     maxJumps,
     gc: { count: gcs.length, maxMs: +Math.max(0, ...gcDur).toFixed(2), totalMs: +gcDur.reduce((a, b) => a + b, 0).toFixed(1) },
     arena: {
@@ -365,14 +374,8 @@ export async function runPlaytest(o: PlaytestOptions, existing?: SeptowerServer)
     if (poll) clearInterval(poll);
     obs?.disconnect();
     for (const c of clients) c.close();
-    if (server && !existing) await server.close();
+    if (server) await server.close();
     process.off('uncaughtException', onExc);
     process.off('unhandledRejection', onExc);
   }
-}
-
-/** Personagens dos humanos por rodada: vai girando o elenco. */
-export function humansFor(run: number): [CharacterId, CharacterId] {
-  const ids = ROSTER.map((c) => c.id);
-  return [ids[(2 * run) % ids.length]!, ids[(2 * run + 1) % ids.length]!];
 }

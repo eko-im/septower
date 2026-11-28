@@ -44,7 +44,7 @@ class Client {
 
 const dist = mkdtempSync(join(tmpdir(), 'septower-dist-'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>ok</title>');
-const base = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist }, ...extra });
+const base = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist }, matchSeed: 42, ...extra });
 const servers: SeptowerServer[] = [];
 async function boot(extra: Partial<ServerOptions> = {}) {
   const s = await startServer(base(extra));
