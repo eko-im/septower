@@ -186,26 +186,52 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
 
 // 3c. Magia: carga cheia, light manda direto, dark abre o seletor so com self.targets; bad_target vira texto.
 {
-  let reject = true;
+  const magic = new EventEmitter();
+  const charged = selfSnap({ character: 'nelcael', magic: { charge: 1, progress: 0, cooldownTicks: 0, shield: true }, targets: [2, 1] });
   const s = await play('magic', {
-    self: selfSnap({ character: 'nelcael', magic: { charge: 1, progress: 0, cooldownTicks: 0, shield: true }, targets: [2, 1] }),
-    onCmd: (cmd, ws) => { if (cmd.t === 'magic' && cmd.side === 'dark' && reject) { reject = false; ws.send(JSON.stringify({ t: 'error', code: 'bad_target' })); } },
+    self: charged,
+    onCmd: (cmd, ws) => {
+      if (cmd.t !== 'magic' || cmd.side !== 'dark') return;
+      magic.emit('dark', cmd);
+      if (cmd.target === 1) ws.send(JSON.stringify({ t: 'error', code: 'bad_target' }));
+    },
   });
   check((await s.page.textContent('[data-magic]')).includes('magia pronta'), 'magia: carga cheia no status');
   check(await visible(s.page, '[data-shield]'), 'magia: escudo visivel');
   await s.page.locator('#magic-light').dispatchEvent('pointerdown');
   check(JSON.stringify(s.sent.at(-1)?.cmd) === JSON.stringify({ t: 'magic', side: 'light' }), 'magia: light enviada no pointerdown');
-  await s.page.locator('#magic-dark').dispatchEvent('pointerdown');
+  await s.page.keyboard.press('n');
   await s.page.waitForSelector('#picker:not([hidden])');
   const opts = await s.page.locator('#picker-list button').allTextContents();
   check(opts.length === 2 && opts[0].includes('Caio') && opts[1].includes('Bia'), `magia: seletor com os 2 alvos de self.targets (${opts.join(' | ')})`);
   await s.shot('3c-magic-picker.png');
-  await s.page.locator('#picker-list button', { hasText: 'Caio' }).dispatchEvent('pointerdown');
-  check(JSON.stringify(s.sent.at(-1)?.cmd) === JSON.stringify({ t: 'magic', side: 'dark', target: 2 }), 'magia: dark com target 2');
+  await s.page.keyboard.press('Tab'); // Do primeiro alvo (Caio) ao segundo (Bia).
+  const bia = s.page.locator('#picker-list [data-target="1"]');
+  const selected = await bia.elementHandle(); // Guarda o no, nao um locator que encontraria outro botao.
+  check(await bia.evaluate((el) => el === document.activeElement), 'magia: Tab seleciona Bia');
+  const seats = [seat(0, { name: 'Ana', character: charged.character, matchIndex: 0 }), ...RIVALS];
+  s.push({ t: 'room', state: room({ phase: 'playing', seats }) });
+  s.push({ t: 'self', tick: 1201, winner: null, seat: { ...charged, height: 6.5 } });
+  await s.page.waitForFunction(() => document.getElementById('status').textContent.includes('6.5 m'));
+  check(await selected.evaluate((el) => el.isConnected && el === document.activeElement), 'magia: snapshots de room/self preservam o botao focado de Bia');
+  await s.page.keyboard.press('Enter');
   await s.page.waitForFunction(() => document.getElementById('play-msg')?.textContent !== '');
+  check(JSON.stringify(s.sent.at(-1)?.cmd) === JSON.stringify({ t: 'magic', side: 'dark', target: 1 }), 'magia: Enter envia o alvo que manteve o foco');
   check((await s.page.textContent('#play-msg')).includes('alvo invalido'), 'magia: bad_target vira "alvo invalido"');
   check(await visible(s.page, '#play-msg'), 'magia: aviso de bad_target visivel');
   await s.shot('3d-magic-bad-target.png');
+  await s.page.locator('#magic-dark').tap();
+  const cast = once(magic, 'dark', { signal: AbortSignal.timeout(5000) });
+  await s.page.locator('#picker-list [data-target="2"]').tap();
+  check((await cast)[0].target === 2, 'magia: toque em Caio envia target 2');
+  await s.page.keyboard.press('n');
+  s.push({ t: 'self', tick: 1202, winner: null, seat: { ...charged, targets: [1] } });
+  await s.page.waitForFunction(() => document.querySelectorAll('#picker-list button').length === 1);
+  check(await bia.textContent() === '1. Bia (lauma)', 'magia: remove Caio e renumera Bia');
+  s.push({ t: 'room', state: room({ phase: 'playing', seats: seats.map((r) => r.matchIndex === 1 ? { ...r, name: 'Bea', character: 'pablo' } : r) }) });
+  await s.page.waitForFunction(() => document.querySelector('#picker-list button').textContent === '1. Bea (pablo)');
+  s.push({ t: 'self', tick: 1203, winner: null, seat: { ...charged, targets: [] } });
+  await s.page.locator('#picker').waitFor({ state: 'hidden' });
   await s.ctx.close();
 }
 

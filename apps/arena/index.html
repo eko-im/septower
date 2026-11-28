@@ -13,13 +13,11 @@
       #status { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); font-size: 22px; color: #ff8a80; }
       #fps { position: fixed; top: 8px; left: 8px; font: 16px/1.2 ui-monospace, monospace; background: #000a; padding: 4px 8px; border-radius: 4px; }
 
-      .lobby { position: absolute; inset: 0; display: grid; grid-template-columns: 1.1fr 1fr; gap: 4vw; padding: 5vh 5vw; background: linear-gradient(90deg, #000d 0%, #0008 60%, #0004 100%); }
-      .lobby .head { align-self: center; }
+      .lobby { position: absolute; inset: 0; display: grid; grid-template-columns: 1.1fr 1fr; align-items: safe center; gap: 4vw; padding: 5vh 5vw; overflow-y: auto; background: linear-gradient(90deg, #000d 0%, #0008 60%, #0004 100%); }
       .lobby .label { font-size: 28px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.12em; }
       .lobby .code { font-size: min(22vw, 260px); font-weight: 800; letter-spacing: 0.08em; line-height: 1; margin: 0 0 4vh; text-shadow: 0 0 40px #ffd27a88; }
       .lobby .qr { display: block; width: 300px; height: 300px; image-rendering: pixelated; background: #fff; border-radius: 12px; margin: 0 0 3vh; }
       .lobby .url { font-size: 34px; font-family: ui-monospace, monospace; word-break: break-all; color: #ffd27a; }
-      .lobby .side { align-self: center; }
       .lobby h2 { font-size: 34px; margin: 0 0 12px; }
       .players { list-style: none; margin: 0 0 24px; padding: 0; font-size: 30px; }
       .players li { display: flex; gap: 16px; align-items: baseline; padding: 6px 12px; border-left: 8px solid var(--c, #888); margin-bottom: 6px; background: #ffffff0d; }
