@@ -1,23 +1,24 @@
 // Snapshot -> matrizes de thin instance (pura, sem Babylon). Um cubo por celula de cada corpo.
 // Formato das matrizes = Babylon (16 floats, linhas = eixos, translacao em [12..14]).
-import type { BodyShape, BodySnapshot, MatchSnapshot } from '@septower/shared/view';
+import { effectBase, type BodyShape, type BodySnapshot, type MatchSnapshot, type PieceKind } from '@septower/shared/view';
 import type { SeatPlace } from './layout.js';
 import { nlerpQuat, lerpVec, type Quat, type Vec3 } from './interp.js';
-import { PHYSICS, type PieceKind } from './shared.js';
+import { PHYSICS } from './shared.js';
+import { effectVisual, type Tint } from './look.js';
 
 /** Grupos de material por tema: arcane = pedra / madeira / cristal; vek = rack / container / neon. */
 export type Group = 0 | 1 | 2;
 export const GROUP_OF: Readonly<Record<PieceKind, Group>> = {
   I: 0, L: 0, J: 0,
   O: 1, S: 1, Z: 1,
-  T: 2, MEGA6: 2,
+  T: 2, MEGA6: 2, NFR8: 1,
 };
 
 /** Cor base por tipo (rgb linear 0..1). O material do grupo da o acabamento. */
 export const KIND_COLOR: Readonly<Record<PieceKind, readonly [number, number, number]>> = {
   I: [0.55, 0.6, 0.68], L: [0.62, 0.55, 0.48], J: [0.48, 0.52, 0.6],
   O: [0.78, 0.52, 0.28], S: [0.55, 0.7, 0.35], Z: [0.75, 0.35, 0.3],
-  T: [0.55, 0.35, 0.9], MEGA6: [0.95, 0.75, 0.2],
+  T: [0.55, 0.35, 0.9], MEGA6: [0.95, 0.75, 0.2], NFR8: [0.9, 0.9, 0.95],
 };
 export const STRESS_COLOR: readonly [number, number, number] = [1.6, 0.05, 0.05];
 
@@ -53,12 +54,33 @@ export function collectStress(snap: MatchSnapshot, out: Set<number>): Set<number
   out.clear();
   for (const seat of snap.seats) {
     for (const e of seat.effects) {
-      if (e.id.startsWith('stress:')) {
+      if (effectBase(e.id) === 'stress') {
         const id = Number(e.id.slice(7));
         if (Number.isInteger(id)) out.add(id);
       }
     }
   }
+  return out;
+}
+
+/** Tinta de cada vaga a partir dos efeitos (o ultimo efeito com tinta vence). */
+export function collectTints(snap: MatchSnapshot, out: (Tint | null)[]): (Tint | null)[] {
+  out.length = 0;
+  for (const seat of snap.seats) {
+    let t: Tint | null = null;
+    for (const e of seat.effects) t = effectVisual(effectBase(e.id)).tint ?? t;
+    out[seat.index] = t;
+  }
+  return out;
+}
+
+/** Cor final de um cubo: tipo, depois tinta da vaga. Stress vence tudo. */
+export function tintColor(base: readonly [number, number, number], tint: Tint | null, out: [number, number, number]): [number, number, number] {
+  const [r, g, b] = base;
+  if (tint === 'gray') { const l = 0.3 * r + 0.59 * g + 0.11 * b; out[0] = out[1] = out[2] = l; }
+  else if (tint === 'dim') { out[0] = 0.45 + (r - 0.45) * 0.25; out[1] = 0.45 + (g - 0.45) * 0.25; out[2] = 0.45 + (b - 0.45) * 0.25; }
+  else if (tint === 'jelly') { out[0] = r * 0.4; out[1] = 0.4 + g * 0.8; out[2] = b * 0.4; }
+  else { out[0] = r; out[1] = g; out[2] = b; }
   return out;
 }
 
@@ -84,6 +106,7 @@ export function isJump(a: Vec3, b: Vec3, a0?: Vec3): boolean {
 // Rascunhos reutilizados: nada e alocado por quadro.
 const pos: Vec3 = { x: 0, y: 0, z: 0 };
 const rot: Quat = { x: 0, y: 0, z: 1, w: 0 };
+const rgb: [number, number, number] = [0, 0, 0];
 
 export interface FillInput {
   next: MatchSnapshot;
@@ -94,11 +117,13 @@ export interface FillInput {
   places: readonly SeatPlace[];
   shapes: ReadonlyMap<number, BodyShape>;
   stress: ReadonlySet<number>;
+  /** Tinta por indice de vaga (collectTints). */
+  tints: readonly (Tint | null)[];
 }
 
 /** Preenche os 3 lotes. Devolve quantos cubos foram escritos. */
 export function fillInstances(input: FillInput, batches: readonly [InstanceBatch, InstanceBatch, InstanceBatch]): number {
-  const { next, prevById, prev2ById, alpha, places, shapes, stress } = input;
+  const { next, prevById, prev2ById, alpha, places, shapes, stress, tints } = input;
   for (const b of batches) b.count = 0;
   const s = CUBE_SCALE * PHYSICS.cellSize;
   for (const seat of next.seats) {
@@ -110,7 +135,8 @@ export function fillInstances(input: FillInput, batches: readonly [InstanceBatch
       // Sem forma ainda (mensagem `shapes` atrasada): nao desenha em vez de chutar a forma.
       if (!shape) continue;
       const prev = prevById.get(body.id);
-      if (prev && !isJump(prev.pos, body.pos, prev2ById.get(body.id)?.pos)) {
+      // Teleporte: `snap` do servidor ou salto medido. Nos dois, desenha direto em `body`.
+      if (prev && !body.snap && !isJump(prev.pos, body.pos, prev2ById.get(body.id)?.pos)) {
         lerpVec(prev.pos, body.pos, alpha, pos);
         nlerpQuat(prev.rot, body.rot, alpha, rot);
       } else {
@@ -128,7 +154,7 @@ export function fillInstances(input: FillInput, batches: readonly [InstanceBatch
       const r2x = cx * cy + cz * sy, r2z = -cx * sy + cz * cy;
       const batch = batches[GROUP_OF[shape.kind]];
       batch.ensure(batch.count + shape.cells.length);
-      const col = stress.has(body.id) ? STRESS_COLOR : KIND_COLOR[shape.kind];
+      const col = stress.has(body.id) ? STRESS_COLOR : tintColor(KIND_COLOR[shape.kind], tints[seat.index] ?? null, rgb);
       for (const cell of shape.cells) {
         const lx = cell[0] * PHYSICS.cellSize, ly = cell[1] * PHYSICS.cellSize, lz = cell[2] * PHYSICS.cellSize;
         // Posicao local a vaga = pos + R(q) * celula.

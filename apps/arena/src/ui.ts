@@ -1,9 +1,9 @@
 // Telas em HTML por cima do canvas: lobby, HUD por vaga, resultados. So le estado; manda pedidos ao servidor.
 import type { ArenaMsg, ResultRow, RoomConfig, RoomState } from '@septower/shared/net';
-import type { MatchSnapshot } from '@septower/shared/view';
-import { CHARACTER_COLOR, effectBadge } from './look.js';
+import { effectBase, type CharacterId, type MatchSnapshot } from '@septower/shared/view';
+import { CHARACTER_COLOR, effectVisual } from './look.js';
 import { finishCountdown } from './juice.js';
-import { DIFFICULTIES, EPISODES, MAX_SEATS, MODES, ROSTER, type CharacterId, type EpisodeId, type ThemeId } from './shared.js';
+import { DIFFICULTIES, EPISODES, MAX_SEATS, MODES, ROSTER, type EpisodeId, type ThemeId } from './shared.js';
 import type { SeatScreen } from './scene.js';
 import qrcode from 'qrcode-generator';
 
@@ -126,30 +126,26 @@ export class Hud {
   private readonly boxes: HTMLDivElement[] = [];
   private readonly goal = el('div', 'goal-label');
   private readonly reachedAt = new Map<number, number>();
-  private readonly flashUntil = new Map<number, number>();
-  private readonly charged = new Set<number>();
+  private readonly flashUntil = new Map<number, { until: number; cls: 'lost' | 'hit' | 'blocked'; text: string; color: string }>();
   private readonly last: string[] = [];
+  /** Cena congelada (?freeze=1): segura o destaque para o screenshot. */
+  holdMs: number | null = null;
 
   constructor() {
     this.root.append(this.goal);
   }
 
-  /** Flash vermelho quando a vaga perde um bloco. */
-  flash(seat: number, ms = 600): void {
-    this.flashUntil.set(seat, performance.now() + ms);
-  }
-
-  /** Icone de carga cheia acima do pedestal. shortcut: sem dado de carga no snapshot ate o PR de tipos. */
-  setCharge(seat: number, on: boolean): void {
-    if (on) this.charged.add(seat);
-    else this.charged.delete(seat);
+  /** lost = flash vermelho; hit = nome e cor de quem lancou; blocked = escudo anulou. */
+  flash(seat: number, kind: 'lost' | 'hit' | 'blocked', by: CharacterId | null, ms = this.holdMs ?? (kind === 'lost' ? 600 : 1600)): void {
+    const text = kind === 'hit' ? `⚡ ${characterName(by)}` : kind === 'blocked' ? `escudo! (${characterName(by)})` : '';
+    this.flashUntil.set(seat, { until: performance.now() + ms, cls: kind, text, color: colorOf(by) });
   }
 
   update(snap: MatchSnapshot | null, room: RoomState | null, screens: readonly SeatScreen[], goalScreen: SeatScreen | null, goal: number | null, holdSeconds: number): void {
     const n = snap?.seats.length ?? 0;
     while (this.boxes.length < n) {
       const b = el('div', 'seat');
-      b.append(el('div', 'count'), el('div', 'charge', 'carga'), el('div', 'name'), el('div', 'char'), el('div', 'stats'), el('div', 'badges'));
+      b.append(el('div', 'count'), el('div', 'hitby'), el('div', 'charge', 'MAGIA PRONTA'), el('div', 'name'), el('div', 'char'), el('div', 'stats'), el('div', 'badges'));
       this.root.append(b);
       this.boxes.push(b);
     }
@@ -165,15 +161,22 @@ export class Hud {
       if (goal !== null && s.height >= goal && !s.finished) { if (!this.reachedAt.has(i)) this.reachedAt.set(i, now); }
       else this.reachedAt.delete(i);
       const count = finishCountdown(this.reachedAt.get(i) ?? null, now, holdSeconds);
-      const badges = s.effects.map((e) => effectBadge(e.id)).filter((x): x is string => x !== null);
-      const key = [info?.name, s.character, s.lives, s.height.toFixed(1), s.finished, s.eliminated, count, badges.join('|'), this.charged.has(i)].join('/');
-      b.classList.toggle('flash', (this.flashUntil.get(i) ?? 0) > now);
+      const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
+      if (s.magic.shield) badges.push('escudo');
+      const fl = this.flashUntil.get(i);
+      const flash = fl && fl.until > now ? fl : null;
+      const charged = s.magic.charge >= 1;
+      const key = [info?.name, s.character, s.lives, s.height.toFixed(1), s.finished, s.eliminated, count, badges.join('|'), charged, flash?.text, flash?.cls].join('/');
+      b.classList.toggle('flash', flash?.cls === 'lost');
+      b.classList.toggle('hit', flash?.cls === 'hit' || flash?.cls === 'blocked');
       if (this.last[i] === key) return;
       this.last[i] = key;
       b.style.setProperty('--c', colorOf(s.character));
-      const [countEl, chargeEl, nameEl, charEl, statsEl, badgeEl] = Array.from(b.children) as HTMLElement[];
+      const [countEl, hitEl, chargeEl, nameEl, charEl, statsEl, badgeEl] = Array.from(b.children) as HTMLElement[];
       countEl!.textContent = count === null ? '' : String(count);
-      chargeEl!.hidden = !this.charged.has(i);
+      hitEl!.textContent = flash?.text ?? '';
+      hitEl!.style.setProperty('--by', flash?.color ?? '#fff');
+      chargeEl!.hidden = !charged;
       nameEl!.textContent = info?.name ?? `vaga ${i + 1}`;
       charEl!.textContent = characterName(s.character);
       const lives = s.lives === null ? '' : `  ${'♥'.repeat(Math.max(0, s.lives))}`;
@@ -184,7 +187,7 @@ export class Hud {
     if (goal !== null && goalScreen?.visible) {
       this.goal.hidden = false;
       this.goal.textContent = `META ${goal} m`;
-      this.goal.style.transform = `translate(${goalScreen.x.toFixed(0)}px, ${goalScreen.y.toFixed(0)}px) translate(-100%, -50%)`;
+      this.goal.style.transform = `translate(${goalScreen.x.toFixed(0)}px, ${goalScreen.y.toFixed(0)}px) translate(0, -50%)`;
     } else this.goal.hidden = true;
   }
 }

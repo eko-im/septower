@@ -1,6 +1,6 @@
 // Sons sintetizados com WebAudio (sem arquivo). O navegador so toca depois de um gesto: unlock() no botao.
-export type SoundId = 'land' | 'lost' | 'charge' | 'cast' | 'hit' | 'win';
-export const SOUND_IDS: readonly SoundId[] = ['land', 'lost', 'charge', 'cast', 'hit', 'win'];
+export type SoundId = 'land' | 'lost' | 'charge' | 'cast' | 'hit' | 'blocked' | 'win';
+export const SOUND_IDS: readonly SoundId[] = ['land', 'lost', 'charge', 'cast', 'hit', 'blocked', 'win'];
 
 interface Tone {
   /** Frequencias (Hz) tocadas em sequencia. */
@@ -20,6 +20,7 @@ export const TONES: Readonly<Record<SoundId, Tone>> = {
   charge: { notes: [523, 659, 784, 1047], step: 0.06, dur: 0.12, type: 'square', gain: 0.1, slide: 1 },
   cast: { notes: [880], step: 0, dur: 0.35, type: 'sawtooth', gain: 0.14, slide: 0.25 },
   hit: { notes: [196, 98], step: 0.05, dur: 0.25, type: 'square', gain: 0.2, slide: 0.6, noise: true },
+  blocked: { notes: [1568, 1568], step: 0.07, dur: 0.1, type: 'sine', gain: 0.15, slide: 0.9 },
   win: { notes: [523, 659, 784, 1047, 1319], step: 0.11, dur: 0.3, type: 'triangle', gain: 0.2, slide: 1 },
 };
 

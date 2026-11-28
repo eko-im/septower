@@ -1,5 +1,6 @@
 // Dados de aparencia puros (sem Babylon): cores de personagem, paleta por tema e desenho de efeitos.
-import type { CharacterId, ThemeId } from './shared.js';
+import type { CharacterId, EffectBase } from '@septower/shared/view';
+import type { ThemeId } from './shared.js';
 
 /** Cor de cada personagem (HUD, raio da magia). Record sem fallback: personagem novo quebra o tsc. */
 export const CHARACTER_COLOR: Readonly<Record<CharacterId, string>> = {
@@ -51,23 +52,42 @@ export const THEMES: Readonly<Record<ThemeId, ThemeLook>> = {
   },
 };
 
-/** Ids de efeito que o sim manda hoje (`sim.ts` effectsOf). `stress:<id>` vai por corpo, nao por vaga. */
-export type SeatEffectId = 'json-terminal' | 'crisis' | 'pixel-tremor' | 'adr-review';
+/** Tinta na torre inteira da vaga. */
+export type Tint = 'gray' | 'dim' | 'jelly';
 
-/** Selo no HUD da vaga. */
-export const EFFECT_BADGE: Readonly<Record<SeatEffectId, string>> = {
-  'json-terminal': '{ JSON }',
-  crisis: 'gestao de crise',
-  'pixel-tremor': 'tremor',
-  'adr-review': 'ADR em revisao',
-};
+export interface EffectVisual {
+  /** Selo no HUD da vaga (vazio = o desenho e so no corpo). */
+  badge: string;
+  tint: Tint | null;
+  /** true = desenhado no corpo (cor vermelha), nao na vaga. */
+  onBody: boolean;
+}
 
 /**
- * Selo de um id de efeito; null so para `stress:<id>` (desenhado no corpo).
- * Id desconhecido aparece cru, nunca some calado.
- * shortcut: string solta ate o EffectId do PR de tipos; ai vira switch exaustivo com never.
+ * Desenho de cada efeito (docs/0002). Switch exaustivo: id novo em EFFECT_IDS sem desenho quebra o tsc.
  */
-export function effectBadge(id: string): string | null {
-  if (id.startsWith('stress:')) return null;
-  return Object.prototype.hasOwnProperty.call(EFFECT_BADGE, id) ? EFFECT_BADGE[id as SeatEffectId] : id;
+export function effectVisual(base: EffectBase): EffectVisual {
+  const v = (badge: string, tint: Tint | null = null, onBody = false): EffectVisual => ({ badge, tint, onBody });
+  switch (base) {
+    case 'json-terminal': return v('{ JSON }', 'gray');
+    case 'crisis': return v('Gestao de Crise');
+    case 'pixel-tremor': return v('Pixel tremendo');
+    case 'adr-review': return v('ADR em revisao');
+    case 'stress': return v('', null, true);
+    case 'rotation-lock': return v('Giro travado');
+    case 'fake-preview': return v('Previa falsa');
+    case 'low-contrast': return v('Sem contraste', 'dim');
+    case 'z-index': return v('z-index');
+    case 'bridge': return v('Ponte');
+    case 'cors': return v('CORS');
+    case 'laser': return v('Linha-guia');
+    case 'status-modal': return v('Status Report?');
+    case 'context-switch': return v('Esq/dir invertido');
+    case 'quality-gate': return v('Quality Gate');
+    case 'jelly': return v('Gelatina', 'jelly');
+    default: {
+      const never: never = base;
+      return never;
+    }
+  }
 }

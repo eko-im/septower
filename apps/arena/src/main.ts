@@ -3,8 +3,7 @@
 import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultRow, type RoomState } from '@septower/shared/net';
 import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
-import { demoMatch, demoResults, demoRoom } from './demo.js';
-import { CHARACTER_COLOR } from './look.js';
+import { FIXTURE, demoResults, demoRoom, towerize } from './demo.js';
 import { Arena, createEngine, type SeatScreen } from './scene.js';
 import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
@@ -37,12 +36,9 @@ document.getElementById('ui')!.append(hud.root, lobby.root, resultsUi.root);
 // Espectadora tambem destrava o som no primeiro toque.
 addEventListener('pointerdown', () => { void sfx.unlock(); }, { once: true });
 
-arena.onEvents = (events) => {
-  for (const e of events) {
-    if (e.type === 'land') sfx.play('land');
-    else if (e.type === 'lost') { sfx.play('lost'); hud.flash(e.seat); }
-    else sfx.play('win');
-  }
+arena.outside = {
+  sound: (id) => sfx.play(id),
+  flash: (seat, kind, by) => hud.flash(seat, kind, by),
 };
 
 function applyRoom(next: RoomState): void {
@@ -89,37 +85,31 @@ function connect(): void {
 }
 
 function runDemo(which: string): void {
-  const n = Number(q.get('seats') ?? 7);
-  const dm = demoMatch(n);
+  const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
   const freeze = q.get('freeze') === '1';
+  if (freeze) { arena.beamMs = 1e9; hud.holdMs = 1e9; }
   host = true;
-  if (which === 'lobby') { applyRoom(demoRoom('lobby', n)); return; }
-  applyRoom(demoRoom('playing', n));
+  if (which === 'lobby') { applyRoom(demoRoom('lobby')); return; }
+  applyRoom(demoRoom('playing'));
   if (q.get('theme') === 'vek') arena.setTheme('vek');
   arena.addShapes(dm.shapes);
   const start = performance.now();
-  // Dois snapshots para a interpolacao ter prev e next.
-  arena.push(dm.snapshot(236), start - 34);
-  arena.push(dm.snapshot(240), start);
+  // Dois snapshots para a interpolacao ter prev e next. Os eventos da fixture (cast, hit...) so em ?demo=magic.
+  arena.push(dm.snapshot(FIXTURE.tick - 4, false), start - 34);
+  arena.push(dm.snapshot(FIXTURE.tick, which === 'magic'), start);
   if (which === 'results') {
-    const r = demoResults(dm.snapshot(240), room!);
+    const r = demoResults(dm.snapshot(FIXTURE.tick, false), room!);
     results = { winner: r.winner, rows: r.rows };
     room = { ...room!, phase: 'results' };
     showPhase();
     return;
   }
-  if (which === 'magic') {
-    arena.castBeam(0, n - 3, CHARACTER_COLOR.suleiman, freeze ? 1e9 : 900);
-    hud.setCharge(0, true);
-    hud.setCharge(5, true);
-    hud.flash(n - 3, freeze ? 1e9 : 600);
-  }
   if (freeze) return;
-  let tick = 240;
+  let tick = FIXTURE.tick;
   setInterval(() => {
     tick += 4;
-    arena.push(dm.snapshot(tick), performance.now());
-    if (which === 'magic' && tick % 144 === 0) { arena.castBeam(tick % 7, (tick / 4) % 7, CHARACTER_COLOR.fernando); sfx.play('cast'); }
+    // Em ?demo=magic os eventos da fixture repetem a cada 3 s.
+    arena.push(dm.snapshot(tick, which === 'magic' && tick % 360 === 0), performance.now());
   }, (4 / PHYSICS.tickHz) * 1000);
 }
 
@@ -132,7 +122,8 @@ engine.runRenderLoop(() => {
   meter.frame(performance.now());
   arena.scene.render();
   const goal = arena.goal;
-  if (goal !== null) arena.project(0, -PHYSICS.pedestalHalfWidth - 0.5, goal, goalScreen);
+  // Rotulo da meta a direita do pedestal do meio.
+  if (goal !== null) arena.project(Math.floor(arena.places.length / 2), PHYSICS.pedestalHalfWidth + 1.4, goal, goalScreen);
   const mode = room ? MODES[room.config.mode] : MODES.RACE;
   hud.update(arena.buffer.next, room, arena.seatScreen, goal === null ? null : goalScreen, goal, mode.finishHoldSeconds);
   if (debug && performance.now() - lastFps > 500) {

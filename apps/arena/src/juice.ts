@@ -1,44 +1,54 @@
-// Eventos de jogo derivados da diferenca entre snapshots (pura, sem Babylon).
-// shortcut: o snapshot de hoje nao tem `events`; quando o PR de tipos trouxer MatchSnapshot.events,
-// land/lost/win passam a vir de la e cast/hit/charge entram (hoje nao ha dado para eles).
-import type { BodySnapshot, MatchSnapshot } from '@septower/shared/view';
+// Eventos do snapshot -> resposta visual e sonora (pura: o "sink" e quem desenha/toca).
+import type { BodySnapshot, CharacterId, GameEvent, GameEventType, MatchSnapshot } from '@septower/shared/view';
+import type { SoundId } from './audio.js';
 
-export type ArenaEvent =
-  | { type: 'land'; seat: number; x: number; y: number; z: number; hard: boolean }
-  | { type: 'lost'; seat: number }
-  | { type: 'win'; seat: number };
+/** O que a arena sabe fazer em resposta a um evento. Teste usa um espiao com a mesma forma. */
+export interface JuiceSink {
+  sound(id: SoundId): void;
+  /** Poeira no topo da torre; `hard` = hard drop (tremor de camera). */
+  burst(seat: number, hard: boolean): void;
+  /** Raio de `from` ate `to` (light: to = from, raio sobe da propria torre). */
+  beam(from: number, to: number, character: CharacterId | null): void;
+  /** Destaque na vaga: lost = vermelho; hit = cor de quem lancou com o nome. */
+  flash(seat: number, kind: 'lost' | 'hit' | 'blocked', by: CharacterId | null): void;
+}
 
 /** Queda mais rapida que isto (m/s) no snapshot antes do pouso = hard drop (soft drop chega a ~8). */
 export const HARD_DROP_SPEED = 12;
 const SNAP_SECONDS = 4 / 120;
 
 /**
- * O corpo ativo e o ultimo da lista da vaga (`sim.ts` bodiesOf: pousados + ativo).
- * Pouso = o ativo de antes continua na vaga e deixou de ser o ultimo.
+ * Hard drop nao vem como evento: mede a queda do ultimo corpo da vaga entre os 2 snapshots anteriores.
+ * O corpo ativo e o ultimo da lista (`sim.ts` bodiesOf: pousados + ativo).
  */
-export function deriveEvents(
-  prev: MatchSnapshot | null,
-  next: MatchSnapshot,
-  prev2ById: ReadonlyMap<number, BodySnapshot>,
-  out: ArenaEvent[],
-): ArenaEvent[] {
-  out.length = 0;
-  if (!prev) return out;
-  for (const seat of next.seats) {
-    const before = prev.seats[seat.index];
-    if (!before) continue;
-    if (seat.lostBlocks > before.lostBlocks) out.push({ type: 'lost', seat: seat.index });
-    const was = before.bodies[before.bodies.length - 1];
-    const now = seat.bodies[seat.bodies.length - 1];
-    if (!was || !now || now.id === was.id) continue;
-    const landed = seat.bodies.find((b) => b.id === was.id);
-    if (!landed) continue;
-    const old = prev2ById.get(was.id);
-    const speed = old ? (old.pos.y - was.pos.y) / SNAP_SECONDS : 0;
-    out.push({ type: 'land', seat: seat.index, x: landed.pos.x, y: landed.pos.y, z: landed.pos.z, hard: speed > HARD_DROP_SPEED });
+export function wasHardDrop(seat: number, prev: MatchSnapshot | null, prev2ById: ReadonlyMap<number, BodySnapshot>): boolean {
+  const bodies = prev?.seats[seat]?.bodies;
+  const was = bodies?.[bodies.length - 1];
+  const old = was ? prev2ById.get(was.id) : undefined;
+  return !!was && !!old && (old.pos.y - was.pos.y) / SNAP_SECONDS > HARD_DROP_SPEED;
+}
+
+/** Um evento vira 1+ chamadas no sink. Switch exaustivo: tipo novo de evento quebra o tsc. */
+export function react(e: GameEvent, sink: JuiceSink, hard: (seat: number) => boolean): void {
+  const who = e.character ?? null;
+  const type: GameEventType = e.type;
+  switch (type) {
+    case 'land': sink.sound('land'); sink.burst(e.from, hard(e.from)); return;
+    case 'lost': sink.sound('lost'); sink.flash(e.from, 'lost', null); return;
+    case 'charge': sink.sound('charge'); return;
+    case 'cast': sink.sound('cast'); sink.beam(e.from, e.to ?? e.from, who); return;
+    case 'hit': if (e.to !== undefined) { sink.sound('hit'); sink.flash(e.to, 'hit', who); } return;
+    case 'blocked': if (e.to !== undefined) { sink.sound('blocked'); sink.flash(e.to, 'blocked', who); } return;
+    default: {
+      const never: never = type;
+      return never;
+    }
   }
-  if (next.winner !== null && prev.winner === null) out.push({ type: 'win', seat: next.winner });
-  return out;
+}
+
+/** Vitoria nao e evento: e a troca de `winner` de null para um indice. */
+export function wonNow(prev: MatchSnapshot | null, next: MatchSnapshot): number | null {
+  return next.winner !== null && (prev?.winner ?? null) === null ? next.winner : null;
 }
 
 /**

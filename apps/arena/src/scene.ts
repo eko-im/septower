@@ -8,9 +8,9 @@ import {
 import type { BodyShape, BodySnapshot, MatchSnapshot } from '@septower/shared/view';
 import { arcLayout, frameCamera, type SeatPlace } from './layout.js';
 import { SnapshotBuffer } from './interp.js';
-import { InstanceBatch, collectStress, fillInstances, indexBodies } from './instances.js';
-import { THEMES, type ThemeLook } from './look.js';
-import { deriveEvents, type ArenaEvent } from './juice.js';
+import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies } from './instances.js';
+import { CHARACTER_COLOR, THEMES, type ThemeLook, type Tint } from './look.js';
+import { react, wasHardDrop, wonNow, type JuiceSink } from './juice.js';
 import { PHYSICS, type ThemeId } from './shared.js';
 
 export type EngineKind = 'webgpu' | 'webgl2';
@@ -82,7 +82,16 @@ export class Arena {
   theme: ThemeId = 'arcane';
   goal: number | null = 12;
   cubes = 0;
-  onEvents: ((events: readonly ArenaEvent[]) => void) | null = null;
+  /** Quanto o raio dura (ms). Cena congelada (?freeze=1) segura o raio para o screenshot. */
+  beamMs = 900;
+  /** Som e HUD (de fora); burst e raio a arena faz. */
+  outside: Pick<JuiceSink, 'sound' | 'flash'> = { sound: () => {}, flash: () => {} };
+  readonly sink: JuiceSink = {
+    sound: (id) => this.outside.sound(id),
+    flash: (seat, kind, by) => this.outside.flash(seat, kind, by),
+    burst: (seat, hard) => this.burst(seat, 0, this.heightOf(seat) + 0.2, 0, hard),
+    beam: (from, to, who) => this.castBeam(from, to, who ? CHARACTER_COLOR[who] : '#ffffff'),
+  };
 
   private readonly batches: [InstanceBatch, InstanceBatch, InstanceBatch] = [new InstanceBatch(), new InstanceBatch(), new InstanceBatch()];
   private readonly cubeMeshes: Mesh[] = [];
@@ -93,18 +102,17 @@ export class Arena {
   private readonly goals: Mesh;
   private readonly ground: Mesh;
   private readonly sky: Mesh;
-  private readonly skyTex: DynamicTexture;
   private readonly probe: ReflectionProbe;
   private readonly sun: DirectionalLight;
   private readonly hemi: HemisphericLight;
   private readonly pipeline: DefaultRenderingPipeline;
   private readonly bursts: ParticleSystem[] = [];
-  private readonly beam: Mesh;
-  private beamUntil = 0;
+  /** Raios reaproveitados (varias magias no mesmo snapshot). */
+  private readonly beams: { mesh: Mesh; until: number }[] = [];
   private readonly prevById = new Map<number, BodySnapshot>();
   private readonly prev2ById = new Map<number, BodySnapshot>();
   private readonly stress = new Set<number>();
-  private readonly events: ArenaEvent[] = [];
+  private readonly tints: (Tint | null)[] = [];
   private lastFillTick = -1;
   private lastAlpha = -1;
   private readonly camPos = new Vector3(0, 8, 70);
@@ -137,14 +145,14 @@ export class Arena {
     this.sun.intensity = 2.6;
 
     // Ceu procedural (gradiente em DynamicTexture) + sonda de reflexo: ambiente sem download.
-    this.skyTex = new DynamicTexture('sky', { width: 4, height: 256 }, scene, false);
+    // Ceu = esfera com cor por vertice (gradiente por altura), sem textura.
     const skyMat = new StandardMaterial('skyMat', scene);
     skyMat.disableLighting = true;
     skyMat.backFaceCulling = false;
-    skyMat.emissiveTexture = this.skyTex;
-    skyMat.emissiveColor = new Color3(1, 1, 1);
     skyMat.fogEnabled = false;
-    this.sky = MeshBuilder.CreateSphere('sky', { diameter: 900, segments: 16, sideOrientation: Mesh.BACKSIDE }, scene);
+    skyMat.emissiveColor = new Color3(0, 0, 0);
+    skyMat.specularColor = new Color3(0, 0, 0);
+    this.sky = MeshBuilder.CreateSphere('sky', { diameter: 900, segments: 24, sideOrientation: Mesh.BACKSIDE, updatable: true }, scene);
     this.sky.material = skyMat;
     this.sky.isPickable = false;
     this.sky.infiniteDistance = true;
@@ -160,6 +168,7 @@ export class Arena {
     this.ground.position.y = -1.001;
     this.ground.receiveShadows = true;
     this.ground.material = new PBRMaterial('groundMat', scene);
+    this.ground.material.backFaceCulling = false;
 
     // Pedestais e linhas de chegada: 1 malha cada com thin instances (2 draws, nao 14).
     this.pedestals = MeshBuilder.CreateBox('pedestal', { size: 1 }, scene);
@@ -242,13 +251,16 @@ export class Arena {
       this.bursts.push(ps);
     }
 
-    // Raio da magia: 1 cilindro reaproveitado.
-    this.beam = MeshBuilder.CreateCylinder('beam', { height: 1, diameter: 0.35, tessellation: 8 }, scene);
-    const beamMat = new StandardMaterial('beamMat', scene);
-    beamMat.disableLighting = true;
-    beamMat.emissiveColor = new Color3(1, 1, 1);
-    this.beam.material = beamMat;
-    this.beam.isVisible = false;
+    // Raios da magia: 3 cilindros criados uma vez.
+    for (let i = 0; i < 3; i++) {
+      const mesh = MeshBuilder.CreateCylinder(`beam${i}`, { height: 1, diameter: 0.45, tessellation: 8 }, scene);
+      const beamMat = new StandardMaterial(`beamMat${i}`, scene);
+      beamMat.disableLighting = true;
+      beamMat.emissiveColor = new Color3(1, 1, 1);
+      mesh.material = beamMat;
+      mesh.isVisible = false;
+      this.beams.push({ mesh, until: 0 });
+    }
 
     this.setTheme('arcane');
     this.setSeats(7, true);
@@ -265,17 +277,17 @@ export class Arena {
   setTheme(id: ThemeId): void {
     this.theme = id;
     const look: ThemeLook = THEMES[id];
-    const ctx = this.skyTex.getContext();
-    // v = 0 no topo da textura = polo norte da esfera.
-    const grd = ctx.createLinearGradient(0, 0, 0, 256);
-    const css = (v: readonly [number, number, number]) => `rgb(${v.map((x) => Math.round(Math.min(1, x) * 255)).join(',')})`;
-    grd.addColorStop(0, css(look.skyTop));
-    grd.addColorStop(0.48, css(look.skyHorizon));
-    grd.addColorStop(0.52, css(look.ground));
-    grd.addColorStop(1, css(look.ground));
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, 4, 256);
-    this.skyTex.update();
+    const pos = this.sky.getVerticesData('position')!;
+    const colors = new Float32Array((pos.length / 3) * 4);
+    for (let i = 0; i < pos.length / 3; i++) {
+      const h = pos[i * 3 + 1]! / 450; // -1..1
+      const a = h > 0 ? Math.pow(h, 0.45) : 0;
+      const top = h > 0 ? look.skyTop : look.ground;
+      const t = h > 0 ? a : Math.min(1, -h * 8);
+      for (let c = 0; c < 3; c++) colors[i * 4 + c] = look.skyHorizon[c]! + (top[c]! - look.skyHorizon[c]!) * t;
+      colors[i * 4 + 3] = 1;
+    }
+    this.sky.setVerticesData('color', colors);
     this.probe.cubeTexture.resetRefreshCounter();
 
     this.sun.diffuse = c3(look.sun);
@@ -350,12 +362,11 @@ export class Arena {
     this.buffer.push(snap, nowMs);
     indexBodies(prev, this.prevById);
     collectStress(snap, this.stress);
+    collectTints(snap, this.tints);
     if (snap.seats.length !== this.places.length) this.setSeats(snap.seats.length, this.lockZ);
-    deriveEvents(prev, snap, this.prev2ById, this.events);
-    for (const e of this.events) {
-      if (e.type === 'land') this.burst(e.seat, e.x, e.y, e.z, e.hard);
-    }
-    if (this.events.length && this.onEvents) this.onEvents(this.events);
+    const hard = (seat: number) => wasHardDrop(seat, prev, this.prev2ById);
+    for (const e of snap.events) react(e, this.sink, hard);
+    if (wonNow(prev, snap) !== null) this.sink.sound('win');
   }
 
   /** Esquece a partida (lobby / jogar de novo). */
@@ -387,24 +398,29 @@ export class Arena {
   }
 
   /** Raio do lancador ate o alvo (cor do personagem). Dura `ms`. */
-  castBeam(from: number, to: number, color: string, ms = 900): void {
+  castBeam(from: number, to: number, color: string, ms = this.beamMs): void {
     const a = this.local(from, 0, this.heightOf(from) + 2, 0, new Vector3());
-    const b = this.local(to, 0, this.heightOf(to) + 1, 0, new Vector3());
+    // Light (to = from): o raio sobe da propria torre.
+    const b = to === from ? a.add(new Vector3(0, 14, 0)) : this.local(to, 0, this.heightOf(to) + 1, 0, new Vector3());
     const d = b.subtract(a);
-    this.beam.position.copyFrom(a.add(b).scale(0.5));
-    this.beam.scaling.set(1, d.length(), 1);
+    // O raio livre (ou o mais velho) leva o novo.
+    const slot = this.beams.reduce((x, y) => (x.until <= y.until ? x : y));
+    const beam = slot.mesh;
+    beam.position.copyFrom(a.add(b).scale(0.5));
+    beam.scaling.set(1, d.length(), 1);
     const dir = d.normalize();
     const axis = Vector3.Cross(Vector3.Up(), dir);
     const angle = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(Vector3.Up(), dir))));
-    this.beam.rotationQuaternion = axis.lengthSquared() < 1e-6 ? Quaternion.Identity() : Quaternion.RotationAxis(axis.normalize(), angle);
-    (this.beam.material as StandardMaterial).emissiveColor = Color3.FromHexString(color).scale(3);
-    this.beam.isVisible = true;
-    this.beamUntil = performance.now() + ms;
+    beam.rotationQuaternion = axis.lengthSquared() < 1e-6 ? Quaternion.Identity() : Quaternion.RotationAxis(axis.normalize(), angle);
+    (beam.material as StandardMaterial).emissiveColor = Color3.FromHexString(color).scale(3);
+    beam.isVisible = true;
+    slot.until = performance.now() + ms;
     this.shake = Math.min(1, this.shake + 0.2);
   }
 
-  get beamVisible(): boolean {
-    return this.beam.isVisible;
+  /** Quantos raios estao na tela. */
+  get beamVisible(): number {
+    return this.beams.filter((b) => b.mesh.isVisible).length;
   }
 
   heightOf(seat: number): number {
@@ -431,7 +447,7 @@ export class Arena {
       // Mesmo tick e mesmo alpha (snapshot parado, tela de resultado): nada a refazer.
       if (next.tick !== this.lastFillTick || alpha !== this.lastAlpha) {
         this.cubes = fillInstances(
-          { next, prevById: this.prevById, prev2ById: this.prev2ById, alpha, places: this.places, shapes: this.shapes, stress: this.stress },
+          { next, prevById: this.prevById, prev2ById: this.prev2ById, alpha, places: this.places, shapes: this.shapes, stress: this.stress, tints: this.tints },
           this.batches,
         );
         for (let g = 0; g < 3; g++) {
@@ -446,7 +462,7 @@ export class Arena {
         this.lastAlpha = alpha;
       }
     }
-    if (this.beam.isVisible && now > this.beamUntil) this.beam.isVisible = false;
+    for (const b of this.beams) if (b.mesh.isVisible && now > b.until) b.mesh.isVisible = false;
 
     // Camera: enquadra todas as vagas e sobe com a torre mais alta.
     let tallest = 0;

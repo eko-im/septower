@@ -93,7 +93,8 @@ await scene('lobby', 'demo=lobby');
 const match = await scene('match-7', 'demo=match');
 if (match.cubes < 300) failures.push(`match-7: so ${match.cubes} cubos desenhados`);
 const magic = await scene('magic-hit', 'demo=magic');
-if (!magic.beam) failures.push('magic-hit: raio da magia nao esta visivel');
+// Fixture: 2 cast (pablo -> samuel, aurelio light) = 2 raios.
+if (magic.beam < 2) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is), esperado 2`);
 await scene('results', 'demo=results');
 await scene('match-7-vek', 'demo=match&theme=vek');
 
