@@ -36,6 +36,7 @@ export function runKpis(r: SimResult): Kpi[] {
   const meanSurvival = +(survivals.reduce((a, b) => a + b, 0) / n).toFixed(1);
   const tickBar = r.options.difficulty === 'INTERN' || r.options.difficulty === 'PLENO' ? TARGETS.tickP99Ms25D : TARGETS.tickP99Ms3D;
   const [lo, hi] = TARGETS.matchSeconds;
+  const errs = Object.values(r.errors).reduce((a, b) => a + b, 0) + r.exceptions.length;
   return [
     { id: 'ended', value: r.reachedResults ? 1 : 0, target: '1 (results)', verdict: r.reachedResults ? 'pass' : 'fail' },
     { id: 'matchSeconds', value: r.matchSeconds, target: `${lo}..${hi} s`, verdict: within(r.matchSeconds, lo, hi) },
@@ -51,7 +52,7 @@ export function runKpis(r: SimResult): Kpi[] {
     { id: 'latencyP50Ms', value: r.latencyMs.p50, target: `<= ${TARGETS.latencyMs} ms`, verdict: r.latencyMs.n ? atMost(r.latencyMs.p50, TARGETS.latencyMs) : 'fail' },
     { id: 'latencyP99Ms', value: r.latencyMs.p99, target: `<= ${TARGETS.latencyMs} ms`, verdict: r.latencyMs.n ? atMost(r.latencyMs.p99, TARGETS.latencyMs) : 'fail' },
     { id: 'tickP99Ms', value: r.tickP99Ms, target: `< ${tickBar.toFixed(2)} ms`, verdict: r.tickP99Ms < tickBar ? 'pass' : 'fail' },
-    { id: 'errors', value: Object.values(r.errors).reduce((a, b) => a + b, 0) + r.exceptions.length, target: '0', verdict: Object.keys(r.errors).length + r.exceptions.length === 0 ? 'pass' : 'fail' },
+    { id: 'errors', value: errs, target: '0', verdict: errs === 0 ? 'pass' : 'fail' },
   ];
 }
 
@@ -79,6 +80,7 @@ export function winRatios(rs: SimResult[]): { character: CharacterId; played: nu
 const cell = (k: Kpi) => (k.value === null ? '-' : String(k.value)) + (k.verdict === 'fail' ? ' ❌' : k.verdict === 'pass' ? ' ✅' : '');
 
 export function markdown(rs: SimResult[]): string {
+  if (rs.length === 0) return '(nenhuma partida)';
   const ids = runKpis(rs[0]!).map((k) => k.id);
   const out = [`| run | ${ids.join(' | ')} |`, `|---|${ids.map(() => '---').join('|')}|`];
   out.push(`| meta | ${runKpis(rs[0]!).map((k) => k.target).join(' | ')} |`);

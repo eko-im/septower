@@ -41,8 +41,11 @@ function child(o: SimOptions): Promise<SimResult> {
   return new Promise((ok, ko) => {
     const p = spawn(process.execPath, ['--import', 'tsx', self, '--one', `--one=${JSON.stringify(o)}`], { stdio: ['ignore', 'pipe', 'inherit'] });
     let out = '';
+    // Filho pendurado nao trava a matriz: mata depois do teto da partida + 60 s.
+    const kill = setTimeout(() => p.kill('SIGKILL'), ((o.maxSeconds ?? 240) + 60) * 1000);
     p.stdout.on('data', (d) => { out += d; });
     p.on('close', (code) => {
+      clearTimeout(kill);
       const line = out.split('\n').find((l) => l.startsWith('RESULT '));
       if (line) ok(JSON.parse(line.slice(7)) as SimResult); else ko(new Error(`filho saiu ${code} sem RESULT: ${JSON.stringify(o)}`));
     });

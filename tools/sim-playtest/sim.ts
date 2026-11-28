@@ -63,6 +63,8 @@ export interface SimResult {
   leadChangingHits: number;
   latencyMs: { n: number; p50: number; p99: number };
   tickP99Ms: number;
+  /** p50, max e amostras do tick no servidor (janela do server.stats). */
+  tick: { p50: number; max: number; samples: number };
   errors: Record<string, number>;
   exceptions: string[];
   snapshots: number;
@@ -134,16 +136,21 @@ class Person {
   constructor(
     private readonly c: Client, private readonly tv: Tv, private readonly rng: Rng, readonly p: Profile,
     private readonly difficulty: DifficultyId, private readonly goal: number, private readonly noCast: boolean,
-    private readonly onMove: (seat: number, activeId: number, x0: number) => void,
+    private readonly onMove: (seat: number, activeId: number, x0: number, z0: number) => void,
   ) {}
 
-  private async tap(cmd: unknown): Promise<void> {
-    const gap = 1000 / this.p.tapsPerSec;
-    const wait = this.lastTap + gap - performance.now();
-    if (wait > 0) await sleep(wait);
-    this.c.send({ t: 'cmd', cmd });
-    this.lastTap = performance.now();
-    this.taps++;
+  /** Um polegar so: magia e movimento passam pela mesma fila, entao o teto de toques vale para os dois. */
+  private queue: Promise<void> = Promise.resolve();
+  private tap(cmd: unknown): Promise<void> {
+    const run = async () => {
+      const wait = this.lastTap + 1000 / this.p.tapsPerSec - performance.now();
+      if (wait > 0) await sleep(wait);
+      this.c.send({ t: 'cmd', cmd });
+      this.lastTap = performance.now();
+      this.taps++;
+    };
+    this.queue = this.queue.then(run);
+    return this.queue;
   }
 
   onSelf(s: SelfSnapshot): void {
@@ -208,7 +215,7 @@ class Person {
         const dz = targetZ === null ? 0 : Math.round((targetZ - a.pos.z) / PHYSICS.gridStep);
         if (dx === 0 && dz === 0) break;
         await this.tap({ t: 'move', dx: Math.sign(dx), dz: Math.sign(dz) });
-        this.onMove(s.index, a.id, a.pos.x);
+        this.onMove(s.index, a.id, a.pos.x, a.pos.z);
         await sleep(30); // espera a TV mostrar o passo
       }
       if (this.stop) return;
@@ -257,7 +264,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const skills = skillMix(o.seats);
     const goal = o.devGoalHeight ?? MODES[o.mode].goalHeight;
     // Latencia: comando de passo -> primeiro snapshot da TV com a peca deslocada.
-    const pending: { seat: number; id: number; x0: number; t0: number }[] = [];
+    const pending: { seat: number; id: number; x0: number; z0: number; t0: number }[] = [];
     const lat: number[] = [];
     for (let i = 0; i < o.seats; i++) {
       const c = new Client(port);
@@ -269,7 +276,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       c.send({ t: 'ready', on: true });
       await c.waitFor('room', (m) => m.state.seats.some((s) => s?.name === `sim ${i + 1}` && s.ready));
       const person = new Person(c, tv, new Rng(rng.int(2 ** 31)), PROFILES[skills[i]!], o.difficulty, goal, !!o.noCast,
-        (seat, id, x0) => pending.push({ seat, id, x0, t0: performance.now() }));
+        (seat, id, x0, z0) => pending.push({ seat, id, x0, z0, t0: performance.now() }));
       c.onMsg = (m) => { if (m.t === 'error') errors[m.code] = (errors[m.code] ?? 0) + 1; if (m.t === 'self') person.onSelf(m.seat); };
       people.push(person);
     }
@@ -300,7 +307,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
         const pe = pending[i]!;
         const a = tv.active(pe.seat);
         if (!a || a.id !== pe.id || now - pe.t0 > 500) { pending.splice(i, 1); continue; }
-        if (Math.abs(a.pos.x - pe.x0) > 0.25) { lat.push(now - pe.t0); pending.splice(i, 1); }
+        if (Math.abs(a.pos.x - pe.x0) > 0.25 || Math.abs(a.pos.z - pe.z0) > 0.25) { lat.push(now - pe.t0); pending.splice(i, 1); }
       }
       const span = prev ? snap.tick - prev.tick : 4;
       for (const e of snap.events) {
@@ -341,7 +348,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const plays = people.map((p) => p.play());
     try { await sleep(maxSeconds * 1000, undefined, { signal: done.signal }); }
     catch (e) { if (!done.signal.aborted) throw e; }
-    const st = await ask((m) => m.stats as { tickP99Ms: number } | undefined, 'stats');
+    const st = await ask((m) => m.stats as { tickP99Ms: number; tickP50Ms: number; tickMaxMs: number; tickSamples: number } | undefined, 'stats');
     for (const p of people) p.stop = true;
     await Promise.all(plays);
 
@@ -368,7 +375,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       winner, winnerCharacter: winner === null ? null : (snap?.seats[winner]?.character ?? null),
       seats, leadChanges, comebacks, leadChangingHits,
       latencyMs: { n: lat.length, p50: q(lat, 0.5), p99: q(lat, 0.99) },
-      tickP99Ms: +st.tickP99Ms.toFixed(3), errors, exceptions, snapshots,
+      tickP99Ms: +st.tickP99Ms.toFixed(3), tick: { p50: +st.tickP50Ms.toFixed(3), max: +st.tickMaxMs.toFixed(1), samples: st.tickSamples }, errors, exceptions, snapshots,
     };
   } finally {
     for (const p of people) p.stop = true;
