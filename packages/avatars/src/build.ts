@@ -102,6 +102,8 @@ const HALF_PI = Math.PI / 2;
 function hair(k: Kit, style: HairStyle, hex: string): void {
   const o: Owner = { part: 'head' };
   const R = RIG.headR;
+  // Careca: sem touca nenhuma (a cabeca mostra a pele).
+  if (style === 'bald') return;
   // Touca de cabelo: elipsoide deslocado para cima e para tras (nao cobre olho nem boca).
   const flat = style === 'buzz' || style === 'receding' ? 0.5 : 0.62;
   // Entradas: a touca recua para tras e mostra a testa.
@@ -121,6 +123,21 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
       k.ball(o, 'matte', hex, 0.3, [0.42 * Math.sin(a), 0.36 + 0.06 * Math.cos(a * 2), 0.42 * Math.cos(a) - 0.1]);
     }
   }
+  if (style === 'afro') {
+    // Cabelo volumoso: bola grande atras e em cima, com cachos em volta (nao desce na frente dos olhos).
+    k.ball(o, 'matte', hex, R * 2.5, [0, 0.3, -0.12], [1.1, 0.85, 1]);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      k.ball(o, 'matte', hex, 0.34, [0.62 * Math.sin(a), 0.42 + 0.08 * Math.cos(a * 3), 0.55 * Math.cos(a) - 0.15]);
+    }
+  }
+  if (style === 'dreads') {
+    // Dreads longos: mechas da touca ate o ombro, dos lados e atras.
+    for (let i = 0; i < 11; i++) {
+      const a = Math.PI * (0.38 + (i / 10) * 1.24);
+      k.cyl(o, 'matte', hex, 0.85, 0.11, 0.09, [0.5 * Math.sin(a), -0.2, 0.5 * Math.cos(a) - 0.04], [0.12 * Math.cos(a), 0, -0.12 * Math.sin(a)], 6);
+    }
+  }
   if (style === 'slick') k.ball(o, 'matte', hex, 0.42, [-0.18, 0.42, 0.22], [1.3, 0.35, 0.8], 1, [0, 0, 0.3]);
 }
 
@@ -134,6 +151,11 @@ function face(k: Kit): void {
   // Sorriso: meio anel virado para baixo.
   const smile = k.ring(o, 'matte', '#5a2630', 0.13, 0.025, [0, -0.19, 0.505], [HALF_PI, 0, 0]);
   smile.scaling.set(1, 1, 0.55);
+}
+
+/** Cor da barba: o campo `beard` ou, sem ele, a do cabelo. */
+function beardOf(s: AvatarSpec): string {
+  return s.beard ?? s.hair;
 }
 
 /** Acessorio -> primitivas. Switch exaustivo: PropId novo sem desenho quebra o tsc. */
@@ -196,8 +218,8 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
     case 'goatee': {
       // Cavanhaque grisalho: queixo + bigode, acima e abaixo do sorriso.
       const o = { prop: id, part: 'head' as const };
-      k.ball(o, 'matte', '#8f8a84', 0.24, [0, -0.31, 0.42], [1, 0.85, 0.6]);
-      k.box(o, 'matte', '#8f8a84', [0.22, 0.05, 0.05], [0, -0.145, 0.5]);
+      k.ball(o, 'matte', beardOf(s), 0.24, [0, -0.31, 0.42], [1, 0.85, 0.6]);
+      k.box(o, 'matte', beardOf(s), [0.22, 0.05, 0.05], [0, -0.145, 0.5]);
       return;
     }
     case 'grey-temples': {
@@ -233,6 +255,66 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       // Barba por fazer: casca rente ao queixo, atras do sorriso.
       const o = { prop: id, part: 'head' as const };
       k.ball(o, 'matte', '#a08064', 0.62, [0, -0.27, 0.15], [1.25, 0.6, 1]);
+      return;
+    }
+    case 'thick-glasses': {
+      // Armacao preta grossa: aro largo em cada olho, ponte e hastes.
+      const o = { prop: id, part: 'head' as const };
+      for (const sg of [-1, 1]) {
+        const lens = k.ring(o, 'matte', '#111111', 0.3, 0.055, [sg * 0.19, -0.01, 0.51], [HALF_PI, 0, 0]);
+        lens.scaling.set(1.15, 1, 0.85);
+        k.box(o, 'matte', '#111111', [0.04, 0.04, 0.42], [sg * 0.34, 0.01, 0.3], [0, sg * 0.35, 0]);
+      }
+      k.box(o, 'matte', '#111111', [0.12, 0.04, 0.04], [0, 0.0, 0.53]);
+      return;
+    }
+    case 'round-glasses': {
+      const o = { prop: id, part: 'head' as const };
+      for (const sg of [-1, 1]) {
+        k.ring(o, 'metal', '#2a2622', 0.27, 0.025, [sg * 0.19, -0.01, 0.51], [HALF_PI, 0, 0]);
+        k.box(o, 'metal', '#2a2622', [0.02, 0.02, 0.42], [sg * 0.33, 0.01, 0.3], [0, sg * 0.35, 0]);
+      }
+      k.box(o, 'metal', '#2a2622', [0.1, 0.02, 0.02], [0, 0.0, 0.53]);
+      return;
+    }
+    case 'short-beard':
+    case 'full-beard': {
+      // Barba: casca no queixo (curta rente, cheia mais funda), atras do sorriso, e bigode por cima dele.
+      const o = { prop: id, part: 'head' as const };
+      const c = beardOf(s);
+      if (id === 'short-beard') k.ball(o, 'matte', c, 0.66, [0, -0.28, 0.14], [1.25, 0.62, 1]);
+      else k.ball(o, 'matte', c, 0.8, [0, -0.33, 0.12], [1.25, 0.85, 1]);
+      k.box(o, 'matte', c, [0.22, 0.05, 0.05], [0, -0.145, 0.5]);
+      return;
+    }
+    case 'mustache': {
+      const o = { prop: id, part: 'head' as const };
+      k.box(o, 'matte', beardOf(s), [0.24, 0.055, 0.05], [0, -0.145, 0.5]);
+      return;
+    }
+    case 'grey-flecks': {
+      // Fios grisalhos na barba curta: pontos claros na superficie da casca (mesmo elipsoide de short-beard).
+      const o = { prop: id, part: 'head' as const };
+      for (const [x, y] of [[-0.2, -0.33], [-0.08, -0.4], [0.06, -0.42], [0.18, -0.35], [0.28, -0.3], [-0.29, -0.29]] as const) {
+        const q = 1 - (x / 0.41) ** 2 - ((y + 0.28) / 0.205) ** 2;
+        k.ball(o, 'matte', '#d4cfc8', 0.05, [x, y, 0.14 + 0.33 * Math.sqrt(Math.max(0, q)) + 0.01]);
+      }
+      return;
+    }
+    case 'earring': {
+      const o = { prop: id, part: 'head' as const };
+      k.ring(o, 'metal', '#e6c35a', 0.09, 0.022, [0.58, -0.17, 0.02], [0, 0, HALF_PI]);
+      return;
+    }
+    case 'muscles': {
+      // Peitoral marcado na frente do tronco (os bracos ficam mais grossos em buildAvatar).
+      const o = { prop: id, part: 'body' as const };
+      for (const sg of [-1, 1]) k.ball(o, 'matte', s.top, 0.32, [sg * 0.14, 1.0, torsoZ - 0.08], [1.1, 0.75, 0.6]);
+      return;
+    }
+    case 'shirt-collar': {
+      const o = { prop: id, part: 'body' as const };
+      for (const sg of [-1, 1]) k.box(o, 'matte', '#fbfaf6', [0.14, 0.12, 0.03], [sg * 0.08, 1.2, torsoZ - 0.04], [0, 0, sg * 0.6]);
       return;
     }
     case 'retro-pc': {
@@ -400,9 +482,11 @@ export function buildAvatar(scene: Scene, id: CharacterId, mats: AvatarMaterials
   hair(k, s.hairStyle, s.hair);
   face(k);
   // Bracos (giram no ombro) com mao.
+  // Musculoso: bracos mais grossos.
+  const armR = s.props.includes('muscles') ? 0.16 : 0.1;
   for (const part of ['armL', 'armR'] as const) {
     const o: Owner = { part };
-    k.capsule(o, 'matte', s.top, 0.48, 0.1, [0, -0.22, 0]);
+    k.capsule(o, 'matte', s.top, 0.48, armR, [0, -0.22, 0]);
     k.ball(o, 'matte', s.skin, 0.2, [RIG.hand.x, RIG.hand.y, RIG.hand.z * 0.3]);
   }
   for (const p of s.props) prop(k, p, s);

@@ -1,9 +1,9 @@
 // Arena (TV): conecta em /ws, cria ou assiste a sala e desenha os snapshots. Nunca roda fisica.
-// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results cena fixa sem servidor.
+// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results cena fixa sem servidor (?cast=b troca 3 vagas).
 import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultRow, type RoomState } from '@septower/shared/net';
 import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
-import { FIXTURE, demoResults, demoRoom, towerize } from './demo.js';
+import { CAST_B, FIXTURE, demoResults, demoRoom, recast, towerize } from './demo.js';
 import { Arena, createEngine, type SeatScreen } from './scene.js';
 import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
@@ -94,12 +94,14 @@ function connect(): void {
 }
 
 function runDemo(which: string): void {
-  const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
+  // ?cast=b: segunda escalacao (Suleiman, Emilson e Rogerio sentados), para o screenshot desenhar os 10.
+  const fx = q.get('cast') === 'b' ? recast(FIXTURE, CAST_B) : FIXTURE;
+  const dm = towerize(fx, Number(q.get('height') ?? 12));
   const freeze = q.get('freeze') === '1';
   if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; arena.cues.holdMs = 1e9; }
   host = true;
-  if (which === 'lobby') { applyRoom(demoRoom('lobby')); return; }
-  applyRoom(demoRoom('playing'));
+  if (which === 'lobby') { applyRoom(demoRoom('lobby', fx)); return; }
+  applyRoom(demoRoom('playing', fx));
   if (q.get('theme') === 'vek') arena.setTheme('vek');
   arena.addShapes(dm.shapes);
   const start = performance.now();

@@ -109,12 +109,12 @@ describe('bonequinhos', () => {
   });
 });
 
-describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
+describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)', () => {
   const scene = world();
   const mats = avatarMaterials(scene);
   const lum = (hex: string) => { const [r, g, b] = rgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   /** Malha do acessorio montada de verdade (nao so listada no spec). */
-  const has = (id: 'emilson' | 'frederico' | 'suleiman', p: string) => {
+  const has = (id: (typeof ids)[number], p: string) => {
     const a = buildAvatar(scene, id, mats);
     return a.meshes.some((m) => m.name.startsWith(`${id}:prop:${p}:`) && m.getTotalVertices() > 0);
   };
@@ -136,31 +136,82 @@ describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
     expect(portraitSvg('suleiman')).toContain(`fill="${AVATARS.suleiman.skin}"`);
   });
 
-  test('Emilson: oculos finos, cavanhaque e fios grisalhos, moletom mostarda; olhos a mostra', () => {
-    for (const p of ['thin-glasses', 'goatee', 'grey-temples', 'hoodie']) {
-      expect(has('emilson', p), p).toBe(true);
-      expect(portraitSvg('emilson'), p).toContain(`data-prop="${p}"`);
-    }
-    const [r, g, b] = rgb(AVATARS.emilson.top);
-    expect(r > g && g > b && r - b > 0.4, 'mostarda').toBe(true);
+  /** Traco no 3D (malha montada) e no retrato (data-prop). */
+  const both = (id: (typeof ids)[number], p: string) => {
+    expect(has(id, p), `${id} 3D ${p}`).toBe(true);
+    expect(portraitSvg(id), `${id} retrato ${p}`).toContain(`data-prop="${p}"`);
+  };
+  /** Cabelo do retrato com o estilo do spec. */
+  const hairIn = (id: (typeof ids)[number], style: string) => expect(portraitSvg(id), `${id} cabelo`).toContain(`data-hair="${style}"`);
+  /** A malha do cabelo existe no 3D (careca: nao existe). */
+  const hairMesh = (id: (typeof ids)[number]) => buildAvatar(scene, id, mats).meshes.some((m) => m.name === `${id}:head:matte`
+    && (m.getVerticesData('color') ?? []).some((_, i, a) => i % 4 === 0 && Math.abs(a[i]! - rgb(AVATARS[id].hair)[0]) < 1e-3 && Math.abs(a[i + 1]! - rgb(AVATARS[id].hair)[1]) < 1e-3));
+
+  test('Emilson: oculos finos, barba curta com fios grisalhos, cabelo escuro curto, camisa clara; olhos a mostra', () => {
+    for (const p of ['thin-glasses', 'short-beard', 'grey-flecks', 'shirt-collar']) both('emilson', p);
+    expect(lum(AVATARS.emilson.top), 'camisa clara').toBeGreaterThan(0.75);
     expect(AVATARS.emilson.hairStyle).toBe('buzz');
+    expect(lum(AVATARS.emilson.hair), 'cabelo escuro').toBeLessThan(0.2);
+    expect(AVATARS.emilson.props).not.toContain('hoodie');
+    expect(AVATARS.emilson.props).not.toContain('goatee');
     expect(portraitSvg('emilson')).toContain('fill="#1a1420"');
   });
 
-  test('Frederico: cabelo com entradas, barba por fazer, camisa xadrez, fone com fio, sem oculos', () => {
-    for (const p of ['plaid-shirt', 'stubble', 'wired-earbuds']) {
-      expect(has('frederico', p), p).toBe(true);
-      expect(portraitSvg('frederico'), p).toContain(`data-prop="${p}"`);
-    }
+  test('Frederico: entradas, barba curta escura, camiseta laranja, corpo robusto, fone com fio, sem oculos', () => {
+    for (const p of ['short-beard', 'wired-earbuds']) both('frederico', p);
     expect(AVATARS.frederico.hairStyle).toBe('receding');
     // Entrada no retrato: pele por cima da touca de cabelo.
     expect(portraitSvg('frederico').match(new RegExp(`<ellipse[^>]*fill="${AVATARS.frederico.skin}"`, 'g'))).toHaveLength(2);
     expect(AVATARS.frederico.props.some((p) => p.includes('glasses'))).toBe(false);
+    expect(lum(AVATARS.frederico.beard!), 'barba escura').toBeLessThan(0.2);
+    const [r, g, b] = rgb(AVATARS.frederico.top);
+    expect(r > 0.8 && g > 0.3 && g < 0.6 && b < 0.3, 'laranja').toBe(true);
+    expect(AVATARS.frederico.build.width, 'robusto').toBeGreaterThanOrEqual(1.15);
+    expect(AVATARS.frederico.props).not.toContain('plaid-shirt');
   });
 
-  test('Suleiman: PC bege antigo do lado (era Cobol)', () => {
-    expect(has('suleiman', 'retro-pc')).toBe(true);
-    expect(portraitSvg('suleiman')).toContain('data-prop="retro-pc"');
+  test('Suleiman: careca, oculos pretos grossos, cavanhaque grisalho, PC bege antigo do lado (era Cobol)', () => {
+    for (const p of ['thick-glasses', 'goatee', 'retro-pc']) both('suleiman', p);
+    expect(AVATARS.suleiman.hairStyle).toBe('bald');
+    hairIn('suleiman', 'bald');
+    expect(hairMesh('suleiman'), 'careca sem malha de cabelo').toBe(false);
+    expect(lum(AVATARS.suleiman.beard!), 'cavanhaque branco/grisalho').toBeGreaterThan(0.75);
+    expect(portraitSvg('suleiman')).toContain(`<g data-prop="goatee" fill="${AVATARS.suleiman.beard}"`);
+  });
+
+  test('Fernando: cabelo cacheado volumoso, oculos, barba cheia preta, camiseta preta', () => {
+    for (const p of ['rgb-glasses', 'full-beard']) both('fernando', p);
+    expect(AVATARS.fernando.hairStyle).toBe('afro');
+    hairIn('fernando', 'afro');
+    expect(hairMesh('fernando')).toBe(true);
+    expect(lum(AVATARS.fernando.beard!), 'barba preta').toBeLessThan(0.1);
+    expect(lum(AVATARS.fernando.top), 'camiseta preta').toBeLessThan(0.1);
+  });
+
+  test('Samuel: dreads longos, oculos, barba, baixo e muito musculoso', () => {
+    for (const p of ['round-glasses', 'full-beard', 'muscles']) both('samuel', p);
+    expect(AVATARS.samuel.hairStyle).toBe('dreads');
+    hairIn('samuel', 'dreads');
+    expect(AVATARS.samuel.build.height, 'baixo').toBeLessThan(0.9);
+    expect(AVATARS.samuel.build.width, 'largo').toBeGreaterThanOrEqual(1.4);
+    // Musculoso: bracos mais grossos que os de quem nao e.
+    const arm = (id: 'samuel' | 'lauma') => {
+      const m = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:armR:matte`)!;
+      m.refreshBoundingInfo();
+      return m.getBoundingInfo().boundingBox.extendSize.x;
+    };
+    expect(arm('samuel')).toBeGreaterThan(arm('lauma') * 1.4);
+  });
+
+  test('Pablo: cachos castanho-claros, bigode, brinco pequeno', () => {
+    for (const p of ['mustache', 'earring']) both('pablo', p);
+    expect(AVATARS.pablo.hairStyle).toBe('curly');
+    const l = lum(AVATARS.pablo.hair);
+    expect(l > 0.3 && l < 0.6, 'castanho claro').toBe(true);
+  });
+
+  test('so o elenco tem boneco: ninguem fora dos 10', () => {
+    expect(Object.keys(AVATARS)).toHaveLength(10);
   });
 });
 
