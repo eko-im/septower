@@ -292,6 +292,36 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
+  it('Fernando light + Hold: ao expirar dentro de um bloco, a peca nova volta ao proprio ponto livre', () => {
+    const m = make(['fernando']);
+    landN(m, 0, 1);
+    const s = m.seats[0]!;
+    charged(m, 0);
+    light(m, 0);
+    // A peca guardada anda 1 passo para a esquerda: o ponto livre dela fica em originX - 0,5.
+    send(m, 0, { t: 'move', dx: -1, dz: 0 });
+    m.run(PHYSICS.inputCooldownTicks);
+    send(m, 0, { t: 'hold', slot: 0 });
+    const p = s.active!;
+    const spawnX = p.body.translation().x;
+    expect(spawnX).toBeCloseTo(s.originX, 6);
+    // Obstaculo fixo onde a peca nova vai entrar em fase.
+    const wall = s.landed[0]!;
+    const t = p.body.translation();
+    wall.setTranslation({ x: t.x + PHYSICS.gridStep, y: t.y, z: 0 }, true);
+    wall.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    wall.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    wall.setGravityScale(0, true);
+    m.run(PHYSICS.inputCooldownTicks);
+    send(m, 0, { t: 'move', dx: 1, dz: 0 });
+    expect(p.body.translation().x).toBeCloseTo(spawnX + PHYSICS.gridStep, 6);
+    until(m, () => flag(m, 0, 'z-index') === undefined);
+    // Antes do #15 voltava ao ponto da peca guardada (originX - 0,5). Folga de 0,05 m: depois
+    // de voltar a peca segue caindo e assenta pela fisica (medido 0,012 m).
+    expect(Math.abs(p.body.translation().x - spawnX)).toBeLessThan(0.05);
+    m.free();
+  });
+
   it('snapshot(false) nao esvazia os eventos do proximo broadcast', () => {
     const m = make(['rogerio']);
     charged(m, 0);
