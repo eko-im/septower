@@ -2,7 +2,7 @@
 
 **Decisão de produto:** preservar o prazer de empilhar. Antes de mudar queda, atrito ou dificuldade, descobrir se o erro veio de uma escolha tática, de uma instrução ambígua, de um toque no botão errado ou de uma resposta tardia. Cada causa pede uma intervenção diferente. Um jogador relatou uma experiência positiva após alguns minutos; não sabemos por esse relato o modo, a versão, o número de aparelhos, se o QR funcionou ou se a opinião vale para outras pessoas. Não usar esse retorno como depoimento publicitário.
 
-**O que muda nesta rodada:** o convite do duelo explica que o segundo celular inicia a corrida. No controle, «Girar» substitui o nome de eixo; o rodapé distingue reserva e queda rápida. Nenhuma mudança no significado de um toque. As falas abaixo são a edição proposta para as **salas**, não texto já instalado no jogo. O [acordo com a outra frente](https://github.com/ekson73/septower/issues/33#issuecomment-7239572982) evita duas edições simultâneas do elenco e das constantes.
+**Onde aparecem:** no duelo, o convite explica que o segundo celular inicia a corrida. Nas salas, as doze falas abaixo aparecem na seleção de personagens, ao lado das habilidades. A edição muda como as regras são explicadas, não como a simulação as executa.
 
 ## Doze micro-histórias para a seleção das salas
 

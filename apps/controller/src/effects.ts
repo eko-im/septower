@@ -15,7 +15,7 @@ export interface EffectView {
 
 export function effectBaseView(base: EffectBase): EffectView {
   switch (base) {
-    case 'json-terminal': return { icon: '{}', text: 'backend nao faz telinha', blocks: null };
+    case 'json-terminal': return { icon: '{}', text: 'terminal de bolso', blocks: null };
     case 'crisis': return { icon: '✚', text: 'gestao de crise', blocks: null };
     case 'pixel-tremor': return { icon: '≈', text: 'torre tremendo', blocks: null };
     case 'adr-review': return { icon: '✎', text: 'ADR em revisao: sem hard drop', blocks: 'hard' };
