@@ -190,8 +190,9 @@ function buildPad(): void {
   };
   fill($('pad-move'), MOVE_ORDER);
   fill($('pad-act'), ACT_ORDER);
-  // Soltar ocupa a linha toda quando a contagem deixa um buraco.
-  $('pad-act').querySelector('.hard')?.classList.toggle('wide', $('pad-act').children.length % 3 === 2);
+  // Soltar (o ultimo) ocupa o resto da linha.
+  const hard = $('pad-act').querySelector<HTMLElement>('.hard');
+  if (hard) hard.style.gridColumn = `span ${3 - (($('pad-act').children.length - 1) % 3)}`;
 }
 
 function press(a: Action, src: string): void {
