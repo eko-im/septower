@@ -18,6 +18,7 @@ let seatIndex: number | null = null;
 let self: SelfSnapshot | null = null;
 let results: { winner: number | null; rows: ResultRow[] } | null = null;
 let retryMs = 500;
+let resuming = false;
 
 const send = (m: ClientMsg) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 
@@ -44,14 +45,21 @@ function connect(): void {
     retryMs = 500;
     setNet(true);
     const token = localStorage.getItem(TOKEN_KEY);
+    resuming = token !== null;
     if (token) send(buildResume(token));
   });
-  sock.addEventListener('close', () => {
+  sock.addEventListener('close', (event) => {
     if (ws !== sock) return;
     setNet(false);
     releaseAll();
     room = null; self = null; seatIndex = null;
     render();
+    if (event.code === 4001) {
+      $('net').textContent = 'desconectado';
+      $('join').hidden = true;
+      $('join-msg').textContent = 'Vaga aberta em outra aba. Recarregue para retomar aqui.';
+      return;
+    }
     setTimeout(connect, retryMs);
     retryMs = Math.min(retryMs * 2, 5000);
   });
@@ -65,6 +73,8 @@ function onMessage(raw: string): void {
     case 'seat':
       seatIndex = m.index;
       localStorage.setItem(TOKEN_KEY, m.seatToken);
+      if (resuming) send(buildCmd({ t: 'soft', on: false }));
+      resuming = false;
       break;
     case 'room':
       if (room?.phase !== 'playing' && m.state.phase === 'playing') results = null;
@@ -84,7 +94,7 @@ function onMessage(raw: string): void {
       results = { winner: m.winner, rows: m.rows };
       break;
     case 'error':
-      if (m.code === 'bad_token') localStorage.removeItem(TOKEN_KEY);
+      if (m.code === 'bad_token') { resuming = false; localStorage.removeItem(TOKEN_KEY); }
       showMsg(ERROR_TEXT[m.code] ?? m.code);
       break;
     default:
@@ -119,16 +129,31 @@ $('join').addEventListener('submit', (e) => {
 });
 
 // ---- tela: escolher personagem ----
+function textNode(tag: string, text: string, className = ''): HTMLElement {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
 const cards = new Map<string, HTMLButtonElement>();
 for (const c of ROSTER) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'card';
-  const ab = (label: string, a: { name: string; text: string }) =>
-    `<div class="ab"><b>${label}: ${a.name}.</b> ${a.text}</div>`;
-  b.innerHTML = `<div class="who">${c.name} <small>${c.role}</small></div><div class="title">${c.title}</div>`
-    + ab('Passiva', c.passive) + ab('Suprema', c.supreme) + ab('Deficiencia', c.deficiency)
-    + '<div class="taken" hidden>ja escolhido</div>';
+  const who = textNode('div', `${c.name} `, 'who');
+  who.append(textNode('small', c.role));
+  b.append(who, textNode('div', c.title, 'title'));
+  const ability = (label: string, a: { name: string; text: string }) => {
+    const row = textNode('div', '', 'ab');
+    row.append(textNode('b', `${label}: ${a.name}.`), ` ${a.text}`);
+    b.append(row);
+  };
+  ability('Passiva', c.passive);
+  ability('Suprema', c.supreme);
+  ability('Deficiencia', c.deficiency);
+  const taken = textNode('div', 'ja escolhido', 'taken');
+  taken.hidden = true;
+  b.append(taken);
   b.addEventListener('click', () => send(buildPick(c.id)));
   cards.set(c.id, b);
   $('cards').append(b);
@@ -329,23 +354,34 @@ function renderStatus(): void {
     }, null, 1);
     return;
   }
-  const piece = (k: string | null) => `<span class="piece">${k ?? '·'}</span>`;
-  const parts = [
-    `<span>fila ${queue.map(piece).join(' ')}</span>`,
-    `<span>hold ${v.holds.map(piece).join(' ')}</span>`,
-    `<span>vidas ${v.lives === null ? '∞' : v.lives}</span>`,
-    `<span>${v.height.toFixed(1)} m</span>`,
-    `<span class="magic${mv.charge >= 1 ? ' full' : ''}" data-magic>✦ ${charge}</span>`,
-  ];
-  if (mv.shield) parts.push('<span class="fx" data-shield>⛉ escudo</span>');
-  for (const l of locks) parts.push(`<span class="lock" data-lock="${l.id}">${l.icon} ${l.text}</span>`);
-  if (v.finished) parts.push('<span class="lock">chegou!</span>');
-  if (v.eliminated) parts.push('<span class="lock">eliminado</span>');
+  const pieces = (label: string, keys: readonly (string | null)[]) => {
+    const group = textNode('span', label);
+    for (const k of keys) group.append(' ', textNode('span', k ?? '·', 'piece'));
+    return group;
+  };
+  const magic = textNode('span', `✦ ${charge}`, mv.charge >= 1 ? 'magic full' : 'magic');
+  magic.dataset.magic = '';
+  el.replaceChildren(pieces('fila', queue), pieces('hold', v.holds),
+    textNode('span', `vidas ${v.lives ?? '∞'}`), textNode('span', `${v.height.toFixed(1)} m`), magic);
+  if (mv.shield) {
+    const shield = textNode('span', '⛉ escudo', 'fx');
+    shield.dataset.shield = '';
+    el.append(shield);
+  }
+  for (const l of locks) {
+    const lock = textNode('span', `${l.icon} ${l.text}`, 'lock');
+    lock.dataset.lock = l.id;
+    el.append(lock);
+  }
+  if (v.finished) el.append(textNode('span', 'chegou!', 'lock'));
+  if (v.eliminated) el.append(textNode('span', 'eliminado', 'lock'));
   for (const fx of v.effects) {
     const e = effectView(fx);
-    if (!e.blocks) parts.push(`<span class="fx" data-effect="${fx}">${e.icon} ${e.text}</span>`);
+    if (e.blocks) continue;
+    const badge = textNode('span', `${e.icon} ${e.text}`, 'fx');
+    badge.dataset.effect = fx;
+    el.append(badge);
   }
-  el.innerHTML = parts.join('');
 }
 
 // ---- tela: resultado ----

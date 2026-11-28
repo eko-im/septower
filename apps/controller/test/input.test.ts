@@ -90,6 +90,18 @@ describe('Edges: envia na borda, nunca por quadro', () => {
       expect(repeatIntervalMs(c), c).toBeGreaterThanOrEqual(50);
     }
   });
+  it('repete uma diagonal por intervalo e cancela eixos opostos', () => {
+    const e = new Edges(enabledActions('STAFF', 1), 50);
+    e.press('left', 'pad', 0);
+    e.press('back', 'pad', 16);
+    for (const t of [100, 150]) expect(e.due(t)).toEqual([{ t: 'move', dx: -1, dz: 1 }]);
+    e.press('right', 'key', 170);
+    expect(e.due(200)).toEqual([{ t: 'move', dx: 0, dz: 1 }]);
+    e.release('back', 'pad');
+    expect(e.due(250)).toEqual([]);
+    e.release('left', 'pad');
+    expect(e.due(300)).toEqual([{ t: 'move', dx: 1, dz: 0 }]);
+  });
   it('aba parada nao gera rajada ao voltar', () => {
     const e = new Edges(enabledActions('PLENO', 1), 70);
     e.press('right', 'touch', 0);

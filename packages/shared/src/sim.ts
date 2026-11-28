@@ -310,6 +310,8 @@ export class Match {
   }
 
   private apply(seat: SeatState, cmd: Command): void {
+    // Soltar nao e uma acao de jogo: mesmo travada, a vaga nao deve reter o input antigo.
+    if (cmd.t === 'soft' && !cmd.on) { seat.soft = false; return; }
     const p = seat.active;
     if (!p || seat.lockedTicks > 0 || seat.fx.has('status-modal')) return;
     // CORS (Nelcael dark): metade dos ticks sem input e nenhuma magia.

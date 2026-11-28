@@ -102,8 +102,8 @@ export function padActions(buttons: readonly boolean[], axes: readonly number[])
  */
 export class Edges {
   private readonly holders = new Map<Action, Set<string>>();
-  /** Proximo instante (ms) de repeticao de cada direcao segurada. */
-  private readonly nextAt = new Map<Action, number>();
+  /** O sim tem uma espera comum aos dois eixos. */
+  private nextAt: number | null = null;
   constructor(public enabled: ReadonlySet<Action> = new Set(), public repeatMs = repeatIntervalMs(null)) {}
 
   /** edge = esta acao acabou de ficar apertada; cmd = o que enviar. */
@@ -114,27 +114,28 @@ export class Edges {
     set.add(src);
     this.holders.set(a, set);
     // Primeira repeticao espera 2 intervalos: um toque rapido anda 1 passo so.
-    if (edge && REPEATS.has(a)) this.nextAt.set(a, now + 2 * this.repeatMs);
+    if (edge && REPEATS.has(a)) this.nextAt ??= now + 2 * this.repeatMs;
     return { edge, cmd: edge ? commandFor(a, true) : null };
   }
 
   release(a: Action, src: string): { edge: boolean; cmd: Command | null } {
     const set = this.holders.get(a);
     if (!set?.delete(src) || set.size > 0) return { edge: false, cmd: null };
-    this.nextAt.delete(a);
+    this.holders.delete(a);
+    if (REPEATS.has(a) && ![...this.holders.keys()].some((key) => REPEATS.has(key))) this.nextAt = null;
     return { edge: true, cmd: commandFor(a, false) };
   }
 
   /** Repeticoes vencidas ate `now`. Atraso grande (aba parada) gera 1 repeticao, nao uma rajada. */
   due(now: number): Command[] {
-    const out: Command[] = [];
-    for (const [a, at] of this.nextAt) {
-      if (now < at) continue;
-      const cmd = commandFor(a, true);
-      if (cmd) out.push(cmd);
-      this.nextAt.set(a, Math.max(at + this.repeatMs, now + this.repeatMs / 2));
-    }
-    return out;
+    if (this.nextAt === null || now < this.nextAt) return [];
+    this.nextAt = Math.max(this.nextAt + this.repeatMs, now + this.repeatMs / 2);
+    const axis = (positive: Action, negative: Action): -1 | 0 | 1 => {
+      const p = this.holders.has(positive), n = this.holders.has(negative);
+      return p === n ? 0 : p ? 1 : -1;
+    };
+    const dx = axis('right', 'left'), dz = axis('back', 'forward');
+    return dx || dz ? [{ t: 'move', dx, dz }] : [];
   }
 
   /** Tudo que esta apertado agora (para soltar ao sair da tela ou perder a rede). */

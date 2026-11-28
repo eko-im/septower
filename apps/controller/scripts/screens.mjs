@@ -3,6 +3,7 @@
 // Uso (depois de `npm run build -w @septower/controller`):
 //   PLAYWRIGHT=/caminho/node_modules/playwright/index.js OUT=/tmp/shots node apps/controller/scripts/screens.mjs
 // O Playwright nao e dependencia do repo: o CI (.github/workflows/ci.yml) instala em /tmp e aponta PLAYWRIGHT para la.
+import { EventEmitter, once } from 'node:events';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +55,7 @@ async function open(name, { landscape = false, onClient = () => {}, query = '?ro
   await page.waitForFunction(() => document.getElementById('net')?.textContent === 'conectado');
   const push = (m) => server.send(JSON.stringify(m));
   const shot = async (file) => { await page.screenshot({ path: join(out, file) }); console.log(`     -> ${join(out, file)}`); };
-  return { ctx, page, sent, push, shot };
+  return { ctx, page, sent, push, shot, disconnect: (code) => server.close({ code }) };
 }
 
 /** Visivel de verdade: tem caixa, opacidade e cor diferente do fundo. */
@@ -108,7 +109,7 @@ const RIVALS = [seat(1, { name: 'Bia', character: 'lauma', matchIndex: 1 }), sea
 async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape = false, onCmd = () => {} } = {}) {
   const s = await open(name, { landscape, onClient: (m, ws) => {
     if (m.t === 'cmd') onCmd(m.cmd, ws);
-    if (m.t !== 'join') return;
+    if (m.t !== 'join' && m.t !== 'resume') return;
     ws.send(JSON.stringify({ t: 'seat', index: 0, seatToken: TOKEN }));
     ws.send(JSON.stringify({ t: 'room', state: room({ phase: 'playing', config: { ...room().config, difficulty }, seats: [seat(0, { name: 'Ana', character: self.character, matchIndex: 0 }), ...RIVALS] }) }));
     ws.send(JSON.stringify({ t: 'self', tick: 1200, winner: null, seat: self }));
@@ -121,7 +122,8 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
 
 // 3. Jogar (2.5D, Suleiman com 3 na fila): toque manda no pointerdown; segurar 2 s repete entre 2 e 40; soltar para.
 {
-  const s = await play('play');
+  const soft = new EventEmitter();
+  const s = await play('play', { onCmd: (cmd) => { if (cmd.t === 'soft') soft.emit(cmd.on ? 'on' : 'off'); } });
   check(await s.page.locator('#status .piece').count() === 4, 'play: fila de 3 + 1 hold');
   check(await s.page.locator('[data-action=forward]').count() === 0, 'play: 2.5D sem frente/tras');
   await s.shot('3-play-portrait.png');
@@ -143,6 +145,19 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   await s.page.waitForTimeout(50);
   check(s.sent.at(-1)?.cmd?.t === 'hard', 'play: Space manda hard no keydown');
   await s.page.keyboard.up('Space');
+  const pressed = once(soft, 'on', { signal: AbortSignal.timeout(5000) });
+  await s.page.keyboard.down('ArrowDown');
+  await pressed;
+  const reset = once(soft, 'off', { signal: AbortSignal.timeout(5000) });
+  await s.disconnect(1001);
+  await reset;
+  await s.page.waitForSelector('#s-play:not([hidden])');
+  await s.page.keyboard.up('ArrowDown');
+  check(s.sent.slice(-3).map((m) => m.t === 'cmd' ? `${m.cmd.t}:${m.cmd.on}` : m.t).join() === 'soft:true,resume,soft:false', 'resume em jogo solta soft do socket anterior');
+  await s.disconnect(4001);
+  await s.page.waitForFunction(() => document.getElementById('net')?.textContent === 'desconectado');
+  await s.page.waitForTimeout(750); // cobre o primeiro retry de 500 ms
+  check(s.sent.filter((m) => m.t === 'resume').length === 1 && await s.page.locator('#join').isHidden(), 'vaga em outra aba: nao reconecta nem oferece entrar pelo socket fechado');
   await s.ctx.close();
 }
 
