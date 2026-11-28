@@ -13,6 +13,7 @@ const server = await startServer({
   port,
   ...(process.env.HOST ? { host: process.env.HOST } : {}),
   ...(process.env.PUBLIC_URL ? { publicUrl: process.env.PUBLIC_URL } : {}),
+  ...(process.env.SEPTOWER_ACCESS_KEY ? { accessKey: process.env.SEPTOWER_ACCESS_KEY } : {}),
   ...(dev ? { devGoalHeight: Number(dev) } : {}),
   ...(seed === undefined ? {} : { matchSeed: Number(seed) }),
   staticDirs: { arena: `${apps}arena/dist`, play: `${apps}controller/dist` },
