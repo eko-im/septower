@@ -204,6 +204,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     }
     const path = decodeURIComponentSafe((req.url ?? '/').split('?')[0]!);
     if (path === null) { res.writeHead(400).end(); return; }
+    // Checagem de saude do host (Fly, Docker HEALTHCHECK): so diz que o processo responde.
+    if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('ok\n'); return; }
     if (path === '/' || path === '/arena') { res.writeHead(302, { location: '/arena/' }).end(); return; }
     if (path === '/play') { res.writeHead(302, { location: '/play/' + (req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') }).end(); return; }
     if (path.startsWith('/arena/')) return serveStatic(dirs.arena, path.slice('/arena'.length), res);

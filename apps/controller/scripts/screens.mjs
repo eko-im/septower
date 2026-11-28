@@ -96,7 +96,7 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.page.click('button[type=submit]');
   await s.page.waitForSelector('#s-pick:not([hidden])');
   check(await s.page.locator('.card').count() === ROSTER_IDS.length, `pick: ${ROSTER_IDS.length} cartas`);
-  for (const [who, ability] of [['Rafael', 'Laco Certeiro'], ['Rose', 'Planta Aprovada']]) {
+  for (const [who, ability] of [['Rafael', 'Laço Certeiro'], ['Rose', 'Planta Aprovada']]) {
     check(await s.page.locator('.card', { hasText: who }).filter({ hasText: ability }).count() === 1, `pick: carta de ${who} com ${ability}`);
   }
   const stories = await s.page.locator('.card .flavor:visible').allTextContents();
@@ -226,7 +226,7 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   await s.page.keyboard.press('Enter');
   await s.page.waitForFunction(() => document.getElementById('play-msg')?.textContent !== '');
   check(JSON.stringify(s.sent.at(-1)?.cmd) === JSON.stringify({ t: 'magic', side: 'dark', target: 1 }), 'magia: Enter envia o alvo que manteve o foco');
-  check((await s.page.textContent('#play-msg')).includes('alvo invalido'), 'magia: bad_target vira "alvo invalido"');
+  check((await s.page.textContent('#play-msg')).includes('alvo inválido'), 'magia: bad_target vira "alvo inválido"');
   check(await visible(s.page, '#play-msg'), 'magia: aviso de bad_target visivel');
   await s.shot('3d-magic-bad-target.png');
   await s.page.locator('#magic-dark').tap();

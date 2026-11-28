@@ -67,12 +67,12 @@ describe('leitura do estado', () => {
 describe('travas e efeitos', () => {
   it('lockedTicks vira motivo; Emilson ve HTTP 429', () => {
     expect(lockReasons(self(), 120)).toEqual([]);
-    expect(lockReasons(self({ lockedTicks: 144 }), 120)[0]!.text).toBe('travado 1.2 s');
-    expect(lockReasons(self({ character: 'emilson', lockedTicks: 144 }), 120)[0]!.text).toBe('HTTP 429: travado 1.2 s');
+    expect(lockReasons(self({ lockedTicks: 144 }), 120)[0]!.text).toBe('travado 1,2 s');
+    expect(lockReasons(self({ character: 'emilson', lockedTicks: 144 }), 120)[0]!.text).toBe('HTTP 429: travado 1,2 s');
   });
   it('flags que travam aparecem como motivo', () => {
     const r = lockReasons(self({ effects: [{ id: 'adr-review', ticksLeft: 100 }, { id: 'cors', ticksLeft: 9 }, { id: 'crisis', ticksLeft: 9 }] }), 120);
-    expect(r.map((x) => x.text)).toEqual(['ADR em revisao: sem hard drop', 'CORS: metade dos inputs cai']);
+    expect(r.map((x) => x.text)).toEqual(['ADR em revisão: sem hard drop', 'CORS: metade dos comandos cai']);
   });
 });
 

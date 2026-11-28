@@ -858,6 +858,7 @@ export class Match {
       this.checkSurvival();
       return;
     }
+    let finishing: SeatState[] | null = null;
     for (const seat of this.seats) {
       if (seat.finished || seat.eliminated) continue;
       const stable = seat.landed.every((b) => {
@@ -869,9 +870,28 @@ export class Match {
       const need = (this.mode.finishHoldSeconds + seat.mods.finishHoldExtraSeconds) * PHYSICS.tickHz;
       if (seat.finishTicks >= need) {
         seat.finished = true;
-        this.winner ??= seat.index;
+        (finishing ??= []).push(seat);
       }
     }
+    if (finishing) this.winner = this.raceTieBreak(finishing).index;
+  }
+
+  /**
+   * Quem cruza no mesmo tick: mais alto vence (em cm inteiros, para ruido de float nao decidir),
+   * depois quem perdeu menos blocos, depois sorteio pela seed da partida. Nunca pelo indice da
+   * vaga (antes a vaga 0 levava todo empate).
+   */
+  private raceTieBreak(finishing: SeatState[]): SeatState {
+    const score = (s: SeatState) => [Math.round(this.towerHeight(s) * 100), -s.lostBlocks] as const;
+    let best = [finishing[0]!];
+    for (const s of finishing.slice(1)) {
+      const [h, l] = score(s);
+      const [bh, bl] = score(best[0]!);
+      if (h > bh || (h === bh && l > bl)) best = [s];
+      else if (h === bh && l === bl) best.push(s);
+    }
+    if (best.length === 1) return best[0]!;
+    return best[new Rng((this.config.seed ^ 0x9e3779b9 ^ this.tick) >>> 0).int(best.length)]!;
   }
 
   private checkSurvival(): void {
