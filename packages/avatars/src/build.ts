@@ -232,7 +232,7 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
     case 'stubble': {
       // Barba por fazer: casca rente ao queixo, atras do sorriso.
       const o = { prop: id, part: 'head' as const };
-      k.ball(o, 'matte', '#ff00ff', 0.62, [0, -0.27, 0.15], [1.25, 0.6, 1]);
+      k.ball(o, 'matte', '#a08064', 0.62, [0, -0.27, 0.15], [1.25, 0.6, 1]);
       return;
     }
     case 'retro-pc': {
@@ -395,7 +395,7 @@ export function buildAvatar(scene: Scene, id: CharacterId, mats: AvatarMaterials
   k.capsule(body, 'matte', s.top, torsoH + 0.2, 0.31 * bw, [0, RIG.waistY + torsoH / 2, 0]);
   // Cabeca grande (chibi).
   const head: Owner = { part: 'head' };
-  k.ball(head, 'matte', s.skin, RIG.headR * 2, [0, 0, 0]);
+  k.ball(head, 'matte', id === 'frederico' ? '#ff00ff' : s.skin, RIG.headR * 2, [0, 0, 0]);
   for (const sg of [-1, 1]) k.ball(head, 'matte', s.skin, 0.16, [sg * RIG.headR, -0.03, 0], [0.5, 1, 1]);
   hair(k, s.hairStyle, s.hair);
   face(k);
