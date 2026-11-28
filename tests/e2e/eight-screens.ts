@@ -141,6 +141,21 @@ try {
   // 1) Arena cria a sala.
   // 1280x720 (TV HD): o Iniciar com 7 jogadores tem de caber (corrigido no #19).
   const arenaCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  // Diagnostico do HUD do raio: quando a arena recebeu o hit e os quadros longos (relogio da propria pagina).
+  await arenaCtx.addInitScript(() => {
+    const w = window as any;
+    w.__hitAt = []; w.__longFrames = [];
+    const WS = window.WebSocket;
+    w.WebSocket = class extends WS {
+      constructor(...a: ConstructorParameters<typeof WebSocket>) {
+        super(...a);
+        this.addEventListener('message', (m) => { if (typeof m.data === 'string' && m.data.includes('"type":"hit"')) w.__hitAt.push(Math.round(performance.now())); });
+      }
+    };
+    let last = 0;
+    const tick = (t: number) => { if (last && t - last > 1000) w.__longFrames.push([Math.round(last), Math.round(t - last)]); last = t; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
   const arenaPage = await arenaCtx.newPage();
   const arena = watch('arena', arenaPage);
   screens.push(arena);
@@ -230,7 +245,6 @@ try {
     'Nelcael', { timeout: MATCH_MS, polling: 250 }).then(() => true, () => false);
   const target = phones.find((p) => p.character === TARGET)!;
   const lightPhone = phones.find((p) => p.character === LIGHT)!;
-  const darkPhone = phones.find((p) => p.character === DARK)!;
   const corsOnTarget = target.page.waitForSelector('#status [data-lock="cors"]', { timeout: MATCH_MS }).then(() => true, () => false);
   const laserOnCaster = lightPhone.page.waitForSelector('#status [data-effect="laser"]', { timeout: MATCH_MS }).then(() => true, () => false);
 
@@ -336,6 +350,8 @@ try {
     // Diagnostico: o que mais aconteceu na vaga alvo nos 1,6 s do destaque (um flash de perda troca o do raio).
     const near = evs.filter((e) => (e.from === dark.to || e.to === dark.to) && e.tick >= dark.tick && e.tick <= dark.tick + 192);
     log(`vaga alvo depois do hit (tick ${dark.tick}): ${near.map((e) => `${e.type}@+${e.tick - dark.tick}`).join(' ')}; HUD viu: ${JSON.stringify(await arenaPage.evaluate(() => (window as any).__hitby))}`);
+    const t = await arenaPage.evaluate(() => ({ hitAt: (window as any).__hitAt, longFrames: (window as any).__longFrames }));
+    log(`arena: hit recebido em ${JSON.stringify(t.hitAt)} ms; quadros > 1 s [inicio, duracao]: ${JSON.stringify(t.longFrames)}`);
   }
   check(await settle(corsOnTarget), `celular de ${TARGET} mostrou a trava CORS`);
   check(await settle(laserOnCaster), `celular de ${LIGHT} mostrou a linha-guia (light)`);
