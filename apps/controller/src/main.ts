@@ -1,13 +1,13 @@
 // Controle no celular: entrar (ou retomar pela seatToken), escolher personagem, jogar.
 // So envia comandos e desenha o que o servidor manda; nao calcula estado de jogo.
 import { parseServerMsg, type ClientMsg, type ResultRow, type RoomState, type SelfSnapshot } from '@septower/shared/net';
-import { lockReasons, effectView } from './effects.js';
+import { lockReasons, effectView, traitChips } from './effects.js';
 import { diffActions, Edges, enabledActions, keyAction, padActions, repeatIntervalMs, type Action } from './input.js';
 import {
   buildCmd, buildJoin, buildMagic, buildPick, buildReady, buildResume, ERROR_TEXT, mySeat, normalizeRoom,
   magicView, screenFor, statusView, takenCharacters, targetOptions, TOKEN_KEY, type Screen,
 } from './messages.js';
-import { PHYSICS, ROSTER } from './shared.js';
+import { PHYSICS, resolveModifiers, ROSTER } from './shared.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -369,10 +369,11 @@ function renderStatus(): void {
   const charge = mv.charge >= 1 ? 'magia pronta'
     : mv.cooldownSeconds > 0 ? `recarga ${mv.cooldownSeconds} s` : `carga ${mv.progress}/${mv.perCharge}`;
   const queue = v.fakePreview ? v.queue.map(() => '?') : v.queue;
+  const traits = traitChips(resolveModifiers(self.character));
   if (v.jsonTerminal) {
     el.textContent = JSON.stringify({
       queue, holds: v.holds, lives: v.lives ?? 'Infinity', height: Number(v.height.toFixed(1)),
-      magic: charge, shield: mv.shield, locked: locks.map((l) => l.text), effects: v.effects,
+      magic: charge, shield: mv.shield, locked: locks.map((l) => l.text), effects: v.effects, traits: traits.map((t) => t.text),
     }, null, 1);
     return;
   }
@@ -403,6 +404,11 @@ function renderStatus(): void {
     const badge = textNode('span', `${e.icon} ${e.text}`, 'fx');
     badge.dataset.effect = fx;
     el.append(badge);
+  }
+  for (const t of traits) {
+    const chip = textNode('span', `${t.icon} ${t.text}`, 'fx trait');
+    chip.dataset.trait = t.id;
+    el.append(chip);
   }
 }
 
