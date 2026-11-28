@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ResultRow, RoomState, SelfSnapshot, ServerMsg } from '@septower/shared/net';
-import type { CharacterId, GameEvent, SeatSnapshot } from '@septower/shared/view';
+import type { Cell, CharacterId, GameEvent, SeatSnapshot } from '@septower/shared/view';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = resolve(process.env.OUT ?? join(tmpdir(), 'septower-e2e'));
@@ -37,7 +37,13 @@ const HARD_MIN_MS = 15;
 const LIGHT: CharacterId = 'rogerio';
 const DARK: CharacterId = 'nelcael';
 const TARGET: CharacterId = 'lauma';
-const PICKS: CharacterId[] = [LIGHT, DARK, TARGET, 'emilson', 'frederico', 'pablo', 'aurelio'];
+// Emilson joga pela sombra do Copiloto Heuristico (placementHint) depois das magias: a torre dele cresce
+// sem desperdicio e fecha a RACE. Os outros 6 soltam as cegas, o que fazia a partida durar de 24 a 315 s (#64).
+const COPILOT: CharacterId = 'emilson';
+const PICKS: CharacterId[] = [LIGHT, DARK, TARGET, COPILOT, 'frederico', 'pablo', 'aurelio'];
+/** PHYSICS.gridStep: um toque de lado anda 0,5 m. */
+const GRID_STEP = 0.5;
+const shapeKey = (cells: readonly Cell[]) => cells.map((c) => c.join(',')).sort().join(';');
 
 const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
@@ -302,6 +308,60 @@ try {
     return !!b && b.id === first.id && Math.abs(b.pos.x) >= 5;
   }
 
+  /** Forma atual (celulas giradas) do corpo `id`, pela ultima mensagem `shapes` da arena. */
+  function shapeOf(id: number): readonly Cell[] | undefined {
+    for (let i = arena.msgs.length - 1; i >= 0; i--) {
+      const m = arena.msgs[i]!;
+      if (m.t === 'shapes') { const s = m.shapes.find((x) => x.id === id); if (s) return s.cells; }
+    }
+    return undefined;
+  }
+  /**
+   * Gira e anda a peca ativa ate o encaixe do Copiloto Heuristico (placementHint, so na vaga do Emilson),
+   * pelos mesmos botoes do celular; cada toque espera a arena mostrar o efeito. Sem dica (ou toque
+   * recusado 24 vezes), solta onde esta, como o PlacerBot do servidor. false = a partida acabou.
+   */
+  async function aim(p: Screen, seat: number, press: (sel: string) => Promise<boolean>): Promise<boolean> {
+    for (let step = 0; step < 24; step++) {
+      if (over()) return false;
+      const s = lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === seat);
+      const b = activeBody(s);
+      const hint = s?.placementHint;
+      const cells = b && shapeOf(b.id);
+      if (!b || !hint || !cells) return true;
+      const dx = Math.round((hint.x - b.pos.x) / GRID_STEP);
+      const turn = shapeKey(cells) !== shapeKey(hint.cells);
+      if (!turn && dx === 0) return true;
+      const before = `${b.id}|${shapeKey(cells)}|${Math.round(b.pos.x / GRID_STEP)}`;
+      if (!(await press(turn ? '#pad-act button[data-action="rotZn"]' : `#pad-move button[data-action="${dx < 0 ? 'left' : 'right'}"]`))) return false;
+      await until(arena, `efeito do toque de ${p.name}`, () => {
+        const nb = activeBody(lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === seat));
+        const nc = nb && shapeOf(nb.id);
+        return over() || !nb || !nc || `${nb.id}|${shapeKey(nc)}|${Math.round(nb.pos.x / GRID_STEP)}` !== before;
+      }, 2_000).catch(() => undefined);
+    }
+    return true;
+  }
+
+  /** Espera a torre da vaga parar (pousados sem mexer 2 cm em 0,5 s de jogo), ate 3 s de jogo. */
+  async function settled(seat: number): Promise<void> {
+    const pose = () => {
+      const snap = lastOf(arena.msgs, 'snapshot')?.snap;
+      const s = snap?.seats.find((x) => x.index === seat);
+      return { tick: snap?.tick ?? 0, bodies: new Map((s?.bodies.slice(0, -1) ?? []).map((b) => [b.id, b.pos])) };
+    };
+    const start = pose().tick;
+    let ref = pose();
+    await until(arena, 'torre parada', () => {
+      if (over()) return true;
+      const now = pose();
+      if (now.tick >= start + 360) return true;
+      const moved = [...now.bodies].some(([id, q]) => { const r = ref.bodies.get(id); return !r || Math.hypot(q.x - r.x, q.y - r.y) > 0.02; });
+      if (moved) { ref = now; return false; }
+      return now.tick >= ref.tick + 60;
+    }, WAIT_MS);
+  }
+
   async function play(p: (typeof phones)[number]): Promise<number> {
     const me = matchOf.get(p.character)!;
     const caster = p.character === LIGHT || p.character === DARK;
@@ -344,11 +404,18 @@ try {
       if (!self || self.finished || locked || (spellsDone && self.height >= GOAL)) {
         // Nada a fazer agora: espera a proxima mensagem de estado desta vaga.
         const n = p.msgs.length;
-        await until(p, 'estado novo', (m) => m.length > n, WAIT_MS).catch(() => undefined);
+        // Acorda tambem pelo fim da partida (visto na arena): depois do resultado esta vaga pode nao
+        // receber mais nada, e esperar so por ela segurava a saida por WAIT_MS inteiro (#64).
+        await until(arena, `estado novo de ${p.name}`, () => p.msgs.length > n || over(), WAIT_MS).catch(() => undefined);
         continue;
       }
       if (!spellsDone && !needsCharge && self.height >= GOAL - HOLD_BACK_M) {
         if (!(await steerOff(p, me))) continue;
+      } else if (p.character === COPILOT && spellsDone) {
+        // Emilson segue a sombra do Copiloto e solta sem o ritmo de 2 s: e quem fecha a partida.
+        // Torre parada antes de mirar: a peca ativa cai devagar enquanto isso e o encaixe vale para a torre de agora.
+        await settled(me);
+        if (!(await aim(p, me, press))) break;
       } else {
         // Os lançadores continuam conquistando a carga por pousos; o antigo holdBack os parava
         // já a 6 m. Depois da prova de magia, todos voltam a disputar a meta real no ritmo normal.
