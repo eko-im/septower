@@ -214,7 +214,8 @@ describe('supremos: light e dark', () => {
     dark(m, 0, 1);
     const p = nextPiece(m, 1);
     expect(p.kind).toBe('NFR8');
-    expect(p.colliders).toHaveLength(8);
+    expect(p.cells).toHaveLength(8);
+    expect(p.colliders).toHaveLength(1); // cubo 2x2x2 = 1 caixa (cellBoxes)
     m.free();
   });
 

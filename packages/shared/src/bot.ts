@@ -39,12 +39,11 @@ function columns(match: Match): { xs: number[]; zs: number[] } {
   return { xs: centers(hw), zs: centers(hd) };
 }
 
-/** Topo (m) de cada coluna, medido nos colisores dos corpos pousados. */
+/** Topo (m) de cada coluna, medido nas celulas dos corpos pousados. */
 function heightMap(match: Match, seat: SeatState, xs: number[], zs: number[]): number[][] {
   const top = xs.map(() => zs.map(() => 0));
   for (const b of seat.landed) {
-    for (let i = 0; i < b.numColliders(); i++) {
-      const t = b.collider(i).translation();
+    for (const t of match.cellCenters(b)) {
       const ix = Math.round(t.x - seat.originX - xs[0]!);
       const iz = Math.round(t.z - zs[0]!);
       if (ix < 0 || ix >= xs.length || iz < 0 || iz >= zs.length) continue;

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, initPhysics, parseCommand, rotateCells, PIECE_CELLS, ROSTER, PHYSICS,
+  Match, initPhysics, parseCommand, rotateCells, cellBoxes, PIECE_CELLS, ROSTER, PHYSICS,
   type MatchConfig, type CharacterId,
 } from '../src/index.js';
 
@@ -23,9 +23,10 @@ describe('nucleo fisico', () => {
     m.free();
   });
 
-  it('e deterministico: mesma seed + mesmos inputs = mesmo estado bit a bit', () => {
+  // STAFF ep. 1: 3D (solver com 2 iteracoes), vento gravado na pousada e corpos dormindo (r4 perf).
+  it.each([{ difficulty: 'PLENO', episode: 2 }, { difficulty: 'STAFF', episode: 1 }] as const)('e deterministico: mesma seed + mesmos inputs = mesmo estado bit a bit ($difficulty, ep. $episode)', (over) => {
     const play = () => {
-      const m = solo(null);
+      const m = solo(null, over);
       for (let i = 0; i < 600; i++) {
         if (i % 50 === 0) m.push(0, { t: 'move', dx: i % 100 === 0 ? 1 : -1, dz: 0 });
         if (i % 70 === 0) m.push(0, { t: 'rotate', axis: 'z', dir: 1 });
@@ -85,6 +86,39 @@ describe('nucleo fisico', () => {
       for (let i = 0; i < 4; i++) c = rotateCells(c, axis, 1);
       expect(c).toEqual(PIECE_CELLS.L);
     }
+  });
+
+  it('cellBoxes cobre exatamente as celulas de toda peca, em todo giro', () => {
+    for (const kind of Object.keys(PIECE_CELLS) as (keyof typeof PIECE_CELLS)[]) {
+      for (const axis of ['x', 'y', 'z'] as const) {
+        let cells = [...PIECE_CELLS[kind]];
+        for (let i = 0; i < 4; i++, cells = rotateCells(cells, axis, 1)) {
+          const covered: string[] = [];
+          for (const { center: [cx, cy, cz], half: [hx, hy, hz] } of cellBoxes(cells)) {
+            for (let x = cx - hx + 0.5; x < cx + hx; x++) for (let y = cy - hy + 0.5; y < cy + hy; y++) for (let z = cz - hz + 0.5; z < cz + hz; z++) covered.push(`${x},${y},${z}`);
+          }
+          expect(covered.sort()).toEqual(cells.map((c) => c.join(',')).sort());
+        }
+      }
+    }
+  });
+
+  it('cellCenters segue a rotacao do corpo (altura da torre com peca deitada)', () => {
+    const m = solo(null);
+    m.run(PHYSICS.tickHz * 5);
+    const b = m.seats[0]!.landed[0]!;
+    const local = () => {
+      const t = b.translation();
+      return m.cellCenters(b).map((p) => [p.x - t.x, p.y - t.y, p.z - t.z].map((v) => Math.round(v * 1e6) / 1e6 + 0).join(','));
+    };
+    b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, false);
+    const flat = local();
+    const s = Math.SQRT1_2;
+    b.setRotation({ x: 0, y: 0, z: s, w: s }, false); // 90 graus em z: (x, y, z) -> (-y, x, z)
+    const want = flat.map((c) => { const [x, y, z] = c.split(',').map(Number); return [-y! + 0, x, z].join(','); });
+    expect(local().sort()).toEqual(want.sort());
+    expect(want.sort()).not.toEqual(flat.sort()); // a peca muda com o giro: o teste morde
+    m.free();
   });
 });
 

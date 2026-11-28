@@ -49,3 +49,40 @@ export class PieceBag {
     return this.bag.shift()!;
   }
 }
+
+/** Caixa de colisao: centro e meia aresta, em celulas (1 celula = 1 m). */
+export interface CellBox {
+  center: Cell;
+  half: Cell;
+}
+
+/**
+ * Junta as celulas de uma peca em poucas caixas (gulosa: x, depois y, depois z). A uniao das
+ * caixas e exatamente a uniao dos cubos: mesma massa, inercia e superficie. Menos colisores =
+ * menos pares de contato no Rapier, o custo dominante do STAFF com 7 torres de pe.
+ * I, O e NFR8 viram 1 caixa; T, S, Z, L e J viram 2.
+ */
+export function cellBoxes(cells: readonly Cell[]): CellBox[] {
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  const left = new Set(cells.map(([x, y, z]) => key(x, y, z)));
+  const order = [...cells].sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
+  const out: CellBox[] = [];
+  const full = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+    for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!left.has(key(x, y, z))) return false;
+    }
+    return true;
+  };
+  for (const [x0, y0, z0] of order) {
+    if (!left.has(key(x0, y0, z0))) continue;
+    let x1 = x0;
+    while (full(x1 + 1, x1 + 1, y0, y0, z0, z0)) x1++;
+    let y1 = y0;
+    while (full(x0, x1, y1 + 1, y1 + 1, z0, z0)) y1++;
+    let z1 = z0;
+    while (full(x0, x1, y0, y1, z1 + 1, z1 + 1)) z1++;
+    for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) left.delete(key(x, y, z));
+    out.push({ center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half: [(x1 - x0 + 1) / 2, (y1 - y0 + 1) / 2, (z1 - z0 + 1) / 2] });
+  }
+  return out;
+}

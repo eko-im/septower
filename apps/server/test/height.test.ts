@@ -23,7 +23,7 @@ describe('altura plausivel (r3 race fix)', () => {
         for (const s of m.seats) {
           // Topo fisico maximo: todas as celulas pousadas numa coluna so, 1 m cada
           // (+ a viga do Nelcael, 1 m, que tambem fica no topo).
-          const cells = s.landed.reduce((n, b) => n + b.numColliders(), 0) + (s.bridge ? 1 : 0);
+          const cells = s.landed.reduce((n, b) => n + m.cellCenters(b).length, 0) + (s.bridge ? 1 : 0);
           const h = m.towerHeight(s);
           if (h - cells > worst.over) worst = { over: h - cells, h, cells, tick: m.tick, seat: s.index };
         }
