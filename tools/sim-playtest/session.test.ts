@@ -1,15 +1,17 @@
 // Duracao vale por SESSAO (todos os episodios), nao por rodada. Sem servidor: SimResult sintetico.
 import { describe, expect, it } from 'vitest';
 import { SESSION_DURATION, runKpis, sessionKpis } from './kpi.js';
+import type { EpisodeId } from '@septower/shared';
 import type { SimResult } from './sim.js';
 
-const round = (episode: 1 | 2 | 3 | 4, matchSeconds: number, reachedResults = true): SimResult => ({
+const round = (episode: EpisodeId, matchSeconds: number, reachedResults = true): SimResult => ({
   label: `RACE/PLENO/ep${episode}/3p`,
   options: { mode: 'RACE', difficulty: 'PLENO', episode, seats: 3, seed: episode, session: 'RACE/PLENO/3p/s1' },
   reachedResults, matchSeconds, raceFinishS: matchSeconds, winner: 0, winnerCharacter: null, seats: [],
   leadChanges: 0, comebacks: 0, leadChangingHits: 0,
-  latencyMs: { n: 1, p50: 10, p99: 10 }, tickP99Ms: 1, errors: {}, exceptions: [],
-} as unknown as SimResult);
+  latencyMs: { n: 1, expired: 0, locked: 0, p50: 10, p99: 10 }, tickP99Ms: 1,
+  tick: { p50: 1, max: 1, samples: 1 }, errors: {}, exceptions: [], snapshots: 1,
+});
 
 const verdict = (r: SimResult, id: string) => runKpis(r).find((k) => k.id === id)!.verdict;
 
