@@ -4,3 +4,14 @@ coverage
 .git
 .github
 *.log
+# LGPD e higiene: nada pessoal nem do repo entra no contexto da imagem.
+.worktrees
+private
+**/.env*
+docs
+tests
+**/test/shots
+**/*.jpg
+**/*.jpeg
+**/*.heic
+**/*.HEIC

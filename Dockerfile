@@ -1,8 +1,11 @@
 # Imagem de producao do septower: um processo Node com HTTP + WebSocket /ws no PORT.
 # As salas vivem na memoria deste processo: rode UMA instancia.
 
+# Base fixa por digest (node 22 bookworm-slim de 2026-11-24). Para atualizar: troque o digest.
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+
 # 1) build: arena, controle (Vite) e o servidor compilado (dist/main.js, sem tsx).
-FROM node:22-bookworm-slim AS build
+FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
@@ -16,7 +19,7 @@ COPY . .
 RUN npm run build && npm run build -w @septower/server
 
 # 2) deps de runtime: so o que o dist/main.js importa de node_modules (ws e Rapier).
-FROM node:22-bookworm-slim AS deps
+FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
@@ -28,7 +31,7 @@ COPY apps/duel/package.json apps/duel/
 RUN npm ci --omit=dev --workspace @septower/server --include-workspace-root --no-audit --no-fund
 
 # 3) runtime: usuario sem root, so dist + node_modules de producao.
-FROM node:22-bookworm-slim
+FROM ${NODE_IMAGE}
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0
 WORKDIR /app
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
