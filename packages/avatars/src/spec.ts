@@ -57,7 +57,7 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
   suleiman: {
     // Traco real: careca, oculos pretos grossos, cavanhaque curto branco/grisalho, pele clara-media. PC bege antigo (OK do dono).
     top: '#1d2433', bottom: '#151a24', hair: '#2a1f18', hairStyle: 'bald', beard: '#dcd8d0', skin: '#d9a27c', accent: '#f5b82e', glow: '#ffd25a',
-    build: { width: 1.05, height: 1 }, props: ['suit', 'kpi-aura', 'espresso', 'retro-pc', 'thick-glasses', 'goatee'],
+    build: { width: 1.05, height: 1 }, props: ['suit', 'kpi-aura', 'espresso', 'thick-glasses', 'goatee'],
     look: 'careca, oculos pretos grossos, cavanhaque grisalho, terno escuro, aura dourada de KPI, xicara de espresso, PC bege antigo',
   },
   lauma: {
@@ -67,7 +67,7 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
   },
   emilson: {
     // Traco real: oculos finos retangulares, cabelo escuro curto, barba com fios grisalhos, camisa clara.
-    top: '#e8e4d8', bottom: '#5a5f66', hair: '#2e2a27', hairStyle: 'buzz', beard: '#4a4540', skin: '#e6b48c', accent: '#7cf29a', glow: '#8dffb0',
+    top: '#d39a2c', bottom: '#5a5f66', hair: '#2e2a27', hairStyle: 'buzz', beard: '#4a4540', skin: '#e6b48c', accent: '#7cf29a', glow: '#8dffb0',
     build: { width: 1, height: 1 },
     props: ['shirt-collar', 'thin-glasses', 'short-beard', 'grey-flecks', 'drone-anima', 'drone-forge', 'drone-advisor'],
     look: 'camisa clara, oculos finos, barba grisalha, 3 drones em orbita (anima, forge, advisor)',
