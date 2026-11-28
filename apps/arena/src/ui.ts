@@ -129,7 +129,9 @@ export class Hud {
   private readonly boxes: HTMLDivElement[] = [];
   private readonly goal = el('div', 'goal-label');
   private readonly reachedAt = new Map<number, number>();
-  private readonly flashUntil = new Map<number, { until: number; cls: 'lost' | 'hit' | 'blocked'; text: string; color: string }>();
+  private readonly flashUntil = new Map<number, { until: number; cls: 'hit' | 'blocked'; text: string; color: string }>();
+  /** Perda tem slot proprio: um lost no mesmo tick do raio nao apaga o nome de quem lancou. */
+  private readonly lostUntil = new Map<number, number>();
   private readonly last: string[] = [];
   /** Cena congelada (?freeze=1): segura o destaque para o screenshot. */
   holdMs: number | null = null;
@@ -140,7 +142,8 @@ export class Hud {
 
   /** lost = flash vermelho; hit = nome e cor de quem lancou; blocked = escudo anulou. */
   flash(seat: number, kind: 'lost' | 'hit' | 'blocked', by: CharacterId | null, ms = this.holdMs ?? (kind === 'lost' ? 600 : 1600)): void {
-    const text = kind === 'hit' ? `⚡ ${characterName(by)}` : kind === 'blocked' ? `escudo! (${characterName(by)})` : '';
+    if (kind === 'lost') { this.lostUntil.set(seat, performance.now() + ms); return; }
+    const text = kind === 'hit' ? `⚡ ${characterName(by)}` : `escudo! (${characterName(by)})`;
     this.flashUntil.set(seat, { until: performance.now() + ms, cls: kind, text, color: colorOf(by) });
   }
 
@@ -173,10 +176,11 @@ export class Hud {
       const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${String(extra).replace('.', ',')} s`] : [])];
       const fl = this.flashUntil.get(i);
       const flash = fl && fl.until > now ? fl : null;
+      const lost = (this.lostUntil.get(i) ?? 0) > now;
       const charged = s.magic.charge >= 1;
       const key = [info?.name, s.character, s.lives, s.height.toFixed(1), s.finished, s.eliminated, count, badges.join('|'), cueTexts.join('|'), charged, flash?.text, flash?.cls].join('/');
-      b.classList.toggle('flash', flash?.cls === 'lost');
-      b.classList.toggle('hit', flash?.cls === 'hit' || flash?.cls === 'blocked');
+      b.classList.toggle('flash', lost);
+      b.classList.toggle('hit', flash !== null);
       if (this.last[i] === key) return;
       this.last[i] = key;
       b.style.setProperty('--c', colorOf(s.character));
