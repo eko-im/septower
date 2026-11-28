@@ -321,6 +321,7 @@ try {
    * pelos mesmos botoes do celular; cada toque espera a arena mostrar o efeito. Sem dica (ou toque
    * recusado 24 vezes), solta onde esta, como o PlacerBot do servidor. false = a partida acabou.
    */
+  let aimMiss = 0;
   async function aim(p: Screen, seat: number, press: (sel: string) => Promise<boolean>): Promise<boolean> {
     for (let step = 0; step < 24; step++) {
       if (over()) return false;
@@ -334,11 +335,14 @@ try {
       if (!turn && dx === 0) return true;
       const before = `${b.id}|${shapeKey(cells)}|${Math.round(b.pos.x / GRID_STEP)}`;
       if (!(await press(turn ? '#pad-act button[data-action="rotZn"]' : `#pad-move button[data-action="${dx < 0 ? 'left' : 'right'}"]`))) return false;
-      await until(arena, `efeito do toque de ${p.name}`, () => {
+      // Toque recusado (parede, recarga de 8 ticks) em 1 s: solta onde esta, como o PlacerBot. Esperar mais
+      // deixava a peca cair sozinha fora do encaixe e a torre do Emilson desabava (#64).
+      const took = await until(arena, `efeito do toque de ${p.name}`, () => {
         const nb = activeBody(lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === seat));
         const nc = nb && shapeOf(nb.id);
         return over() || !nb || !nc || `${nb.id}|${shapeKey(nc)}|${Math.round(nb.pos.x / GRID_STEP)}` !== before;
-      }, 2_000).catch(() => undefined);
+      }, 1_000).then(() => true, () => false);
+      if (!took) { aimMiss++; return true; }
     }
     return true;
   }
@@ -395,7 +399,7 @@ try {
       } else if (p.character === COPILOT && spellsDone) {
         // Emilson segue a sombra do Copiloto e solta sem o ritmo de 2 s: e quem fecha a partida.
         if (!(await aim(p, me, press))) break;
-        log(`${p.name}: copiloto, torre ${self.height.toFixed(1)} m`);
+        log(`${p.name}: copiloto, torre ${self.height.toFixed(1)} m, toques recusados ${aimMiss}`);
       } else {
         // Os lançadores continuam conquistando a carga por pousos; o antigo holdBack os parava
         // já a 6 m. Depois da prova de magia, todos voltam a disputar a meta real no ritmo normal.
