@@ -34,17 +34,35 @@ jobs:
           npm i --prefix /tmp/pw --no-save --no-audit --no-fund playwright@1.65.1
           /tmp/pw/node_modules/.bin/playwright install --with-deps --only-shell chromium
           npm run screens -w @septower/controller
-      # Pixel-diff da arena contra apps/arena/test/shots/ (WebGL2 em swiftshader). fps fica fora: o runner nao tem GPU.
-      - name: arena shots (pixel diff, sem fps)
-        env:
-          PLAYWRIGHT: /tmp/pw/node_modules/playwright/index.js
-        run: node apps/arena/scripts/shots.mjs --fps 0 --out /tmp/arena-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: controller-screens
           path: /tmp/screens
           if-no-files-found: ignore
+
+  # Pixel-diff da arena contra apps/arena/test/shots/ (WebGL2 em swiftshader, ~80 s por cena no runner).
+  # Job separado para rodar em paralelo com `check`. fps fica fora: o runner nao tem GPU.
+  # As referencias sao renders deste runner (fontes DejaVu do ubuntu-latest): host com outras fontes difere
+  # so no texto do HUD. Para atualizar: baixar o artefato arena-shots de um run verde e copiar os PNG.
+  arena-shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @septower/arena
+      - name: arena shots (pixel diff, sem fps)
+        env:
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright/index.js
+        run: |
+          npm i --prefix /tmp/pw --no-save --no-audit --no-fund playwright@1.65.1
+          /tmp/pw/node_modules/.bin/playwright install --with-deps --only-shell chromium
+          node apps/arena/scripts/shots.mjs --fps 0 --out /tmp/arena-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
