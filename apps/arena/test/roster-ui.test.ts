@@ -176,7 +176,7 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       ];
       const t = new CueTracker();
       const seen: boolean[] = [];
-      snaps.forEach((s, i) => { t.push(s, i); seen.push(has(t.texts(0, i), 'Caminho critico')); });
+      snaps.forEach((s, i) => { t.push(s, i); seen.push(has(t.texts(0, i), 'Caminho crítico')); });
       const n = resolveModifiers(who).lostBlockPenaltyPieces;
       // Peca ativa na hora da perda nao muda; as n seguintes sim; a depois delas nao.
       return n === 2 && seen.join() === 'false,false,true,true,false';
@@ -184,7 +184,7 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
     case 'finish-extra': return finishHoldFor(who, 3) > finishHoldFor(null, 3);
     case 'lasso': case 'help-desk': case 'firm-hand': {
       // Texto depois do pouso numero n (eventos `land`), e so para quem tem o efeito.
-      const part = { lasso: 'Laco', 'help-desk': 'Help desk', 'firm-hand': 'Calculo estrutural' }[cue];
+      const part = { lasso: 'Laço', 'help-desk': 'Help desk', 'firm-hand': 'Cálculo estrutural' }[cue];
       const m = resolveModifiers(who);
       const every = cue === 'lasso' ? m.lasso?.every : cue === 'help-desk' ? m.helpDesk?.every : 1;
       if (!every) return false;
@@ -201,7 +201,7 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       const fall = (c: CharacterId, dy: number) => {
         const at = (y: number): BodySnapshot => ({ ...body(7), pos: { x: 0, y, z: 0 } });
         const t = run(snapOf(4, [seatOf(0, c, [body(1), at(20)]), RIVAL()]), snapOf(8, [seatOf(0, c, [body(1), at(20 - dy)]), RIVAL()]));
-        return has(t.texts(0, 33), 'Acabamento impecavel');
+        return has(t.texts(0, 33), 'Acabamento impecável');
       };
       return fall(who, 1) && !fall(who, 0.1) && !fall('lauma', 1);
     }

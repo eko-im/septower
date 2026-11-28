@@ -15,22 +15,22 @@ export interface EffectView {
 
 export function effectBaseView(base: EffectBase): EffectView {
   switch (base) {
-    case 'json-terminal': return { icon: '{}', text: 'backend nao faz telinha', blocks: null };
-    case 'crisis': return { icon: '✚', text: 'gestao de crise', blocks: null };
+    case 'json-terminal': return { icon: '{}', text: 'backend não faz telinha', blocks: null };
+    case 'crisis': return { icon: '✚', text: 'gestão de crise', blocks: null };
     case 'pixel-tremor': return { icon: '≈', text: 'torre tremendo', blocks: null };
-    case 'adr-review': return { icon: '✎', text: 'ADR em revisao: sem hard drop', blocks: 'hard' };
-    case 'stress': return { icon: '⚠', text: 'bloco instavel', blocks: null };
+    case 'adr-review': return { icon: '✎', text: 'ADR em revisão: sem hard drop', blocks: 'hard' };
+    case 'stress': return { icon: '⚠', text: 'bloco instável', blocks: null };
     case 'rotation-lock': return { icon: '⟳', text: 'daily: giro travado', blocks: 'rotate' };
-    case 'fake-preview': return { icon: '?', text: 'fila falsificada', blocks: null };
+    case 'fake-preview': return { icon: '?', text: 'fila escondida', blocks: null };
     case 'low-contrast': return { icon: '◐', text: 'sem contraste', blocks: null };
     case 'z-index': return { icon: '⇱', text: 'z-index: atravessa a lateral', blocks: null };
-    case 'bridge': return { icon: '⌒', text: 'hotfix: ponte', blocks: null };
-    case 'cors': return { icon: '⇄', text: 'CORS: metade dos inputs cai', blocks: 'all' };
+    case 'bridge': return { icon: '⌒', text: 'conserto: ponte', blocks: null };
+    case 'cors': return { icon: '⇄', text: 'CORS: metade dos comandos cai', blocks: 'all' };
     case 'laser': return { icon: '┆', text: 'linha-guia', blocks: null };
-    case 'status-modal': return { icon: '☰', text: 'status report: inputs travados', blocks: 'all' };
+    case 'status-modal': return { icon: '☰', text: 'status report: comandos travados', blocks: 'all' };
     case 'context-switch': return { icon: '⇆', text: 'esquerda e direita trocadas', blocks: null };
     case 'quality-gate': return { icon: '✓', text: 'quality gate ativo', blocks: null };
-    case 'jelly': return { icon: '◍', text: 'proxima peca de gelatina', blocks: null };
+    case 'jelly': return { icon: '◍', text: 'próxima peça de gelatina', blocks: null };
     default: {
       const never: never = base;
       throw new Error(`efeito sem desenho: ${String(never)}`);
@@ -62,18 +62,18 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.fallSpeedMul !== 1) out.push({ id: 'fallSpeedMul', icon: '⇩', text: `pra ontem: queda +${pct(m.fallSpeedMul)}%` });
   if (m.inputCooldownMul !== 1) out.push({ id: 'inputCooldownMul', icon: '»', text: `120 Hz: espera -${pct(m.inputCooldownMul)}%` });
   if (m.lowMassMul !== 1) {
-    const where = m.lowMassBelowY < 0 ? 'na metade de baixo' : `ate ${sec(m.lowMassBelowY)} m`;
+    const where = m.lowMassBelowY < 0 ? 'na metade de baixo' : `até ${sec(m.lowMassBelowY)} m`;
     out.push({ id: 'lowMassMul', icon: '▼', text: `base +${pct(m.lowMassMul)}% de massa ${where}` });
   }
-  if (m.highCooldownMul !== 1) out.push({ id: 'highCooldownMul', icon: '▲', text: `topo agil: espera -${pct(m.highCooldownMul)}%` });
+  if (m.highCooldownMul !== 1) out.push({ id: 'highCooldownMul', icon: '▲', text: `topo ágil: espera -${pct(m.highCooldownMul)}%` });
   if (m.gridSnap) out.push({ id: 'gridSnap', icon: '▦', text: `snap: encaixe alinhado +${pct(m.gridSnap.frictionMul)}% de atrito` });
   if (m.lostBlockPenaltyPieces > 0) {
-    out.push({ id: 'lostBlockPenalty', icon: '⏱', text: `perdeu bloco: ${m.lostBlockPenaltyPieces} pecas +${pct(m.lostBlockPenaltyFallMul)}% de queda` });
+    out.push({ id: 'lostBlockPenalty', icon: '⏱', text: `perdeu bloco: ${m.lostBlockPenaltyPieces} peças +${pct(m.lostBlockPenaltyFallMul)}% de queda` });
   }
-  if (m.finishHoldExtraSeconds > 0) out.push({ id: 'finishHoldExtra', icon: '✓', text: `regressao: +${sec(m.finishHoldExtraSeconds)} s estavel na chegada` });
-  if (m.lasso) out.push({ id: 'lasso', icon: '◎', text: `laco: a cada ${m.lasso.every} pousos, bloco firme ${sec(m.lasso.seconds)} s` });
-  if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `calculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
-  if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecavel: hard drop -${pct(m.hardDropMul)}%` });
+  if (m.finishHoldExtraSeconds > 0) out.push({ id: 'finishHoldExtra', icon: '✓', text: `regressão: +${sec(m.finishHoldExtraSeconds)} s estável na chegada` });
+  if (m.lasso) out.push({ id: 'lasso', icon: '◎', text: `laço: a cada ${m.lasso.every} pousos, bloco firme ${sec(m.lasso.seconds)} s` });
+  if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `cálculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
+  if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecável: hard drop -${pct(m.hardDropMul)}%` });
   return out;
 }
 
@@ -88,7 +88,7 @@ export interface LockReason {
 export function lockReasons(seat: SelfSnapshot, tickHz: number): LockReason[] {
   const out: LockReason[] = [];
   if (seat.lockedTicks > 0) {
-    const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1);
+    const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1).replace('.', ',');
     const why = seat.character === 'emilson' ? 'HTTP 429: ' : seat.character === 'rafael' ? 'telefone do suporte: ' : '';
     out.push({ id: 'locked', icon: '⊘', text: `${why}travado ${s} s` });
   }
