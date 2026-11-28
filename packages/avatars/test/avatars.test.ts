@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Mesh, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { ROSTER } from '../../shared/src/roster.js';
 import { CHARACTER_COLOR } from '../../../apps/arena/src/look.js';
-import { AVATARS, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
+import { AVATARS, KNIT_STRIPES, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
 import { avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
 import { AvatarCrew, HIPS } from '../src/crew.js';
 import { FLINCH_SECONDS, moodOf, poseAt } from '../src/pose.js';
@@ -213,14 +213,31 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
     expect(l > 0.3 && l < 0.6, 'castanho claro').toBe(true);
   });
 
-  test('Lauma: cachos escuros ate o ombro, oculos finos, camiseta oliva, maos na cintura parada', () => {
+  test('Lauma: cachos escuros nos ombros, óculos finos, malha em V e mãos na cintura', () => {
     both('lauma', 'thin-glasses');
     expect(AVATARS.lauma.hairStyle).toBe('curly-bob');
     hairIn('lauma', 'curly-bob');
     expect(portraitSvg('lauma').match(/data-hair="curly-bob"/g), 'cachos no alto e dos lados').toHaveLength(14);
     expect(lum(AVATARS.lauma.hair), 'cabelo escuro').toBeLessThan(0.2);
-    const [r, g, b] = rgb(AVATARS.lauma.top);
-    expect(g > r && r > b && g < 0.6, 'oliva').toBe(true);
+    const figure = buildAvatar(scene, 'lauma', mats);
+    try {
+      const band = figure.props.get('chevron-knit')![0]!;
+      const xyz = band.getVerticesData('position')!, colors = band.getVerticesData('color')!;
+      for (const stripe of Object.values(KNIT_STRIPES)) {
+        const [r, g, b] = rgb(stripe), middle: number[] = [], sides: number[] = [];
+        for (let v = 0; v < band.getTotalVertices(); v++) {
+          const i = 4 * v, j = 3 * v;
+          if (Math.abs(colors[i]! - r) + Math.abs(colors[i + 1]! - g) + Math.abs(colors[i + 2]! - b) > 0.001) continue;
+          const x = Math.abs(xyz[j]!);
+          if (x < 0.01) middle.push(xyz[j + 1]!);
+          if (x > 0.24) sides.push(xyz[j + 1]!);
+        }
+        expect(middle.length).toBeGreaterThan(0);
+        expect(sides.length).toBeGreaterThan(0);
+        expect(Math.min(...sides) - Math.min(...middle)).toBeGreaterThan(0.1);
+        expect(portraitSvg('lauma')).toContain(`fill="${stripe}"`);
+      }
+    } finally { figure.root.dispose(false, false); }
     // Cachos descem ate o queixo no 3D: vertices ao lado do rosto (|x| > 0,6) abaixo da boca; cachos curtos nao tem.
     const side = (id: 'lauma' | 'nelcael') => {
       const pos = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:head:matte`)!.getVerticesData('position')!;
