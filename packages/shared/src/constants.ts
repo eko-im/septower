@@ -25,6 +25,8 @@ export const PHYSICS = {
   killPlaneY: -10,
   baseFriction: 0.9,
   baseDensity: 1.0,
+  /** Iteracoes do solver do Rapier no 3D (padrao 4). Ver Match: custo do STAFF com 7 torres. */
+  solverIterations3D: 2,
   /** Ticks de espera entre repeticoes de mover/girar (Fernando reduz). */
   inputCooldownTicks: 8,
 } as const;

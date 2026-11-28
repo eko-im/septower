@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 import { MAX_SEATS, PHYSICS } from './constants.js';
-import { PIECE_CELLS, PieceBag, rotateCells, type Cell, type PieceKind } from './pieces.js';
+import { PIECE_CELLS, PieceBag, cellBoxes, rotateCells, type Cell, type PieceKind } from './pieces.js';
 import type { Command } from './protocol.js';
 import { Rng } from './rng.js';
 import { SUPREME, resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
@@ -56,6 +56,7 @@ const qrot = (q: Quat, v: Vec): Vec => {
   return { x: r.x, y: r.y, z: r.z };
 };
 const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
+
 
 export interface SeatState {
   readonly index: number;
@@ -147,6 +148,10 @@ export class Match {
     this.mode = MODES[config.mode];
     this.world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
     this.world.timestep = PHYSICS.dt;
+    // 3D: 2 iteracoes do solver em vez de 4 (padrao do Rapier). Medido no STAFF com 7 torres de
+    // pe: o p50 do tick cai ~25% e a perda de blocos do bot de encaixe nao sobe (race.test).
+    // 2,5D segue com 4: ja e barato (p99 0,8-1,9 ms) e nao foi medido com 2.
+    if (!this.difficulty.lockZ) this.world.integrationParameters.numSolverIterations = PHYSICS.solverIterations3D;
     const q = PHYSICS.queryHalfExtent;
     const side = PHYSICS.querySideHalfExtent;
     this.cellShape = new RAPIER.Cuboid(side, q, side);
@@ -187,11 +192,22 @@ export class Match {
   towerHeight(seat: SeatState): number {
     let h = 0;
     for (const b of seat.landed) {
-      for (let i = 0; i < b.numColliders(); i++) {
-        h = Math.max(h, b.collider(i).translation().y + 0.5);
-      }
+      for (const c of this.cellCenters(b)) h = Math.max(h, c.y + 0.5);
     }
     return h;
+  }
+
+  /**
+   * Centro de cada celula do corpo, no mundo. Os colisores sao caixas juntadas (cellBoxes),
+   * entao a celula nao e mais um colisor: sai da forma registrada e da pose do corpo.
+   */
+  cellCenters(b: RAPIER.RigidBody): Vec[] {
+    const t = b.translation();
+    const r = b.rotation();
+    return this.shapeOf(b).cells.map(([x, y, z]) => {
+      const p = qrot(r, { x, y, z });
+      return { x: t.x + p.x, y: t.y + p.y, z: t.z + p.z };
+    });
   }
 
   /**
@@ -249,9 +265,9 @@ export class Match {
 
   private buildColliders(p: ActivePiece): void {
     for (const c of p.colliders) this.world.removeCollider(c, false);
-    p.colliders = p.cells.map(([x, y, z]) =>
+    p.colliders = cellBoxes(p.cells).map(({ center: [x, y, z], half: [hx, hy, hz] }) =>
       this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5)
+        RAPIER.ColliderDesc.cuboid(hx, hy, hz)
           .setTranslation(x, y, z)
           .setFriction(PHYSICS.baseFriction)
           .setDensity(PHYSICS.baseDensity)
@@ -398,6 +414,12 @@ export class Match {
       c.setDensity(density);
       c.setFriction(friction);
     }
+    // Vento: forca constante, gravada 1 vez (o Rapier guarda a forca entre os steps). Reaplicar a
+    // cada tick com wakeUp acordava todo corpo pousado e nenhum dormia (medido: 330 de 330
+    // acordados, STAFF 7 vagas). Corpo dormindo nao sente o vento ate um contato o acordar
+    // (medido: um corpo que cai numa pilha dormindo acorda a pilha inteira).
+    const wind = this.episode.windForcePerCell * this.difficulty.windMul;
+    if (wind !== 0) p.body.addForce({ x: wind * p.cells.length, y: 0, z: 0 }, true);
     seat.landed.push(p.body);
     this.events.push({ tick: this.tick, type: 'land', from: seat.index });
     if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && ++seat.chargeProgress >= MAGIC.piecesPerCharge) {
@@ -717,7 +739,6 @@ export class Match {
 
   step(): void {
     const dt = PHYSICS.dt;
-    const wind = this.episode.windForcePerCell * this.difficulty.windMul;
     for (const seat of this.seats) this.tickFx(seat);
     for (const seat of this.seats) {
       if (seat.finished || seat.eliminated) continue;
@@ -747,8 +768,6 @@ export class Match {
 
       for (let i = seat.landed.length - 1; i >= 0; i--) {
         const b = seat.landed[i]!;
-        b.resetForces(true);
-        if (wind !== 0) b.addForce({ x: wind * b.numColliders(), y: 0, z: 0 }, true);
         if (b.translation().y < PHYSICS.killPlaneY) {
           this.removeBody(b);
           seat.landed.splice(i, 1);
