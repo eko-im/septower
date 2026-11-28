@@ -217,7 +217,7 @@ export class Arena {
 
     this.pipeline = new DefaultRenderingPipeline('post', true, scene, [this.camera]);
     this.pipeline.samples = 4;
-    this.pipeline.bloomEnabled = true;
+    this.pipeline.bloomEnabled = false;
     this.pipeline.bloomThreshold = 0.85;
     this.pipeline.bloomWeight = 0.45;
     this.pipeline.bloomKernel = 48;
@@ -520,7 +520,7 @@ export class Arena {
     const high = q === 'high';
     this.pipeline.samples = high ? 4 : 1;
     this.pipeline.fxaaEnabled = !high;
-    this.pipeline.bloomEnabled = high;
+    this.pipeline.bloomEnabled = false;
     this.sun.shadowEnabled = high;
     this.engine.setHardwareScalingLevel(high ? 1 / Math.min(2, window.devicePixelRatio || 1) : 1.5);
   }
