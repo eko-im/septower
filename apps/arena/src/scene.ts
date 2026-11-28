@@ -410,6 +410,7 @@ export class Arena {
     this.lastFillTick = -1;
     for (const mesh of this.cubeMeshes) this.setCount(mesh, 0);
     this.cubes = 0;
+    this.avatars.setWinner(null);
   }
 
   /** Mundo a partir de um ponto local da vaga. */
