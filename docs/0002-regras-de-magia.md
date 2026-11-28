@@ -1,6 +1,6 @@
 # 0002 - Regras de magia e definicoes dos efeitos mecanicos
 
-Status: aceito para o round 2 (2026-11-28). As secoes 1 e 2 valem ja no codigo. As secoes 3 a 6 sao o contrato do round 3 (sem codigo de supremo neste round).
+Status: aceito (2026-11-28). Secoes 1 e 2 no codigo desde o round 2; secoes 3 a 7 no codigo desde o round 3.
 
 Fecha os pontos 16, 17, 18 e 19 do review do plano. O ponto 14 (validar `target`) fica para o round 3, junto com o comando de magia que ainda nao existe.
 
@@ -9,7 +9,7 @@ Fecha os pontos 16, 17, 18 e 19 do review do plano. O ponto 14 (validar `target`
 - `sim: true` so quando o efeito muda fisica, controle ou estado do `Match` e existe teste que falha sem ele (prova de mutacao no PR).
 - `ui: true` so quando um cliente desenha o efeito. Todos ficam `false` ate o round 3.
 - O teste de honestidade (`packages/shared/test/sim.test.ts`) confere os dois campos.
-- Hoje: 16 de 30 efeitos com `sim: true`, 0 com `ui: true`.
+- Hoje: 29 de 30 efeitos com `sim: true`, 0 com `ui: true`. Falta so a sombra do Emilson (cortada, secao 5).
 
 ## 2. Definicoes dos efeitos mecanicos (round 2)
 
@@ -70,7 +70,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 ## 5. Cortes e versoes simples (review #18)
 
 - **ROLLBACK 3 s (Samuel)**: sem `world.takeSnapshot()`. Versao simples: o sim guarda 3 s de pose (posicao e giro) dos corpos pousados do Samuel; o supremo teleporta os corpos que ainda existem para a pose de 3 s atras, com velocidade zero. Bloco perdido nao volta e vida nao volta.
-- **Sombra da melhor posicao (Emilson passivo)**: sem busca. Versao simples: sombra da queda reta da peca ativa (onde ela pousaria sem input), uma consulta de colisao por tick.
+- **Sombra da melhor posicao (Emilson passivo)**: cortada no round 3. Mesmo a queda reta custa ate ~100 consultas por tick e e so desenho; o cliente pode calcular a sombra da queda reta com os corpos do snapshot. Fica `sim: false`.
 - **Armadilhas (Rogerio passivo)**: armadilhas nao existem e nao entram. Troca: **Mitigacao de Risco** = 1 escudo por partida que anula a primeira magia `dark` recebida.
 - **Juntas (soldar, ponte)**: so as duas da tabela acima. Gelatina vira atrito baixo, nao corpo mole.
 
@@ -80,3 +80,18 @@ Um evento por vaga: `darkReceived(tick, from)`, gravado quando uma magia `dark` 
 
 - **Fernando, Cumulative Layout Shift**: no evento, a peca ativa pula 0,5 m em +x; se nao couber, em -x; se nao couber, nao pula.
 - **Lauma, Context Switching**: dois eventos com menos de 8 s (960 ticks) entre eles invertem `dx` dos comandos de mover dela por 2 s.
+
+## 7. Como ficou no codigo (round 3)
+
+Numeros em `roster.ts` (`SUPREME`, `contextSwitch`, `layoutShift`, `shields`) e `rules.ts` (`MAGIC`). Testes em `packages/shared/test/magic.test.ts`.
+
+- Comando invalido nao gasta carga: sem carga, travado (`lockedTicks`, `status-modal`), `cors`, alvo fora de `targetsOf`, Suleiman light. Dois comandos no mesmo tick: so o 1o passa.
+- `light` ignora `target`. Um light sem efeito (ex.: Emilson sem bloco pousado) gasta a carga.
+- `cors`: inputs descartados nos ticks pares e toda magia descartada.
+- Lauma light: juntas fixas entre os 3 ultimos pousados, para sempre. Risco medido: um par soldado que tomba na borda do pedestal pode estourar no solver (velocidade de 100+ m/s). Rever se aparecer no playtest.
+- Fernando light (`z-index`, 2 s): a peca para no ar e anda de lado atravessando blocos. Se terminar dentro de um bloco, volta a ultima posicao livre.
+- Nelcael light (`bridge`, 6 s): viga `I` fixa sobre o topo, centrada no pedestal (nao mede "colunas"). Vai em `bodies` do snapshot.
+- Rogerio: o escudo anula sem contar como magia recebida (evento `blocked`).
+- Teleportes (Emilson, Pablo, Samuel, CLS, volta do z-index) saem com `snap: true` no proximo snapshot.
+- Placar: `ResultRow.magicCast` e `magicTaken`. Bots do servidor usam magia (`botTurn` em `apps/server/src/room.ts`).
+- Medido (7 bots, 120 s, `apps/server/test/balance.test.ts`): p99 do tick ~0,7-1,2 ms; input travado por vaga 0-4,6%; historico do ROLLBACK no maximo 360 entradas.

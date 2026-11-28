@@ -82,6 +82,9 @@ export interface ResultRow {
   lostBlocks: number;
   finished: boolean;
   eliminated: boolean;
+  /** Supremos lancados e magias dark recebidas (escudo nao conta). */
+  magicCast: number;
+  magicTaken: number;
 }
 
 export type ErrorCode =
