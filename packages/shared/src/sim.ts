@@ -8,7 +8,7 @@ import {
   DIFFICULTIES, EPISODES, MODES,
   type Difficulty, type DifficultyId, type Episode, type EpisodeId, type ModeId, type ModeRules, type ThemeId,
 } from './rules.js';
-import type { BodyShape, BodySnapshot, MatchSnapshot, SeatSnapshot } from './view.js';
+import type { BodyShape, BodySnapshot, EffectFlag, MatchSnapshot, SeatSnapshot } from './view.js';
 
 let ready: Promise<void> | null = null;
 /** Carrega o WASM do Rapier (build deterministico) uma vez. */
@@ -34,6 +34,8 @@ interface ActivePiece {
   rotations: number;
   holdUsed: boolean;
   penalized: boolean;
+  /** Frederico: ticks em que o hard drop desta peca e ignorado. */
+  hardLockTicks: number;
 }
 
 export interface SeatState {
@@ -57,6 +59,11 @@ export interface SeatState {
   finishTicks: number;
   finished: boolean;
   eliminated: boolean;
+  /** Lauma: ticks restantes de amortecimento e de recarga. */
+  tiltTicks: number;
+  tiltCooldown: number;
+  /** Pablo: ticks restantes de tremor. */
+  tremorTicks: number;
 }
 
 export interface BodyView {
@@ -80,6 +87,8 @@ export class Match {
   private nextBodyId = 1;
   private shapeEvents: BodyShape[] = [];
   private readonly cellShape: RAPIER.Cuboid;
+  /** Aurelio: ticks restantes da marca de stress, por id de corpo. */
+  private readonly stress = new Map<number, number>();
 
   constructor(readonly config: MatchConfig) {
     if (config.seats.length < 1 || config.seats.length > MAX_SEATS) {
@@ -116,6 +125,7 @@ export class Match {
       lives: this.mode.lives, cooldown: 0, lockedTicks: 0,
       soft: false, hard: false, penaltyPiecesLeft: 0,
       finishTicks: 0, finished: false, eliminated: false,
+      tiltTicks: 0, tiltCooldown: 0, tremorTicks: 0,
     };
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
     return seat;
@@ -130,6 +140,23 @@ export class Match {
       }
     }
     return h;
+  }
+
+  /**
+   * Inclinacao da torre em graus (docs/0002): media, ponderada pela massa, do angulo entre o
+   * eixo y local de cada corpo pousado e a vertical. 0 sem corpos.
+   */
+  towerTilt(seat: SeatState): number {
+    let sum = 0;
+    let mass = 0;
+    for (const b of seat.landed) {
+      const r = b.rotation();
+      const upY = 1 - 2 * (r.x * r.x + r.z * r.z);
+      const m = b.mass();
+      sum += m * Math.acos(Math.min(1, Math.max(-1, upY)));
+      mass += m;
+    }
+    return mass > 0 ? (sum / mass) * (180 / Math.PI) : 0;
   }
 
   private lowMassLimit(seat: SeatState): number {
@@ -154,7 +181,9 @@ export class Match {
     const cells = [...PIECE_CELLS[kind]];
     const penalized = seat.penaltyPiecesLeft > 0;
     if (penalized) seat.penaltyPiecesLeft--;
-    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized };
+    const lock = seat.mods.hardDropLock;
+    const hardLockTicks = lock && seat.piecesSpawned % lock.every === 0 ? Math.round(lock.seconds * PHYSICS.tickHz) : 0;
+    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks };
     this.buildColliders(seat.active);
   }
 
@@ -220,7 +249,7 @@ export class Match {
     if (!p || seat.lockedTicks > 0) return;
     switch (cmd.t) {
       case 'soft': seat.soft = cmd.on; return;
-      case 'hard': seat.hard = true; return;
+      case 'hard': if (p.hardLockTicks === 0) seat.hard = true; return;
       case 'hold': return this.hold(seat, cmd.slot);
       case 'move': {
         if (seat.cooldown > 0) return;
@@ -250,8 +279,11 @@ export class Match {
     }
   }
 
-  private cooldownTicks(seat: SeatState): number {
-    return Math.max(1, Math.round(PHYSICS.inputCooldownTicks * seat.mods.inputCooldownMul));
+  /** Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. */
+  cooldownTicks(seat: SeatState): number {
+    let mul = seat.mods.inputCooldownMul;
+    if (seat.mods.highCooldownMul !== 1 && this.towerHeight(seat) >= this.lowMassLimit(seat)) mul *= seat.mods.highCooldownMul;
+    return Math.max(1, Math.round(PHYSICS.inputCooldownTicks * mul));
   }
 
   private hold(seat: SeatState, slot: number): void {
@@ -276,14 +308,90 @@ export class Match {
     }
     const low = p.body.translation().y < this.lowMassLimit(seat);
     const density = PHYSICS.baseDensity * (low ? seat.mods.lowMassMul : 1);
+    const snap = seat.mods.gridSnap;
+    let frictionMul = this.episode.frictionMul;
+    if (snap) {
+      if (this.alignedToSupport(p, snap.tolerance)) frictionMul *= snap.frictionMul;
+      else seat.tremorTicks = Math.round(snap.tremorSeconds * PHYSICS.tickHz);
+    }
     for (const c of p.colliders) {
       c.setDensity(density);
-      c.setFriction(PHYSICS.baseFriction * this.episode.frictionMul);
+      c.setFriction(PHYSICS.baseFriction * frictionMul);
     }
     seat.landed.push(p.body);
     seat.active = null;
     seat.hard = false;
     this.spawn(seat);
+  }
+
+  /**
+   * Pablo (docs/0002): a peca pousa alinhada quando o deslocamento x/z ate o corpo que a apoia
+   * (pedestal ou bloco) fica a `tol` de um multiplo de 0,5 m. Apoio = 1o colisor logo abaixo de
+   * uma celula, na ordem das celulas.
+   * shortcut: ignora o giro do apoio; trocar por pose relativa completa se apoio girado contar.
+   */
+  private alignedToSupport(p: ActivePiece, tol: number): boolean {
+    const t = p.body.translation();
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    let support: RAPIER.RigidBody | null = null;
+    for (const [cx, cy, cz] of p.cells) {
+      this.world.intersectionsWithShape(
+        { x: t.x + cx, y: t.y + cy - 0.5, z: t.z + cz }, rot, this.cellShape,
+        (c) => { support = c.parent(); return support === null; },
+        undefined, undefined, undefined, p.body,
+      );
+      if (support) break;
+    }
+    if (!support) return true;
+    const s = (support as RAPIER.RigidBody).translation();
+    const off = (d: number) => Math.abs(d - Math.round(d / PHYSICS.gridStep) * PHYSICS.gridStep);
+    return off(t.x - s.x) <= tol && off(t.z - s.z) <= tol;
+  }
+
+  /** Lauma: liga/mantem/desliga o amortecimento da torre. */
+  private tiltGuard(seat: SeatState): void {
+    const g = seat.mods.tiltGuard;
+    if (!g) return;
+    if (seat.tiltCooldown > 0) seat.tiltCooldown--;
+    if (seat.tiltTicks === 0 && seat.tiltCooldown === 0 && this.towerTilt(seat) > g.maxTiltDeg) {
+      seat.tiltTicks = Math.round(g.seconds * PHYSICS.tickHz);
+      seat.tiltCooldown = Math.round(g.cooldownSeconds * PHYSICS.tickHz);
+    }
+    if (seat.tiltTicks === 0) return;
+    seat.tiltTicks--;
+    const on = seat.tiltTicks > 0;
+    for (const b of seat.landed) {
+      b.setLinearDamping(on ? g.linearDamping : 0);
+      b.setAngularDamping(on ? g.angularDamping : 0);
+    }
+  }
+
+  /** Pablo: pulsos laterais de sinal alternado na torre inteira. */
+  private tremor(seat: SeatState): void {
+    const g = seat.mods.gridSnap;
+    if (!g || seat.tremorTicks === 0) return;
+    if (seat.tremorTicks % g.tremorPeriodTicks === 0) {
+      const sign = (seat.tremorTicks / g.tremorPeriodTicks) % 2 === 0 ? 1 : -1;
+      for (const b of seat.landed) b.applyImpulse({ x: sign * g.tremorImpulse * b.mass(), y: 0, z: 0 }, true);
+    }
+    seat.tremorTicks--;
+  }
+
+  /** Aurelio: renova a marca de corpos girando acima do limiar; as outras contam para baixo. */
+  private trackStress(): void {
+    const g = this.seats.find((s) => s.mods.stressVision)?.mods.stressVision;
+    if (!g) return;
+    const hold = Math.round(g.holdSeconds * PHYSICS.tickHz);
+    for (const [id, left] of this.stress) {
+      if (left <= 1) this.stress.delete(id);
+      else this.stress.set(id, left - 1);
+    }
+    for (const seat of this.seats) {
+      for (const b of seat.landed) {
+        const w = b.angvel();
+        if (Math.hypot(w.x, w.y, w.z) > g.angularSpeed) this.stress.set(this.shapeOf(b).id, hold);
+      }
+    }
   }
 
   private loseBlock(seat: SeatState): void {
@@ -306,6 +414,7 @@ export class Match {
 
       const p = seat.active;
       if (p) {
+        if (p.hardLockTicks > 0) p.hardLockTicks--;
         const t = p.body.translation();
         const target = { x: t.x, y: t.y - this.fallSpeed(seat) * dt, z: t.z };
         if (target.y < PHYSICS.killPlaneY) {
@@ -330,8 +439,11 @@ export class Match {
           this.loseBlock(seat);
         }
       }
+      this.tiltGuard(seat);
+      this.tremor(seat);
     }
 
+    this.trackStress();
     this.world.step();
     this.tick++;
     this.checkFinish();
@@ -405,10 +517,22 @@ export class Match {
       finished: seat.finished,
       eliminated: seat.eliminated,
       lockedTicks: seat.lockedTicks,
-      // shortcut: nenhum efeito do sim liga flag ainda; os efeitos por flag (review #17) preenchem isto.
-      effects: [],
+      effects: this.effectsOf(seat),
       bodies,
     };
+  }
+
+  /** Flags de efeito para o cliente desenhar (review #17). ticksLeft -1 = permanente. */
+  private effectsOf(seat: SeatState): EffectFlag[] {
+    const out: EffectFlag[] = [];
+    if (seat.mods.jsonTerminal) out.push({ id: 'json-terminal', ticksLeft: -1 });
+    if (seat.tiltTicks > 0) out.push({ id: 'crisis', ticksLeft: seat.tiltTicks });
+    if (seat.tremorTicks > 0) out.push({ id: 'pixel-tremor', ticksLeft: seat.tremorTicks });
+    if (seat.active && seat.active.hardLockTicks > 0) out.push({ id: 'adr-review', ticksLeft: seat.active.hardLockTicks });
+    if (seat.mods.stressVision) {
+      for (const [id, ticksLeft] of this.stress) out.push({ id: `stress:${id}`, ticksLeft });
+    }
+    return out;
   }
 
   /** Formas novas ou mudadas desde a ultima chamada (corpo novo ou giro). */
