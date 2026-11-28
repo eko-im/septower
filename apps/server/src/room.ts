@@ -148,6 +148,8 @@ export class Room {
     if (seat) {
       this.bySeatPeer.delete(peer);
       seat.peer = null;
+      // Soft drop segurado quando a rede cai nao fica ligado ate o resume (o 'soltar' do celular nunca chega).
+      if (this.match && seat.matchIndex !== null) this.match.push(seat.matchIndex, { t: 'soft', on: false });
       this.broadcastState();
     }
   }
