@@ -33,7 +33,7 @@ mkdirSync(out, { recursive: true });
 const pw = process.env.PLAYWRIGHT ? await import(pathToFileURL(process.env.PLAYWRIGHT.endsWith('.js') || process.env.PLAYWRIGHT.endsWith('.mjs') ? process.env.PLAYWRIGHT : join(process.env.PLAYWRIGHT, 'index.mjs')).href) : await import('playwright');
 const { chromium } = pw.default ?? pw;
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/ref/')) {
@@ -195,6 +195,30 @@ if (hd.cubePx < 16) failures.push(`match-7 720p: cubo com ${hd.cubePx.toFixed(1)
 if (hd.names !== 7) failures.push(`match-7 720p: ${hd.names} nomes no HUD, esperado 7`);
 if (hd.nameFontPx < 28) failures.push(`match-7 720p: nome com ${hd.nameFontPx} px (< 28)`);
 if (!hd.start?.inView) failures.push(`lobby 720p: Iniciar fora da tela (${JSON.stringify(hd.start)})`);
+// Favicon (#68): o link do index.html tem de responder 200; sem ele o navegador pede /favicon.ico (404).
+report.favicon = await page.evaluate(async () => { const l = document.querySelector('link[rel="icon"]'); return l ? (await fetch(l.href)).status : null; });
+if (report.favicon !== 200) failures.push(`favicon: link ausente ou ${report.favicon}`);
+
+// Celular em pe 390x844 (N5, #68): o Iniciar inteiro na tela SEM rolar, sem rolagem lateral, titulo maior que o codigo.
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(500);
+const phone = await page.evaluate(() => {
+  const lobby = document.querySelector('.lobby');
+  lobby.scrollTop = 0;
+  lobby.scrollLeft = 0;
+  const b = document.querySelector('.lobby button.big');
+  const r = b.getBoundingClientRect();
+  const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  const fs = (s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
+  return {
+    w: innerWidth, scrollW: lobby.scrollWidth, logoPx: fs('.lobby .logo'), codePx: fs('.lobby .code'),
+    start: { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inView: !b.hidden && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && !!hit && b.contains(hit) },
+  };
+});
+report.scenes['lobby-390x844'] = phone;
+if (!phone.start?.inView) failures.push(`lobby 390x844: Iniciar fora da tela sem rolar (${JSON.stringify(phone.start)})`);
+if (phone.scrollW > phone.w) failures.push(`lobby 390x844: rolagem lateral (${phone.scrollW} px > ${phone.w} px)`);
+if (!(phone.logoPx > phone.codePx)) failures.push(`lobby 390x844: titulo ${phone.logoPx} px nao e maior que o codigo ${phone.codePx} px`);
 
 // Prova diferencial sem golden novo: cena e camera identicas, so a presenca de placementHint varia.
 // Checa o quadro inteiro e as quatro celulas do T girado (coordenadas da fixture, nao do renderer).
