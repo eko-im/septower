@@ -219,7 +219,7 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     m.free();
   });
 
-  it('Aurelio: precisa de +1,5 s de estabilidade para cruzar a chegada', () => {
+  it('Aurelio: precisa de +0,25 s de estabilidade para cruzar a chegada', () => {
     const need = (c: CharacterId | null) => {
       const m = solo(c, { mode: 'RACE' });
       const s = m.seats[0]!;
@@ -227,7 +227,7 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
       m.free();
       return v;
     };
-    expect(need('aurelio') - need(null)).toBe(1.5 * PHYSICS.tickHz);
+    expect(need('aurelio') - need(null)).toBe(0.25 * PHYSICS.tickHz);
   });
 
   it('honestidade: todo efeito implemented.sim tem teste; ui so com sim', () => {

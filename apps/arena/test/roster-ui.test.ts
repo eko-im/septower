@@ -90,7 +90,7 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
   aurelio: {
     passive: [seen('blocos instaveis marcados em todas as torres', ...both('stress'))],
     supreme: [seen('light: Quality Gate', ...both('quality-gate')), seen('dark: gelatina no alvo', ...both('jelly'))],
-    deficiency: [felt('+1,5 s de estabilidade na chegada', A('finish-extra'), C('trait:finishHoldExtra'))],
+    deficiency: [felt('+0,25 s de estabilidade na chegada', A('finish-extra'), C('trait:finishHoldExtra'))],
   },
   rafael: {
     passive: [felt('a cada 4 pousos, bloco amortecido 1,5 s', A('lasso'), C('trait:lasso'))],

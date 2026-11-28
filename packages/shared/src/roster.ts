@@ -205,8 +205,8 @@ export const ROSTER: readonly Character[] = [
     flavor: 'Um bloco gira depressa. O detetive já tem uma pista.',
     passive: { name: 'Raio-X de Qualidade', text: 'Destaca blocos que giram depressa nas torres.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Achei o Bug!', text: 'Liga o Quality Gate, ou manda uma peça de gelatina ao alvo.', implemented: { sim: true, ui: true } },
-    deficiency: { name: 'Suíte de Regressão', text: 'Precisa de +1,5 s de estabilidade na chegada.', implemented: { sim: true, ui: true } },
-    modifiers: { finishHoldExtraSeconds: 1.5, stressVision: { angularSpeed: 1.5, holdSeconds: 0.5 } },
+    deficiency: { name: 'Suíte de Regressão', text: 'Precisa de +0,25 s de estabilidade na chegada.', implemented: { sim: true, ui: true } },
+    modifiers: { finishHoldExtraSeconds: 0.25, stressVision: { angularSpeed: 1.5, holdSeconds: 0.5 } },
   },
   {
     id: 'rafael', name: 'Rafael', role: 'Laçador da Arena', title: 'O Cowboy do Data Center',

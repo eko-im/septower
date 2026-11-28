@@ -2,13 +2,15 @@
 // Amostra pequena e fixa (CI rapido) com os bots do servidor. Com 60 partidas cada personagem
 // aparece ~35 vezes e o desvio da razao fica perto de 0,45, entao a faixa aqui e larga (2,5x):
 // pega outlier grande (Nelcael antigo: 4,0x nesta amostra), nao mede o 0,5x-1,5x fino.
-// shortcut: so o teto; o piso 0,5x pede ~1000 partidas (ver o relatorio do PR), fora do CI.
+// Piso 0,45x: nestas seeds o Aurelio antigo (+1,5 s na chegada) da 0,39x; o menor hoje e 0,51x (Rose).
+// shortcut: piso grosso; o 0,5x fino pede ~1920 partidas (ver o relatorio do PR), fora do CI.
 import { describe, expect, it } from 'vitest';
 import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId } from '@septower/shared';
 import { botTurn, type Bot } from '../src/room.js';
 
 const SEEDS = 60;
 const MAX_RATIO = 2.5;
+const MIN_RATIO = 0.45;
 const SEATS = 7;
 const CAP = 120 * PHYSICS.tickHz;
 
@@ -24,7 +26,7 @@ function castOf(seed: number): CharacterId[] {
 }
 
 describe('vitorias por personagem (RACE INTERN, 7 bots, seeds fixas)', () => {
-  it(`nenhum personagem passa de 2,5x a media em ${SEEDS} partidas`, async () => {
+  it(`todo personagem fica entre 0,45x e 2,5x a media em ${SEEDS} partidas`, async () => {
     await initPhysics();
     const wins = new Map<CharacterId, number>();
     const seen = new Map<CharacterId, number>();
@@ -46,6 +48,9 @@ describe('vitorias por personagem (RACE INTERN, 7 bots, seeds fixas)', () => {
     const mean = rate.reduce((a, [, r]) => a + r, 0) / rate.length;
     const ratio = Object.fromEntries(rate.map(([c, r]) => [c, +(r / mean).toFixed(2)]));
     console.log('vitorias / media:', JSON.stringify(ratio));
-    for (const [c, x] of Object.entries(ratio)) expect(x, c).toBeLessThanOrEqual(MAX_RATIO);
+    for (const [c, x] of Object.entries(ratio)) {
+      expect(x, c).toBeLessThanOrEqual(MAX_RATIO);
+      expect(x, c).toBeGreaterThanOrEqual(MIN_RATIO);
+    }
   }, 240_000);
 });

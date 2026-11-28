@@ -85,7 +85,7 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
   aurelio: {
     passive: [],
     supreme: [],
-    // "Precisa de +1,5 s de estabilidade na chegada."
+    // "Precisa de +0,25 s de estabilidade na chegada."
     deficiency: [m('aurelio').finishHoldExtraSeconds],
   },
   rafael: {
