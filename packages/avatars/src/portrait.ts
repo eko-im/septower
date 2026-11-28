@@ -1,0 +1,81 @@
+// Retrato do bonequinho em SVG (texto puro, sem DOM nem Babylon): o celular mostra no card de escolha.
+// Mesmo spec do 3D (spec.ts): cor, cabelo e acessorios batem com o boneco da arena.
+import type { CharacterId } from '@septower/shared/view';
+import { AVATARS, TOY_SKIN, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
+
+const HEAD = { cx: 50, cy: 42, r: 25 };
+
+function hairSvg(style: HairStyle, c: string): string {
+  const { cx, cy, r } = HEAD;
+  // Touca: meio circulo no alto da cabeca.
+  let out = `<path d="M${cx - r - 1} ${cy - 2} A${r + 1} ${r + 1} 0 0 1 ${cx + r + 1} ${cy - 2} Q${cx} ${cy - 14} ${cx - r - 1} ${cy - 2}Z" fill="${c}"/>`;
+  if (style === 'bun') out += `<circle cx="${cx}" cy="${cy - r - 4}" r="8" fill="${c}"/>`;
+  if (style === 'spiky') for (let i = 0; i < 5; i++) { const x = cx - 18 + i * 9; out += `<path d="M${x - 5} ${cy - r + 8} L${x} ${cy - r - 8} L${x + 5} ${cy - r + 8}Z" fill="${c}"/>`; }
+  if (style === 'swoop') out += `<path d="M${cx - 10} ${cy - r + 2} Q${cx + 22} ${cy - r - 4} ${cx + 24} ${cy - 6} Q${cx + 8} ${cy - 16} ${cx - 10} ${cy - r + 2}Z" fill="${c}"/>`;
+  if (style === 'curly') for (let i = 0; i < 6; i++) out += `<circle cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
+  if (style === 'slick') out += `<path d="M${cx - r} ${cy - 8} Q${cx - 6} ${cy - r - 8} ${cx + 12} ${cy - r + 2}" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  return out;
+}
+
+function faceSvg(hideEyes: boolean): string {
+  const { cx, cy } = HEAD;
+  let out = '';
+  if (!hideEyes) for (const s of [-1, 1]) out += `<ellipse cx="${cx + s * 9}" cy="${cy + 1}" rx="3.6" ry="4.4" fill="#1a1420"/><circle cx="${cx + s * 9 + 1.3}" cy="${cy - 1}" r="1.2" fill="#fff"/>`;
+  for (const s of [-1, 1]) out += `<ellipse cx="${cx + s * 15}" cy="${cy + 8}" rx="4" ry="2.4" fill="#ff8fa0" opacity="0.8"/>`;
+  out += `<path d="M${cx - 4} ${cy + 9} Q${cx} ${cy + 13} ${cx + 4} ${cy + 9}" stroke="#5a2630" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  return out;
+}
+
+/** Desenho de cada acessorio no retrato. Switch exaustivo: PropId novo sem desenho quebra o tsc. */
+function propSvg(id: PropId, s: AvatarSpec): string {
+  const { cx, cy, r } = HEAD;
+  switch (id) {
+    case 'suit': return `<path d="M44 70 L50 84 L56 70Z" fill="#f4f1ea"/><path d="M48.5 72 L51.5 72 L52 84 L48 84Z" fill="${s.accent}"/>`;
+    case 'kpi-aura': return `<circle cx="50" cy="56" r="44" fill="none" stroke="${s.glow}" stroke-width="2.5" opacity="0.9"/><rect x="74" y="10" width="4" height="7" fill="${s.glow}"/><rect x="80" y="6" width="4" height="11" fill="${s.glow}"/><rect x="86" y="2" width="4" height="15" fill="${s.glow}"/>`;
+    case 'espresso': return `<rect x="76" y="76" width="10" height="9" rx="2" fill="#fbfbf7"/><ellipse cx="81" cy="86" rx="8" ry="2" fill="#fbfbf7"/><path d="M79 73 q2 -3 0 -6 M83 73 q2 -3 0 -6" stroke="#bbb" stroke-width="1" fill="none"/>`;
+    case 'headset-left': return `<path d="M${cx - r - 2} ${cy} A${r + 2} ${r + 2} 0 0 1 ${cx + r + 2} ${cy}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx - r - 6}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/><path d="M${cx - r - 2} ${cy + 6} Q${cx - 16} ${cy + 16} ${cx - 7} ${cy + 12}" stroke="#2a2f3a" stroke-width="1.6" fill="none"/><circle cx="${cx - 7}" cy="${cy + 12}" r="1.8" fill="${s.glow}"/>`;
+    case 'headset-right': return `<path d="M${cx - r - 4} ${cy - 4} A${r + 4} ${r + 4} 0 0 1 ${cx + r + 4} ${cy - 4}" stroke="#2a2f3a" stroke-width="3" fill="none"/><rect x="${cx + r - 1}" y="${cy - 6}" width="7" height="13" rx="3" fill="${s.accent}"/>`;
+    case 'holo-tablet': return `<rect x="8" y="64" width="22" height="16" rx="2" fill="${s.glow}" opacity="0.75" transform="rotate(-12 19 72)"/><path d="M12 74 l4 -4 4 3 5 -6" stroke="#fff" stroke-width="1.2" fill="none" transform="rotate(-12 19 72)"/>`;
+    case 'hud-visor': return `<rect x="${cx - 20}" y="${cy - 4}" width="40" height="9" rx="4" fill="${s.glow}"/><rect x="${cx - 21}" y="${cy - 6}" width="42" height="2.5" fill="#2b3238"/>`;
+    case 'drone-anima': return `<circle cx="14" cy="16" r="5" fill="#c9d2dc"/><circle cx="14" cy="16" r="8" fill="none" stroke="#c58bff" stroke-width="1.6"/>`;
+    case 'drone-forge': return `<circle cx="86" cy="22" r="5" fill="#c9d2dc"/><circle cx="86" cy="22" r="8" fill="none" stroke="#ff9a3c" stroke-width="1.6"/>`;
+    case 'drone-advisor': return `<circle cx="50" cy="6" r="4.5" fill="#c9d2dc"/><circle cx="50" cy="6" r="7" fill="none" stroke="#5fd8ff" stroke-width="1.6"/>`;
+    case 'half-blazer': return `<path d="M26 100 L28 72 Q38 66 50 68 L50 100Z" fill="#2d3a5c"/><path d="M44 69 L50 82 L46 69Z" fill="#22304f"/>`;
+    case 'architect-helmet': return `<path d="M${cx} ${cy - r - 2} A${r + 2} ${r + 2} 0 0 1 ${cx + r + 2} ${cy - 6} L${cx + r + 8} ${cy - 4} L${cx} ${cy - 8}Z" fill="${s.accent}"/><rect x="${cx + 8}" y="${cy - r - 1}" width="3" height="16" fill="#fff" transform="rotate(30 ${cx + 9} ${cy - r + 7})"/>`;
+    case 'turtleneck': return `<rect x="40" y="64" width="20" height="8" rx="3" fill="#18181c"/>`;
+    case 'neon-ruler': return `<g transform="rotate(25 82 74)"><rect x="79" y="54" width="6" height="40" fill="${s.glow}"/>${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="79" y="${57 + i * 6}" width="3" height="1" fill="#1a1406"/>`).join('')}</g>`;
+    case 'rgb-glasses': return `<circle cx="${cx - 9}" cy="${cy + 1}" r="6.5" fill="none" stroke="#ff3048" stroke-width="2.2"/><circle cx="${cx + 9}" cy="${cy + 1}" r="6.5" fill="none" stroke="#3060ff" stroke-width="2.2"/><rect x="${cx - 3}" y="${cy}" width="6" height="2" fill="#30ff70"/>`;
+    case 'hoverboard': return `<rect x="16" y="93" width="68" height="6" rx="3" fill="#262a33"/><rect x="22" y="98" width="56" height="2" fill="${s.glow}"/>`;
+    case 'silicon-armor': return `<rect x="34" y="70" width="32" height="20" rx="4" fill="#8a97a8"/><ellipse cx="28" cy="72" rx="9" ry="6" fill="#9aa7b8"/><ellipse cx="72" cy="72" rx="9" ry="6" fill="#9aa7b8"/><rect x="40" y="78" width="20" height="1.6" fill="${s.glow}"/><rect x="42" y="83" width="16" height="1.6" fill="${s.glow}"/>`;
+    case 'pg-shield': return `<circle cx="16" cy="80" r="14" fill="#336791"/><circle cx="16" cy="80" r="10" fill="none" stroke="#f2f5f8" stroke-width="2"/><text x="16" y="84" font-size="10" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#f2f5f8">PG</text>`;
+    case 'hammer': return `<rect x="82" y="62" width="3.5" height="34" fill="#7a5230"/><rect x="74" y="56" width="20" height="10" rx="1.5" fill="#b8c2cc"/>`;
+    case 'utility-belt': return `<rect x="31" y="86" width="38" height="5" fill="#5a3e22"/><rect x="47" y="85" width="6" height="7" fill="#e0b040"/><rect x="33" y="88" width="6" height="7" fill="#6e5232"/><rect x="61" y="88" width="6" height="7" fill="#6e5232"/>`;
+    case 'angular-badge': return `<path d="M38 72 l6 -2 6 2 -1 9 -5 3 -5 -3Z" fill="#dd0031"/><path d="M44 73 l-3 7 h6Z" fill="#fff"/>`;
+    case 'sql-badge': return `<g fill="${s.glow}"><ellipse cx="60" cy="72" rx="5" ry="2"/><rect x="55" y="72" width="10" height="7"/><ellipse cx="60" cy="79" rx="5" ry="2"/></g><text x="60" y="78" font-size="4.5" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#0d3b37">SQL</text>`;
+    case 'holo-stopwatch': return `<circle cx="16" cy="72" r="10" fill="none" stroke="${s.glow}" stroke-width="2.2"/><rect x="15" y="58" width="2.5" height="4" fill="${s.glow}"/><path d="M16 72 L16 65 M16 72 L21 74" stroke="${s.glow}" stroke-width="1.6"/>`;
+    case 'aws-clipboard': return `<rect x="72" y="62" width="20" height="28" rx="2" fill="#5b4026"/><rect x="74" y="66" width="16" height="22" fill="#1f5fbf"/><rect x="78" y="60" width="8" height="4" fill="#ff9900"/><path d="M76 72 h12 M76 77 h9 M76 82 h11" stroke="#cfe6ff" stroke-width="1"/>`;
+    case 'cyber-magnifier': return `<rect x="80" y="76" width="4" height="18" rx="2" fill="#2a2a30" transform="rotate(-30 82 85)"/><circle cx="78" cy="68" r="10" fill="#7fe3ff" opacity="0.55" stroke="#c7d0da" stroke-width="3"/>`;
+    case 'reopened-stamp': return `<rect x="4" y="84" width="40" height="10" rx="1.5" fill="none" stroke="#d92b2b" stroke-width="1.6" transform="rotate(-8 24 89)"/><text x="24" y="92" font-size="6.5" font-family="sans-serif" font-weight="800" text-anchor="middle" fill="#d92b2b" transform="rotate(-8 24 89)">REOPENED</text>`;
+    default: {
+      const never: never = id;
+      return never;
+    }
+  }
+}
+
+/** SVG 100x100 do personagem. So constantes do codigo entram no texto (nada vem do usuario). */
+export function portraitSvg(id: CharacterId): string {
+  const s = AVATARS[id];
+  const w = 18 * s.build.width;
+  const body = `<path d="M${50 - w} 100 L${50 - w} 78 Q50 62 ${50 + w} 78 L${50 + w} 100Z" fill="${s.top}"/>`;
+  const head = `<circle cx="${HEAD.cx}" cy="${HEAD.cy}" r="${HEAD.r}" fill="${TOY_SKIN}"/>`;
+  const front = s.props.map((p) => propSvg(p, s)).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" data-character="${id}">`
+    + `<circle cx="50" cy="50" r="50" fill="${s.accent}" opacity="0.28"/>`
+    + body + head + hairSvg(s.hairStyle, s.hair) + faceSvg(s.props.includes('hud-visor')) + front + '</svg>';
+}
+
+/** data: URL para <img src>. */
+export function portraitUrl(id: CharacterId): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(portraitSvg(id))}`;
+}
