@@ -115,8 +115,44 @@ async function scene(name, query) {
   return stats;
 }
 
+/**
+ * Primeira tela (#33, E1 da auditoria r5): o nome do jogo no topo e maior que o codigo da sala, e o palco livre:
+ * cada pedestal e cada boneco dentro da tela e fora dos paineis. Sem isso a pessoa que chega nao ve o que e o jogo.
+ */
+const landing = () => page.evaluate(() => {
+  const logo = document.querySelector('.lobby .logo');
+  const code = document.querySelector('.lobby .code');
+  const fs = (e) => (e ? parseFloat(getComputedStyle(e).fontSize) : 0);
+  const covers = [...document.querySelectorAll('.lobby .panel, .lobby .howto, .lobby .brand')].map((e) => e.getBoundingClientRect());
+  const r = logo?.getBoundingClientRect();
+  const title = !!logo && logo.textContent === 'SEPTOWER' && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight / 3 && fs(logo) > fs(code);
+  const pts = [];
+  // Boneco: 3,7 m a direita do pedestal (packages/avatars STAND), cabeca ~2,5 m acima do chao (y = -1).
+  for (let i = 0; i < 7; i++) for (const [x, y] of [[0, 0], [3.7, 1.5], [3.7, -0.5]]) { const p = window.__arena.project(i, x, y); if (p.visible) pts.push({ i, x, y, sx: p.x, sy: p.y }); }
+  const bad = pts.filter((p) => p.sx < 8 || p.sx > innerWidth - 8 || p.sy < 0 || p.sy > innerHeight - 4 || covers.some((c) => p.sx >= c.left && p.sx <= c.right && p.sy >= c.top && p.sy <= c.bottom));
+  return { title, logoPx: fs(logo), codePx: fs(code), points: pts.length, bad, cubes: window.__arena.stats().cubes };
+});
+/** Rotulo META fora de todo HUD de vaga. */
+const goalFree = () => page.evaluate(() => {
+  const g = document.querySelector('.hud .goal-label');
+  if (!g || g.hidden) return { shown: false, hits: [] };
+  const a = g.getBoundingClientRect();
+  const hits = [...document.querySelectorAll('.hud .seat:not([hidden])')].map((e, i) => ({ i, r: e.getBoundingClientRect() })).filter(({ r }) => r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top).map(({ i }) => i);
+  return { shown: true, hits };
+});
+const checkLanding = (tag, l) => {
+  if (!l.title) failures.push(`${tag}: titulo SEPTOWER ausente, fora do topo ou menor que o codigo da sala (${l.logoPx} px vs ${l.codePx} px)`);
+  if (l.points < 21) failures.push(`${tag}: palco com ${l.points} de 21 pontos projetados`);
+  if (l.bad.length) failures.push(`${tag}: palco cortado ou coberto em ${JSON.stringify(l.bad.slice(0, 4))}`);
+  if (l.cubes < 30) failures.push(`${tag}: torre demo com ${l.cubes} cubos (< 30)`);
+};
+
 await scene('lobby', 'demo=lobby');
+report.landing = { '1080p': await landing() };
+checkLanding('lobby', report.landing['1080p']);
 const match = await scene('match-7', 'demo=match');
+report.goalLabel = await goalFree();
+if (!report.goalLabel.shown || report.goalLabel.hits.length) failures.push(`match-7: rotulo META ausente ou em cima do HUD das vagas ${report.goalLabel.hits}`);
 if (match.cubes < 300) failures.push(`match-7: so ${match.cubes} cubos desenhados`);
 if (match.names !== 7) failures.push(`match-7: ${match.names} nomes no HUD, esperado 7`);
 // Sofa a 3 m (issue #33): cubo >= 24 px em 1080p. 720p (>= 16 px) e conferido abaixo.
@@ -143,6 +179,8 @@ const hd = await page.evaluate(() => {
 await page.goto(`${base}?engine=webgl&quality=low&freeze=1&demo=lobby`, { timeout: 120000 });
 await page.waitForFunction(() => window.__arena, null, { timeout: 120000 });
 await page.waitForTimeout(1000);
+report.landing['720p'] = await landing();
+checkLanding('lobby 720p', report.landing['720p']);
 hd.start = await page.evaluate(() => {
   const b = document.querySelector('.lobby button.big');
   if (!b || b.hidden) return null;
