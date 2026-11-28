@@ -857,7 +857,7 @@ export class Match {
       this.checkSurvival();
       return;
     }
-    const finishing: SeatState[] = [];
+    let finishing: SeatState[] | null = null;
     for (const seat of this.seats) {
       if (seat.finished || seat.eliminated) continue;
       const stable = seat.landed.every((b) => {
@@ -869,10 +869,10 @@ export class Match {
       const need = (this.mode.finishHoldSeconds + seat.mods.finishHoldExtraSeconds) * PHYSICS.tickHz;
       if (seat.finishTicks >= need) {
         seat.finished = true;
-        finishing.push(seat);
+        (finishing ??= []).push(seat);
       }
     }
-    if (finishing.length > 0) this.winner = this.raceTieBreak(finishing).index;
+    if (finishing) this.winner = this.raceTieBreak(finishing).index;
   }
 
   /**
