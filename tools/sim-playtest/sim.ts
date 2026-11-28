@@ -61,8 +61,9 @@ export interface SimResult {
   comebacks: number;
   /** Hit dark no lider seguido de troca de lider em ate 5 s. */
   leadChangingHits: number;
-  /** Latencia so dos passos confirmados (TV mostrou o deslocamento). `expired`: sem confirmacao em 500 ms ou peca trocou (parede, colisao, pouso), fora do p99. */
-  latencyMs: { n: number; expired: number; p50: number; p99: number };
+  /** Latencia so dos passos confirmados (TV mostrou o deslocamento). `expired`: sem confirmacao em 500 ms ou peca trocou (parede, colisao, pouso), fora do p99.
+   *  `locked`: passo dado com a vaga travada na TV (lockedTicks ou status-modal); o jogo descarta o comando por regra, fora do p99. */
+  latencyMs: { n: number; expired: number; locked: number; p50: number; p99: number };
   tickP99Ms: number;
   /** p50, max e amostras do tick no servidor (janela do server.stats). */
   tick: { p50: number; max: number; samples: number };
@@ -122,6 +123,38 @@ export class Tv {
   active(seat: number): BodySnapshot | null {
     const id = this.flying.get(seat)?.at(-1);
     return id === undefined ? null : (this.snap?.seats[seat]?.bodies.find((b) => b.id === id) ?? null);
+  }
+}
+
+/** Vaga travada na TV: o jogo descarta mover/girar (sim.ts apply). */
+const lockedOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && (s.lockedTicks > 0 || s.effects.some((f) => f.id === 'status-modal'));
+
+/**
+ * Latencia de passo: toque de mover -> primeiro snapshot da TV com a peca deslocada.
+ * Um toque dado com a vaga travada e descartado pelo servidor; o deslocamento que a TV mostra
+ * depois e de um toque seguinte. Sem esta regra, a trava inteira (ate 500 ms) entrava como latencia
+ * (medido: todo passo > 60 ms no p99 era um toque travado confirmado pelo toque seguinte).
+ */
+export class LatencyMeter {
+  readonly samples: number[] = [];
+  expired = 0;
+  locked = 0;
+  private readonly pending: { seat: number; id: number; x0: number; z0: number; t0: number }[] = [];
+  constructor(private readonly tv: Tv, private readonly windowMs = 500) {}
+  sent(seat: number, id: number, x0: number, z0: number, t0: number): void {
+    if (lockedOnTv(this.tv.snap?.seats[seat])) { this.locked++; return; }
+    this.pending.push({ seat, id, x0, z0, t0 });
+  }
+  /** Chamar depois de `tv.update` a cada snapshot. */
+  onSnapshot(now: number): void {
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const pe = this.pending[i]!;
+      const a = this.tv.active(pe.seat);
+      if (!a || a.id !== pe.id || now - pe.t0 > this.windowMs) { this.expired++; this.pending.splice(i, 1); continue; }
+      if (Math.abs(a.pos.x - pe.x0) > 0.25 || Math.abs(a.pos.z - pe.z0) > 0.25) { this.samples.push(now - pe.t0); this.pending.splice(i, 1); continue; }
+      // Trava chegou depois do toque e antes do deslocamento: o toque pode ter sido descartado.
+      if (lockedOnTv(this.tv.snap?.seats[pe.seat])) { this.locked++; this.pending.splice(i, 1); }
+    }
   }
 }
 
@@ -275,10 +308,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const chars = Array.from({ length: o.seats }, (_, i) => ROSTER[(off + i * 5) % ROSTER.length]!.id);
     const skills = skillMix(o.seats);
     const goal = o.devGoalHeight ?? MODES[o.mode].goalHeight;
-    // Latencia: comando de passo -> primeiro snapshot da TV com a peca deslocada.
-    const pending: { seat: number; id: number; x0: number; z0: number; t0: number }[] = [];
-    const lat: number[] = [];
-    let latExpired = 0;
+    const meter = new LatencyMeter(tv);
     for (let i = 0; i < o.seats; i++) {
       const c = new Client(port);
       clients.push(c);
@@ -289,7 +319,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       c.send({ t: 'ready', on: true });
       await c.waitFor('room', (m) => m.state.seats.some((s) => s?.name === `sim ${i + 1}` && s.ready));
       const person = new Person(c, tv, new Rng(rng.int(2 ** 31)), PROFILES[skills[i]!], o.difficulty, goal, !!o.noCast,
-        (seat, id, x0, z0) => pending.push({ seat, id, x0, z0, t0: performance.now() }));
+        (seat, id, x0, z0) => meter.sent(seat, id, x0, z0, performance.now()));
       c.onMsg = (m) => { if (m.t === 'error') errors[m.code] = (errors[m.code] ?? 0) + 1; if (m.t === 'self') person.onSelf(m.seat); };
       people.push(person);
     }
@@ -315,13 +345,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       tv.update(snap);
       snapshots++;
       if (t0Tick.v < 0) t0Tick.v = snap.tick;
-      const now = performance.now();
-      for (let i = pending.length - 1; i >= 0; i--) {
-        const pe = pending[i]!;
-        const a = tv.active(pe.seat);
-        if (!a || a.id !== pe.id || now - pe.t0 > 500) { latExpired++; pending.splice(i, 1); continue; }
-        if (Math.abs(a.pos.x - pe.x0) > 0.25 || Math.abs(a.pos.z - pe.z0) > 0.25) { lat.push(now - pe.t0); pending.splice(i, 1); }
-      }
+      meter.onSnapshot(performance.now());
       const span = prev ? snap.tick - prev.tick : 4;
       for (const e of snap.events) {
         if (e.type === 'cast') seatOf(e.from).cast++;
@@ -387,7 +411,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       raceFinishS: raceFinishTick === null ? null : +((raceFinishTick - t0Tick.v) / HZ).toFixed(1),
       winner, winnerCharacter: winner === null ? null : (snap?.seats[winner]?.character ?? null),
       seats, leadChanges, comebacks, leadChangingHits,
-      latencyMs: { n: lat.length, expired: latExpired, p50: q(lat, 0.5), p99: q(lat, 0.99) },
+      latencyMs: { n: meter.samples.length, expired: meter.expired, locked: meter.locked, p50: q(meter.samples, 0.5), p99: q(meter.samples, 0.99) },
       tickP99Ms: +st.tickP99Ms.toFixed(3), tick: { p50: +st.tickP50Ms.toFixed(3), max: +st.tickMaxMs.toFixed(1), samples: st.tickSamples }, errors, exceptions, snapshots,
     };
   } finally {

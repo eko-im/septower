@@ -55,6 +55,8 @@ export function runKpis(r: SimResult): Kpi[] {
     // Consultivo: host carregado (CI, matriz em paralelo) estoura o p99 sem defeito no jogo. Gate de perf e o staff-perf.test.
     // Cobertura da latencia: p50/p99 acima valem so para os passos confirmados; parede e colisao tambem expiram.
     { id: 'latencyConfirmedPct', value: r.latencyMs.n + (r.latencyMs.expired ?? 0) ? +(100 * r.latencyMs.n / (r.latencyMs.n + (r.latencyMs.expired ?? 0))).toFixed(1) : null, target: 'sem meta', verdict: 'info' },
+    // Toques dados com a vaga travada (trava, status-modal): o jogo descarta por regra, nao e latencia.
+    { id: 'latencyLockedTaps', value: r.latencyMs.locked ?? 0, target: 'sem meta', verdict: 'info' },
     { id: 'tickP99Ms', value: r.tickP99Ms, target: `< ${tickBar.toFixed(2)} ms (consultivo)`, verdict: r.tickP99Ms < tickBar ? 'pass' : 'warn' },
     { id: 'errors', value: errs, target: '0', verdict: errs === 0 ? 'pass' : 'fail' },
   ];
