@@ -20,8 +20,10 @@ const pwPath = process.env.PLAYWRIGHT;
 const pw = pwPath ? await import(pathToFileURL(pwPath).href) : await import('playwright' as string);
 const { chromium, devices } = pw.chromium ? pw : pw.default;
 
-/** Meta de altura (m) via SEPTOWER_DEV_GOAL_HEIGHT: a partida acaba em ~30 s em vez de minutos. */
-const GOAL = Number(process.env.E2E_GOAL ?? 8);
+/** Meta da RACE: a de verdade (12 m, rules.ts). E2E_GOAL troca via SEPTOWER_DEV_GOAL_HEIGHT, so para depurar. */
+const GOAL = Number(process.env.E2E_GOAL ?? 12);
+/** Quem vai lancar para de SOLTAR a esta distancia da meta ate lancar (a magia pede 8 pousos). */
+const HOLD_BACK_M = 6;
 /** Teto de cada espera por estado. Passou disso, e falha (nunca "segue assim mesmo"). */
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 60_000);
 const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 240_000);
@@ -40,7 +42,7 @@ const check = (ok: boolean, what: string) => { if (!ok) failures.push(what); log
 // ---- servidor real, processo separado ----
 const server = spawn(join(root, 'node_modules/.bin/tsx'), [join(root, 'apps/server/src/main.ts')], {
   cwd: root,
-  env: { ...process.env, PORT: '0', HOST: '127.0.0.1', PUBLIC_URL: 'http://127.0.0.1', SEPTOWER_DEV_GOAL_HEIGHT: String(GOAL) },
+  env: { ...process.env, PORT: '0', HOST: '127.0.0.1', PUBLIC_URL: 'http://127.0.0.1', ...(process.env.E2E_GOAL ? { SEPTOWER_DEV_GOAL_HEIGHT: process.env.E2E_GOAL } : {}) },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -208,7 +210,8 @@ try {
   // quem passou da meta para de jogar e segura a torre (a vitoria pede 3 s parada acima da meta).
   const over = () => roomOf(arena)?.phase === 'results';
   const cast = { light: false, dark: false };
-  const moves = ['left', 'right', null] as const;
+  // Desvio da peca, em toques de lado: espalha as pecas pelas 4 colunas do pedestal em vez de empilhar no meio.
+  const moves = [0, -2, 2, -1, 1] as const;
   async function tap(page: any, selector: string): Promise<void> {
     const box = await page.locator(selector).boundingBox({ timeout: WAIT_MS });
     if (!box) throw new Error(`${selector} sem caixa na tela`);
@@ -220,26 +223,40 @@ try {
     const me = matchOf.get(p.character)!;
     const caster = p.character === LIGHT || p.character === DARK;
     let drops = 0;
+    // A partida pode acabar entre a leitura do estado e o toque: o botao some com a tela de resultado.
+    const press = (sel: string) => Promise.race([
+      p.page.click(sel).then(() => true),
+      p.page.waitForSelector('#s-results:not([hidden])', { timeout: WAIT_MS }).then(() => false),
+    ]);
     while (!over()) {
       const self = selfOf(p);
       const tick = lastOf(arena.msgs, 'snapshot')?.snap.tick ?? 0;
       if (self && self.magic.charge >= 1 && p.character === LIGHT && !cast.light) {
-        await p.page.click('#magic-light:not(:disabled)');
+        if (!(await press('#magic-light:not(:disabled)'))) break;
         cast.light = true;
         log(`${p.name}: magia light`);
       }
       if (self && self.magic.charge >= 1 && p.character === DARK && !cast.dark) {
         const mark = arena.msgs.length;
-        await p.page.click('#magic-dark:not(:disabled)');
-        // A lista do seletor e refeita a cada snapshot (~30/s), entao o botao nunca fica "estavel" para o
-        // click do Playwright. Toque de verdade: mouse no centro do botao, como um dedo (hit test do navegador).
-        await tap(p.page, `#picker-list button[data-target="${matchOf.get(TARGET)}"]`);
-        await until(arena, 'cast dark', () => events(arena, mark).some((e) => e.type === 'cast' && e.side === 'dark' && e.from === me));
+        const sent = () => events(arena, mark).some((e) => e.type === 'cast' && e.side === 'dark' && e.from === me);
+        // A lista do seletor e refeita a cada snapshot (~30/s): o botao nunca fica "estavel" para o click do
+        // Playwright e pode sumir entre achar e medir. Toque de verdade (mouse no centro, hit test do navegador),
+        // repetido ate a arena ver o cast; no maximo 10 tentativas.
+        for (let tries = 0; !sent(); tries++) {
+          if (tries === 10) throw new Error(`${p.name}: magia dark nao saiu em 10 toques`);
+          if (over()) break;
+          if (await p.page.locator('#picker').isHidden() && !(await press('#magic-dark:not(:disabled)'))) break;
+          await tap(p.page, `#picker-list button[data-target="${matchOf.get(TARGET)}"]`).catch(() => undefined);
+          await until(arena, 'cast dark', sent, 3_000).catch(() => undefined);
+        }
+        if (!sent()) break;
         cast.dark = true;
         log(`${p.name}: magia dark em ${TARGET}`);
       }
       const locked = self && (self.lockedTicks > 0 || self.effects.some((e) => e.id === 'cors' || e.id === 'status-modal'));
-      if (!self || self.height >= GOAL || self.finished || locked) {
+      // Quem ainda vai lancar nao corre para a meta: perto dela, so a queda normal (sem SOLTAR) ate lancar.
+      const holdBack = caster && self && self.height >= GOAL - HOLD_BACK_M && !(p.character === LIGHT ? cast.light : cast.dark);
+      if (!self || self.height >= GOAL || self.finished || locked || holdBack) {
         // Nada a fazer agora: espera a proxima mensagem de estado desta vaga.
         const n = p.msgs.length;
         await until(p, 'estado novo', (m) => m.length > n, WAIT_MS).catch(() => undefined);
@@ -248,14 +265,11 @@ try {
       // Ritmo: quem nao lanca espera 2 s de jogo (ticks do servidor) entre pecas.
       if (!caster) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
       if (over()) break;
-      const mv = moves[drops % 3];
-      // A partida pode acabar entre a leitura do estado e o toque: o botao some com a tela de resultado.
-      const press = (sel: string) => Promise.race([
-        p.page.click(sel).then(() => true),
-        p.page.waitForSelector('#s-results:not([hidden])', { timeout: WAIT_MS }).then(() => false),
-      ]);
+      const mv = moves[drops % moves.length]!;
       if (drops % 2 === 1 && !(await press('#pad-act button[data-action="rotZn"]'))) break;
-      if (mv && !(await press(`#pad-move button[data-action="${mv}"]`))) break;
+      let moved = true;
+      for (let k = 0; k < Math.abs(mv) && moved; k++) moved = await press(`#pad-move button[data-action="${mv < 0 ? 'left' : 'right'}"]`);
+      if (!moved) break;
       const mark = arena.msgs.length;
       if (!(await press('#pad-act button[data-action="hard"]'))) break;
       drops++;
