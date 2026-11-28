@@ -4,7 +4,8 @@ import WebSocket from 'ws';
 
 const base = (process.argv[2] ?? 'http://127.0.0.1:8080').replace(/\/+$/, '');
 const fail = (m) => { console.error(`smoke FAIL: ${m}`); process.exit(1); };
-setTimeout(() => fail('timeout 20 s'), 20_000).unref();
+// Sem unref: se os sockets fecham antes do snapshot, o timeout ainda segura o processo e falha.
+setTimeout(() => fail('timeout 20 s'), 20_000);
 
 const h = await fetch(`${base}/healthz`).catch((e) => fail(`healthz: ${e.message}`));
 if (h.status !== 200) fail(`healthz status ${h.status}`);
