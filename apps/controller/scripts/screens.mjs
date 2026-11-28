@@ -139,6 +139,8 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   const s = await play('play', { onCmd: (cmd) => { if (cmd.t === 'soft') soft.emit(cmd.on ? 'on' : 'off'); } });
   check(await s.page.locator('#status .piece').count() === 4, 'play: fila de 3 + 1 hold');
   check(await s.page.locator('[data-action=forward]').count() === 0, 'play: 2.5D sem frente/tras');
+  // Regras fixas do Suleiman (traitChips): sem este laco em main.ts o controle nao mostra nenhuma.
+  for (const id of ['lowMassMul', 'fallSpeedMul']) check(await visible(s.page, `[data-trait="${id}"]`), `play: regra fixa ${id} visivel`);
   await s.shot('3-play-portrait.png');
   const before = s.sent.filter((m) => m.t === 'cmd').length;
   const box = await s.page.locator('[data-action=left]').boundingBox();

@@ -63,6 +63,8 @@ button:disabled { opacity: 0.35; }
 .status .piece { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 0.2em; border-radius: 0.3em; background: var(--btn); }
 .status .lock { color: var(--warn); font-weight: 700; }
 .status .fx { font-size: 0.75rem; padding: 0.1em 0.4em; border-radius: 1em; background: var(--btn-on); }
+/* Regra fixa do personagem (traitChips): contorno em vez de fundo, para nao parecer efeito ativo. */
+.status .fx.trait { background: transparent; border: 1px solid var(--btn-on); color: var(--dim); }
 .pad { display: grid; gap: 0.4rem; grid-auto-rows: 1fr; }
 .pad-move { grid-area: move; grid-template-columns: repeat(2, 1fr); }
 .pad-act { grid-area: act; grid-template-columns: repeat(3, 1fr); }

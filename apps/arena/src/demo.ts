@@ -2,7 +2,7 @@
 // A fixture tem 7 vagas com todos os efeitos e eventos, mas torres de 1 ou 2 corpos. Para medir o pior caso
 // (7 torres de 12 m) `towerize` poe uma pilha sintetica embaixo dos corpos da fixture, sem tocar nos outros campos.
 import type { ResultRow, RoomState } from '@septower/shared/net';
-import type { BodyShape, BodySnapshot, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
+import type { BodyShape, BodySnapshot, CharacterId, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
 import fixtureJson from '@septower/shared/fixtures/snapshot-7.json';
 import { PIECE_CELLS } from './shared.js';
 
@@ -20,6 +20,20 @@ const BANDS: readonly (readonly [PieceKind, number, number][])[] = [
 /** Formas da fixture (o servidor mandaria em `shapes`): celulas de PIECE_CELLS pelo tipo. */
 export function shapesOf(snap: MatchSnapshot): BodyShape[] {
   return snap.seats.flatMap((s) => s.bodies.map((b) => ({ id: b.id, kind: b.kind, cells: PIECE_CELLS[b.kind] })));
+}
+
+/**
+ * Em ?demo=magic, alem dos eventos da fixture: 2 supremos light sem flag (solda da Lauma, ROLLBACK do Samuel),
+ * para a cena mostrar o desenho de cues.ts. Mesma forma de evento que o sim manda.
+ */
+export function cueEvents(fixture: MatchSnapshot): GameEvent[] {
+  const at = (c: CharacterId) => fixture.seats.find((s) => s.character === c)?.index;
+  const out: GameEvent[] = [];
+  for (const c of ['lauma', 'samuel'] as const) {
+    const i = at(c);
+    if (i !== undefined) out.push({ tick: fixture.tick + 4, type: 'cast', from: i, side: 'light', character: c });
+  }
+  return out;
 }
 
 export interface DemoMatch {
@@ -51,6 +65,7 @@ export function towerize(fixture: MatchSnapshot = FIXTURE, height = 12): DemoMat
     const top = all.length ? Math.max(...all.map((b) => b.pos.y)) + 1 : 0;
     return { seat, bodies: all, active, top };
   });
+  const extra = cueEvents(fixture);
   return {
     shapes,
     snapshot(tick: number, withEvents: boolean): MatchSnapshot {
@@ -59,7 +74,7 @@ export function towerize(fixture: MatchSnapshot = FIXTURE, height = 12): DemoMat
         const moving: BodySnapshot = { ...active, pos: { ...active.pos, y: top + 6 - fall * 2 } };
         return { ...seat, height: top, bodies: [...bodies, moving] };
       });
-      return { tick, winner: fixture.winner, seats, events: withEvents ? fixture.events : [] };
+      return { tick, winner: fixture.winner, seats, events: withEvents ? [...fixture.events, ...extra] : [] };
     },
   };
 }

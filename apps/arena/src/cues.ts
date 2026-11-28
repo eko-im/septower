@@ -1,0 +1,179 @@
+// Desenho dos efeitos que nao ligam flag no snapshot: supremos de evento (cast/hit), teleporte (`snap`),
+// solda, peca forcada e penalidade. Puro (sem Babylon): le snapshots e eventos, devolve texto e ids de corpo.
+// O sim nao manda estes estados; aqui so se espelha o que os eventos e os corpos do snapshot ja provam.
+import { effectBase, type BodySnapshot, type CharacterId, type MatchSnapshot, type SeatSnapshot } from '@septower/shared/view';
+import { resolveModifiers, SUPREME } from './shared.js';
+
+/**
+ * Texto do supremo que nao liga flag (a metade com flag ja tem selo em effectVisual). null = a metade
+ * liga flag, ou nao existe. Light aparece em quem lancou; dark em quem levou (so `hit`, nao `blocked`).
+ */
+export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dark: string | null }>> = {
+  suleiman: { light: null, dark: 'Pivot: vem MEGA6' },
+  lauma: { light: `Daily: ${SUPREME.lauma.weldCount} blocos soldados`, dark: null },
+  emilson: { light: 'Swarm: bloco endireitado', dark: null },
+  frederico: { light: 'Criterio: vem viga I', dark: 'NFR: vem 2x2x2' },
+  pablo: { light: `Auto-Layout: ${SUPREME.pablo.realignCount} realinhados`, dark: null },
+  fernando: { light: null, dark: 'z-index: topo empurrado' },
+  samuel: { light: `ROLLBACK: -${SUPREME.samuel.rollbackSeconds} s`, dark: 'GC: congelado' },
+  nelcael: { light: null, dark: null },
+  rogerio: { light: null, dark: null },
+  aurelio: { light: null, dark: null },
+};
+
+/** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
+export const CUE_MS = 2200;
+export const FLASH_MS = 600;
+
+interface SeatTrack {
+  seen: Set<number>;
+  activeId: number | null;
+  /** Rogerio: pecas que ainda vao nascer com queda mais rapida. */
+  penaltyLeft: number;
+  penalizedId: number | null;
+  penaltyMul: number;
+  /** Nelcael: peca ativa e a acoplada de 6 cubos. */
+  coupledId: number | null;
+  /** Supremo que troca a proxima peca (sim.ts forcedNext vence megaPieceEvery): essa peca nao e a acoplada. */
+  forced: boolean;
+  texts: { text: string; until: number }[];
+}
+
+/** Ultimo corpo que nao e a ponte do Nelcael: a peca ativa (sim.ts bodiesOf: pousados + ativo + ponte). */
+function activeOf(seat: SeatSnapshot, bridges: ReadonlySet<number>): BodySnapshot | null {
+  for (let i = seat.bodies.length - 1; i >= 0; i--) if (!bridges.has(seat.bodies[i]!.id)) return seat.bodies[i]!;
+  return null;
+}
+
+export class CueTracker {
+  private readonly seats: SeatTrack[] = [];
+  /** Corpos soldados pela Lauma (light). Saem quando o corpo some do snapshot. */
+  readonly welded = new Set<number>();
+  /** Corpo -> fim do brilho de teleporte (ROLLBACK, realinhar, endireitar, CLS). */
+  readonly flashUntil = new Map<number, number>();
+  private readonly bridges = new Set<number>();
+  /** Cena congelada (?freeze=1): o texto e o brilho nao expiram. */
+  holdMs: number | null = null;
+
+  reset(): void {
+    this.seats.length = 0;
+    this.welded.clear();
+    this.flashUntil.clear();
+    this.bridges.clear();
+  }
+
+  private track(i: number): SeatTrack {
+    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, texts: [] });
+  }
+
+  private say(i: number, text: string, now: number): void {
+    const t = this.track(i);
+    t.texts = t.texts.filter((x) => x.text !== text);
+    t.texts.push({ text, until: now + (this.holdMs ?? CUE_MS) });
+  }
+
+  push(snap: MatchSnapshot, now: number): void {
+    const flashFor = this.holdMs ?? FLASH_MS;
+    // Ponte do Nelcael: o efeito `bridge` vive enquanto o corpo vive, e sim.ts bodiesOf poe a ponte por ultimo.
+    // Assim a arena que entra no meio (snapshot sem o evento cast) tambem acha a ponte.
+    for (const seat of snap.seats) {
+      const last = seat.bodies[seat.bodies.length - 1];
+      if (last && seat.effects.some((x) => effectBase(x.id) === 'bridge')) this.bridges.add(last.id);
+    }
+    for (const [k, e] of snap.events.entries()) {
+      const who = e.character;
+      if (e.type === 'cast' && e.side === 'light' && who) {
+        const text = SPELL_CUE[who].light;
+        if (text) this.say(e.from, text, now);
+        if (who === 'frederico') this.track(e.from).forced = true;
+        const seat = snap.seats[e.from];
+        if (who === 'lauma' && seat) {
+          // Solda os ultimos pousados (sem a peca ativa), na ordem do sim (landed.slice(-weldCount)).
+          // Pecas que pousaram depois do cast, ainda antes deste snapshot, nao estavam na solda: tirar do fim.
+          const landed = seat.bodies.filter((b) => !this.bridges.has(b.id));
+          landed.pop();
+          const after = snap.events.slice(k + 1).filter((x) => x.type === 'land' && x.from === e.from).length;
+          landed.length = Math.max(0, landed.length - after);
+          for (const b of landed.slice(-SUPREME.lauma.weldCount)) this.welded.add(b.id);
+        }
+        if (who === 'nelcael' && seat) {
+          // A ponte nasce neste snapshot: e o ultimo corpo e ainda nao foi visto.
+          const last = seat.bodies[seat.bodies.length - 1];
+          if (last && !this.track(e.from).seen.has(last.id)) this.bridges.add(last.id);
+        }
+      } else if (e.type === 'hit' && e.to !== undefined && who) {
+        const text = SPELL_CUE[who].dark;
+        if (text) this.say(e.to, text, now);
+        if (who === 'suleiman' || who === 'frederico') this.track(e.to).forced = true;
+        const target = snap.seats[e.to];
+        // Fernando: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).
+        if (target?.character === 'fernando' && resolveModifiers('fernando').layoutShift > 0) {
+          const a = activeOf(target, this.bridges);
+          if (a?.snap) this.say(e.to, 'Layout Shift: peca pulou', now);
+        }
+      } else if (e.type === 'lost') {
+        const seat = snap.seats[e.from];
+        const m = resolveModifiers(seat?.character ?? null);
+        const n = m.lostBlockPenaltyPieces;
+        // shortcut: evento antes do nascimento no mesmo snapshot; se o sim nascer antes de perder no mesmo
+        // intervalo de 33 ms, a marca cai na peca seguinte. Mandar `penalized` no snapshot se isso pesar.
+        if (n > 0) { const t = this.track(e.from); t.penaltyLeft = n; t.penaltyMul = m.lostBlockPenaltyFallMul; }
+      }
+    }
+    for (const seat of snap.seats) {
+      const t = this.track(seat.index);
+      for (const b of seat.bodies) if (b.snap) this.flashUntil.set(b.id, now + flashFor);
+      const a = activeOf(seat, this.bridges);
+      if (a && !t.seen.has(a.id)) {
+        // Peca nova: nasceu agora (todo nascimento tem id novo).
+        t.activeId = a.id;
+        t.penalizedId = null;
+        if (t.penaltyLeft > 0) { t.penaltyLeft--; t.penalizedId = a.id; }
+        // shortcut: o Hold nasce a peca guardada sem gastar forcedNext; aqui o Hold gasta. Mandar `coupled` no snapshot se pesar.
+        const forced = t.forced;
+        t.forced = false;
+        const every = resolveModifiers(seat.character).megaPieceEvery;
+        t.coupledId = !forced && every > 0 && a.kind === 'MEGA6' ? a.id : null;
+      } else if (!a || a.id !== t.activeId) t.activeId = a?.id ?? null;
+      for (const b of seat.bodies) t.seen.add(b.id);
+    }
+    const alive = new Set<number>();
+    for (const seat of snap.seats) for (const b of seat.bodies) alive.add(b.id);
+    for (const id of this.welded) if (!alive.has(id)) this.welded.delete(id);
+    for (const [id, until] of this.flashUntil) if (!alive.has(id) || until < now) this.flashUntil.delete(id);
+  }
+
+  /** Textos da vaga agora (HUD). */
+  texts(seat: number, now: number): string[] {
+    const t = this.seats[seat];
+    if (!t) return [];
+    const out = t.texts.filter((x) => this.holdMs !== null || x.until > now).map((x) => x.text);
+    if (t.activeId !== null && t.activeId === t.penalizedId) {
+      out.push(`Caminho critico: queda +${Math.round((t.penaltyMul - 1) * 100)}%`);
+    }
+    if (t.activeId !== null && t.activeId === t.coupledId) out.push('Acoplada: MEGA6');
+    return out;
+  }
+
+  /**
+   * true enquanto algum brilho precisa de quadro novo. Tira os vencidos aqui (o fim da partida para os snapshots,
+   * entao push() nao limpa mais) e devolve true uma ultima vez para o quadro que apaga o brilho.
+   */
+  flashing(now: number): boolean {
+    let ended = false;
+    if (this.holdMs === null) for (const [id, until] of this.flashUntil) if (until <= now) { this.flashUntil.delete(id); ended = true; }
+    return ended || this.flashUntil.size > 0;
+  }
+
+  /** 0..1: brilho de teleporte do corpo agora. */
+  flash(id: number, now: number): number {
+    const until = this.flashUntil.get(id);
+    if (until === undefined) return 0;
+    if (this.holdMs !== null) return 1;
+    return Math.max(0, Math.min(1, (until - now) / FLASH_MS));
+  }
+}
+
+/** Segundos de espera na chegada para a vaga (Aurelio: Suite de Regressao soma ao modo). */
+export const finishHoldFor = (character: CharacterId | null, modeSeconds: number): number =>
+  modeSeconds + resolveModifiers(character).finishHoldExtraSeconds;

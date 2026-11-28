@@ -6,7 +6,7 @@ import { SnapshotBuffer, nlerpQuat, tickAlpha } from '../src/interp.js';
 import { GROUP_OF, InstanceBatch, KIND_COLOR, STRESS_COLOR, collectStress, collectTints, fillInstances, indexBodies, isJump } from '../src/instances.js';
 import { effectVisual } from '../src/look.js';
 import { react, wonNow, type JuiceSink } from '../src/juice.js';
-import { FIXTURE, shapesOf, towerize } from '../src/demo.js';
+import { cueEvents, FIXTURE, shapesOf, towerize } from '../src/demo.js';
 import { PHYSICS, PIECE_CELLS } from '../src/shared.js';
 
 const close = (a: number, b: number, eps = 1e-6) => expect(Math.abs(a - b)).toBeLessThan(eps);
@@ -243,6 +243,8 @@ describe('cena de medida', () => {
       expect(s.effects).toEqual(FIXTURE.seats[i]!.effects);
       expect(s.magic).toEqual(FIXTURE.seats[i]!.magic);
     }
-    expect(snap.events).toEqual(FIXTURE.events);
+    // Fixture + os 2 supremos light de cueEvents (lauma, samuel), na vaga certa.
+    expect(snap.events).toEqual([...FIXTURE.events, ...cueEvents(FIXTURE)]);
+    expect(cueEvents(FIXTURE).map((e) => `${e.character}@${e.from}`)).toEqual(['lauma@0', 'samuel@3']);
   });
 });

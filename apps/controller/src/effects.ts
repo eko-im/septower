@@ -3,6 +3,7 @@
 // Icones so do plano basico do Unicode (emoji falta em muito celular e no Chromium headless).
 import type { SelfSnapshot } from '@septower/shared/net';
 import { effectBase, type EffectBase, type EffectId } from '@septower/shared/view';
+import type { Modifiers } from '../../../packages/shared/src/roster.js';
 
 export interface EffectView {
   icon: string;
@@ -38,6 +39,39 @@ export function effectBaseView(base: EffectBase): EffectView {
 }
 
 export const effectView = (id: EffectId): EffectView => effectBaseView(effectBase(id));
+
+/** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
+export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra';
+
+export interface Trait {
+  id: TraitId;
+  icon: string;
+  text: string;
+}
+
+const pct = (mul: number): number => Math.round(Math.abs(mul - 1) * 100);
+const sec = (s: number): string => String(s).replace('.', ',');
+
+/**
+ * Etiquetas fixas a partir dos numeros que o sim le (roster.ts). Sem personagem ou modificador no padrao = nada.
+ * Os textos saem dos numeros: mudar o numero no elenco muda a etiqueta.
+ */
+export function traitChips(m: Modifiers): Trait[] {
+  const out: Trait[] = [];
+  if (m.fallSpeedMul !== 1) out.push({ id: 'fallSpeedMul', icon: '⇩', text: `pra ontem: queda +${pct(m.fallSpeedMul)}%` });
+  if (m.inputCooldownMul !== 1) out.push({ id: 'inputCooldownMul', icon: '»', text: `120 Hz: espera -${pct(m.inputCooldownMul)}%` });
+  if (m.lowMassMul !== 1) {
+    const where = m.lowMassBelowY < 0 ? 'na metade de baixo' : `ate ${sec(m.lowMassBelowY)} m`;
+    out.push({ id: 'lowMassMul', icon: '▼', text: `base +${pct(m.lowMassMul)}% de massa ${where}` });
+  }
+  if (m.highCooldownMul !== 1) out.push({ id: 'highCooldownMul', icon: '▲', text: `topo agil: espera -${pct(m.highCooldownMul)}%` });
+  if (m.gridSnap) out.push({ id: 'gridSnap', icon: '▦', text: `snap: encaixe alinhado +${pct(m.gridSnap.frictionMul)}% de atrito` });
+  if (m.lostBlockPenaltyPieces > 0) {
+    out.push({ id: 'lostBlockPenalty', icon: '⏱', text: `perdeu bloco: ${m.lostBlockPenaltyPieces} pecas +${pct(m.lostBlockPenaltyFallMul)}% de queda` });
+  }
+  if (m.finishHoldExtraSeconds > 0) out.push({ id: 'finishHoldExtra', icon: '✓', text: `regressao: +${sec(m.finishHoldExtraSeconds)} s estavel na chegada` });
+  return out;
+}
 
 export interface LockReason {
   /** Id do efeito, ou 'locked' para lockedTicks. */

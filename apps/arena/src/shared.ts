@@ -4,6 +4,6 @@
 // trocar por '@septower/shared/rules' etc. quando o dono do shared exportar esses caminhos.
 export { MODES, EPISODES, DIFFICULTIES } from '../../../packages/shared/src/rules.js';
 export type { ThemeId, ModeId, DifficultyId, EpisodeId } from '../../../packages/shared/src/rules.js';
-export { ROSTER } from '../../../packages/shared/src/roster.js';
+export { ROSTER, resolveModifiers, SUPREME } from '../../../packages/shared/src/roster.js';
 export { PHYSICS, MAX_SEATS } from '../../../packages/shared/src/constants.js';
 export { PIECE_CELLS } from '../../../packages/shared/src/pieces.js';
