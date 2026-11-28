@@ -10,6 +10,12 @@ O segundo celular inicia a corrida. Empilhe até 12 m e mantenha a torre estáve
 
 O modo de **salas** abaixo continua disponível via `npm start`: cada sala mostra seu próprio QR, já com o código preenchido. Os dois servidores usam a porta 8080 por padrão; para executá-los ao mesmo tempo, escolha outra com `PORT=8090 npm run duel`.
 
+## Folha de personagens, sem abrir o jogo
+
+[Abrir a folha de arte (PNG)](docs/arte/elenco.png). Ela contém as dez opções jogáveis da arena de salas e, em uma seção separada, dois estudos de figurino sem vaga ou identidade real atribuída.
+
+Com Node 22.2 ou superior, as dependências instaladas (`npm ci`) e `rsvg-convert` (librsvg) no `PATH`, rode `node --import tsx scripts/folha-elenco.mjs dist/elenco` apontando para um diretório **novo**. O comando grava um PNG e um índice de nomes e acessórios. A primeira seção combina as malhas 3D projetadas em CPU com os retratos do controle de salas; a última reúne estudos fictícios sem vaga jogável. Não requer servidor, navegador, rede ou GPU.
+
 ## Componentes
 
 - `packages/shared`: simulacao autoritativa (Rapier deterministico, 120 Hz), pecas, elenco, regras, protocolo,

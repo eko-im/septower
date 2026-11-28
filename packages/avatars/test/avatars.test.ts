@@ -128,12 +128,15 @@ describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
     for (const id of ['emilson', 'frederico', 'suleiman'] as const) expect(AVATARS[id].skin, id).not.toBe(TOY_SKIN);
     expect(lum(AVATARS.suleiman.skin)).toBeLessThan(lum(AVATARS.frederico.skin));
     for (const id of ids.filter((x) => !['emilson', 'frederico', 'suleiman'].includes(x))) expect(AVATARS[id].skin, id).toBe(TOY_SKIN);
-    // A cabeca 3D usa a pele do spec.
-    const head = buildAvatar(scene, 'suleiman', mats).meshes.find((m) => m.name === 'suleiman:head:matte')!;
-    const col = head.getVerticesData('color')!;
-    const want = rgb(AVATARS.suleiman.skin);
-    expect(Math.abs(col[0]! - want[0]) + Math.abs(col[1]! - want[1]) + Math.abs(col[2]! - want[2])).toBeLessThan(1e-3);
-    expect(portraitSvg('suleiman')).toContain(`fill="${AVATARS.suleiman.skin}"`);
+    // A cabeca 3D e o retrato usam a pele do spec, em todos (o pixel-diff da arena nao ve o rosto: e pequeno
+    // demais para o limite de 0,02%, e Emilson e Suleiman nem estao na fixture).
+    for (const id of ids) {
+      const head = buildAvatar(scene, id, mats).meshes.find((m) => m.name === `${id}:head:matte`)!;
+      const col = head.getVerticesData('color')!;
+      const want = rgb(AVATARS[id].skin);
+      expect(Math.abs(col[0]! - want[0]) + Math.abs(col[1]! - want[1]) + Math.abs(col[2]! - want[2]), id).toBeLessThan(1e-3);
+      expect(portraitSvg(id), id).toContain(`r="25" fill="${AVATARS[id].skin}"`);
+    }
   });
 
   test('Emilson: oculos finos, cavanhaque e fios grisalhos, moletom mostarda; olhos a mostra', () => {
@@ -158,9 +161,19 @@ describe('tracos reais (Emilson, Frederico, Suleiman)', () => {
     expect(AVATARS.frederico.props.some((p) => p.includes('glasses'))).toBe(false);
   });
 
-  test('Suleiman: PC bege antigo do lado (era Cobol)', () => {
+  test('Suleiman: o PC existe em 3D e não encobre a xícara nem o pires no retrato', () => {
     expect(has('suleiman', 'retro-pc')).toBe(true);
-    expect(portraitSvg('suleiman')).toContain('data-prop="retro-pc"');
+    const svg = portraitSvg('suleiman');
+    const drawing = (prop: string) => svg.match(new RegExp(`<g data-prop="${prop}">(.*?)</g>`, 's'))?.[1] ?? '';
+    const pc = [...drawing('retro-pc').matchAll(/<rect x="([\d.]+)"[^>]*?width="([\d.]+)"/g)];
+    const cup = drawing('espresso');
+    const body = cup.match(/<rect x="([\d.]+)"/);
+    const saucer = cup.match(/<ellipse cx="([\d.]+)"[^>]*?rx="([\d.]+)"/);
+    expect(pc).toHaveLength(3); // gabinete, tela e teclado
+    expect(body).not.toBeNull();
+    expect(saucer).not.toBeNull();
+    const rightEdge = Math.max(...pc.map(([, x, w]) => Number(x) + Number(w)));
+    expect(rightEdge).toBeLessThan(Math.min(Number(body![1]), Number(saucer![1]) - Number(saucer![2])));
   });
 });
 
