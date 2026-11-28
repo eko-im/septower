@@ -264,6 +264,33 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
+  it('Fernando light: a peca em z-index nao empurra o bloco que atravessa', () => {
+    const m = make(['fernando']);
+    landN(m, 0, 1);
+    const s = m.seats[0]!;
+    const p = s.active!;
+    charged(m, 0);
+    light(m, 0);
+    const wall = s.landed[0]!;
+    const t = p.body.translation();
+    wall.setTranslation({ x: t.x + 1, y: t.y, z: 0 }, true);
+    wall.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    wall.setGravityScale(0, true);
+    const x0 = wall.translation().x;
+    for (let i = 0; i < 3; i++) send(m, 0, { t: 'move', dx: 1, dz: 0 }), m.run(PHYSICS.inputCooldownTicks);
+    expect(Math.abs(wall.translation().x - x0)).toBeLessThan(0.01);
+    m.free();
+  });
+
+  it('snapshot(false) nao esvazia os eventos do proximo broadcast', () => {
+    const m = make(['rogerio']);
+    charged(m, 0);
+    light(m, 0);
+    expect(m.snapshot(false).events).toEqual([]);
+    expect(m.snapshot().events.map((e) => e.type)).toContain('cast');
+    m.free();
+  });
+
   it('Fernando dark: o bloco do topo do alvo ganha 2 m/s em x', () => {
     const m = make(['fernando', null]);
     landN(m, 1, 1);
@@ -396,6 +423,19 @@ describe('supremos: light e dark', () => {
     const [a, b] = s.landed;
     expect(a!.collider(0).friction()).toBeCloseTo(PHYSICS.baseFriction, 6);
     expect(b!.collider(0).friction()).toBeCloseTo(SUPREME.aurelio.jellyFriction, 6);
+    m.free();
+  });
+
+  it('Aurelio dark: hold nao apaga a gelatina (a peca que entra no lugar herda)', () => {
+    const m = make(['aurelio', null]);
+    charged(m, 0);
+    dark(m, 0, 1);
+    const s = m.seats[1]!;
+    nextPiece(m, 1); // a peca gelatina nasce
+    expect(s.active!.jelly).toBe(true);
+    send(m, 1, { t: 'hold', slot: 0 });
+    expect(s.active!.jelly).toBe(true);
+    expect(flag(m, 1, 'jelly')).toBeDefined();
     m.free();
   });
 });

@@ -105,7 +105,7 @@ export class Room {
     peer.send({ t: 'room', state: this.state() });
     if (this.match) {
       peer.send({ t: 'shapes', shapes: this.match.allShapes() });
-      peer.send({ t: 'snapshot', snap: this.match.snapshot() });
+      peer.send({ t: 'snapshot', snap: this.match.snapshot(false) });
     }
   }
 

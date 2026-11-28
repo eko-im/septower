@@ -244,6 +244,14 @@ export class Match {
     this.buildColliders(seat.active);
   }
 
+  /**
+   * Fernando light: peca em z-index vira sensor e nao empurra os blocos que atravessa.
+   * shortcut: peca nova que nasce por hold durante o z-index nao fica sensor; tratar se aparecer.
+   */
+  private phase(p: ActivePiece, on: boolean): void {
+    for (const c of p.colliders) c.setSensor(on);
+  }
+
   private buildColliders(p: ActivePiece): void {
     for (const c of p.colliders) this.world.removeCollider(c, false);
     p.colliders = p.cells.map(([x, y, z]) =>
@@ -335,6 +343,7 @@ export class Match {
         if (this.canPlace(cells, p.body.translation(), p.body)) {
           p.cells = cells;
           this.buildColliders(p);
+          if (seat.fx.has('z-index')) this.phase(p, true);
         }
         seat.cooldown = this.cooldownTicks(seat);
         return;
@@ -354,6 +363,7 @@ export class Match {
     if (!p || p.holdUsed || slot >= seat.holds.length) return;
     const stored = seat.holds[slot] ?? null;
     seat.holds[slot] = p.kind;
+    if (p.jelly) seat.jellyNext = true; // a gelatina do Aurelio segue para a peca que entra
     this.removeBody(p.body);
     seat.piecesSpawned--; // a troca nao conta como peca nova
     this.spawn(seat, stored ?? undefined);
@@ -492,7 +502,10 @@ export class Match {
         p.body.setTranslation(seat.phaseClear, true);
         this.teleported(p.body);
       }
-      if (id === 'z-index') seat.phaseClear = null;
+      if (id === 'z-index') {
+        seat.phaseClear = null;
+        if (p) this.phase(p, false);
+      }
     }
   }
 
@@ -568,6 +581,7 @@ export class Match {
       case 'fernando':
         seat.fx.set('z-index', this.ticks(SUPREME.fernando.phaseSeconds));
         seat.phaseClear = seat.active ? { ...seat.active.body.translation() } : null;
+        if (seat.active) this.phase(seat.active, true);
         return;
       case 'samuel': {
         const old = seat.history[0];
@@ -798,11 +812,17 @@ export class Match {
   }
 
   /** Estado da partida para a rede: so pose por corpo; a forma vai em shapes(). */
-  snapshot(): MatchSnapshot {
+  /**
+   * `consume = false`: copia para quem chega no meio (arena nova) sem esvaziar os eventos
+   * e as marcas de teleporte que o proximo broadcast ainda vai levar.
+   */
+  snapshot(consume = true): MatchSnapshot {
     const seats = this.seats.map((s) => this.seatSnapshot(s));
-    const events = this.events;
-    this.events = [];
-    this.snapped.clear();
+    const events = consume ? this.events : [];
+    if (consume) {
+      this.events = [];
+      this.snapped.clear();
+    }
     return { tick: this.tick, winner: this.winner, seats, events };
   }
 
