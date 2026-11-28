@@ -126,7 +126,7 @@ export const ROSTER: readonly Character[] = [
   },
   {
     id: 'emilson', name: 'Emilson', role: 'ai-ops', title: 'O Domador de Enxames',
-    passive: { name: 'Copiloto Heuristico', text: 'Mostra a sombra da melhor posicao.', implemented: { sim: false, ui: false } },
+    passive: { name: 'Copiloto Heuristico', text: 'Ao receber uma peca, ve a sombra do encaixe sugerido.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Orquestracao Swarm', text: 'Corrige 1 bloco torto ou falsifica a previa dos rivais.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'HTTP 429 Rate Limit', text: 'Mais de 7 giros na mesma peca travam os comandos por 1,2 s.', implemented: { sim: true, ui: true } },
     modifiers: { rotationRateLimit: 7, rateLimitLockSeconds: 1.2 },

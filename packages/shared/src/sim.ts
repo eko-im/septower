@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
+import { bestPlacement } from './bot.js';
 import { MAX_SEATS, PHYSICS } from './constants.js';
 import { PIECE_CELLS, PieceBag, cellBoxes, rotateCells, type Cell, type PieceKind } from './pieces.js';
 import type { Command } from './protocol.js';
@@ -8,7 +9,7 @@ import {
   DIFFICULTIES, EPISODES, MAGIC, MODES,
   type Difficulty, type DifficultyId, type Episode, type EpisodeId, type ModeId, type ModeRules, type ThemeId,
 } from './rules.js';
-import type { BodyShape, BodySnapshot, EffectFlag, EffectId, GameEvent, MatchSnapshot, SeatSnapshot } from './view.js';
+import type { BodyShape, BodySnapshot, EffectFlag, EffectId, GameEvent, MatchSnapshot, PlacementHint, SeatSnapshot } from './view.js';
 
 let ready: Promise<void> | null = null;
 /** Carrega o WASM do Rapier (build deterministico) uma vez. */
@@ -34,6 +35,8 @@ interface ActivePiece {
   rotations: number;
   holdUsed: boolean;
   penalized: boolean;
+  /** undefined = sem busca do Copiloto; null = buscou, mas a peca nao cabe. */
+  placementHint?: PlacementHint | null;
   /** Frederico: ticks em que o hard drop desta peca e ignorado. */
   hardLockTicks: number;
   /** Aurelio dark: pousa com atrito baixo. */
@@ -244,6 +247,10 @@ export class Match {
     return seat.queue.shift()!;
   }
 
+  private copilotActive(seat: SeatState): boolean {
+    return seat.character === 'emilson' && !seat.finished && !seat.eliminated && this.winner === null;
+  }
+
   private spawn(seat: SeatState, forced?: PieceKind): void {
     const kind = forced ?? this.nextKind(seat);
     seat.piecesSpawned++;
@@ -259,6 +266,10 @@ export class Match {
     seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, jelly: seat.jellyNext };
     seat.jellyNext = false;
     this.buildColliders(seat.active);
+    if (this.copilotActive(seat)) {
+      const plan = bestPlacement(this, seat);
+      seat.active.placementHint = plan && { x: plan.x, y: plan.y, z: plan.z, cells: plan.cells };
+    }
     // Fernando light: a peca em queda ja e sensor (buildColliders); so o ponto de volta muda.
     if (seat.fx.has('z-index')) seat.phaseClear = { x: seat.originX, y, z: 0 };
   }
@@ -856,7 +867,7 @@ export class Match {
       if (this.snapped.has(id)) out.snap = true;
       return out;
     });
-    return {
+    const out: SeatSnapshot = {
       index: seat.index,
       character: seat.character,
       lives: Number.isFinite(seat.lives) ? seat.lives : null,
@@ -871,6 +882,9 @@ export class Match {
       magic: { charge: seat.charge, progress: seat.chargeProgress, cooldownTicks: seat.magicCooldown, shield: seat.shields > 0 },
       bodies,
     };
+    const hint = seat.active?.placementHint;
+    if (hint && this.copilotActive(seat)) out.placementHint = hint;
+    return out;
   }
 
   /** Flags de efeito para o cliente desenhar (review #17). ticksLeft -1 = permanente. */

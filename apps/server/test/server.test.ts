@@ -259,6 +259,38 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(lobby.state.seats[0]).toMatchObject({ ready: false, matchIndex: null, character: 'suleiman' });
   }, 20000);
 
+  it('PUZZLE: o Copiloto chega ao controle; a primeira perda elimina o jogador e encerra a rodada', async () => {
+    const server = await boot(), arena = await client(server), phone = await client(server);
+    arena.send({ t: 'create' });
+    const { code } = (await arena.next('room')).state;
+    arena.send({ t: 'config', config: { mode: 'PUZZLE', difficulty: 'INTERN', episode: 2, theme: 'arcane', bots: 1 } });
+    phone.send({ t: 'join', room: code, name: 'Copiloto' });
+    await phone.next('seat');
+    phone.send({ t: 'pick', character: 'emilson' });
+    phone.send({ t: 'ready', on: true });
+    await arena.next('room', ({ state }) => state.seats[0]?.ready === true);
+    arena.send({ t: 'start' });
+    const { seat } = await phone.next('self');
+    expect(seat.lives).toBe(1);
+    expect(seat.placementHint?.cells.length).toBeGreaterThan(0);
+
+    // O jogador pode ignorar a sugestão: comandos normais levam a peça para fora do pedestal.
+    let tick = 0, x = 0;
+    for (let step = 0; step < 16; step++) {
+      const { snap } = await arena.next('snapshot', ({ snap }) => snap.tick >= tick);
+      x = snap.seats[0]!.bodies.at(-1)!.pos.x;
+      if (x >= 5) break;
+      phone.send({ t: 'cmd', cmd: { t: 'move', dx: 1, dz: 0 } });
+      tick = snap.tick + 12;
+    }
+    expect(x).toBeGreaterThanOrEqual(5);
+    phone.send({ t: 'cmd', cmd: { t: 'hard' } });
+    const { winner, rows } = await phone.next('results');
+    expect(winner).toBe(1);
+    expect(rows.find((r) => r.matchIndex === 0)).toMatchObject({ eliminated: true, lostBlocks: 1 });
+    expect((await arena.next('results')).winner).toBe(winner);
+  }, 12_000);
+
   it('arena espectadora recebe formas e snapshots; vira host se o host sai', async () => {
     const s = await boot();
     const host = await client(s);
