@@ -241,6 +241,8 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
       ...(['suleiman', 'lauma', 'emilson', 'frederico', 'pablo', 'fernando', 'samuel', 'nelcael', 'rogerio', 'aurelio'] as const)
         .map((id) => `${id}.supreme`),
       'lauma.deficiency', 'fernando.deficiency', 'rogerio.passive',
+      // roster-rafael-rose.test.ts
+      ...(['rafael', 'rose'] as const).flatMap((id) => (['passive', 'supreme', 'deficiency'] as const).map((k) => `${id}.${k}`)),
     ]);
     const claimed = (field: 'sim' | 'ui') => new Set(ROSTER.flatMap((c) =>
       (['passive', 'supreme', 'deficiency'] as const).filter((k) => c[k].implemented[field]).map((k) => `${c.id}.${k}`),

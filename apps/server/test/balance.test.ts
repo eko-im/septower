@@ -4,10 +4,14 @@ import { Match, Rng, SUPREME, PHYSICS, initPhysics, type CharacterId } from '@se
 import { botTurn, type Bot } from '../src/room.js';
 
 const S = PHYSICS.tickHz;
-const CAST: CharacterId[] = ['samuel', 'rogerio', 'nelcael', 'suleiman', 'lauma', 'fernando', 'aurelio'];
+const CASTS: CharacterId[][] = [
+  ['samuel', 'rogerio', 'nelcael', 'suleiman', 'lauma', 'fernando', 'aurelio'],
+  // Rafael (laco, help desk) e Rose (escudo extra) na mesa com os mais caros do tick.
+  ['samuel', 'rafael', 'nelcael', 'rose', 'lauma', 'fernando', 'aurelio'],
+];
 
 describe('7 bots com magia por 120 s', () => {
-  it('p99 do tick < 4 ms; nenhuma vaga > 25% do tempo com input travado; historico limitado', async () => {
+  it.each(CASTS.map((cast) => ({ cast, names: cast.join(',') })))('p99 do tick < 4 ms; nenhuma vaga > 25% do tempo com input travado; historico limitado ($names)', async ({ cast: CAST }) => {
     await initPhysics();
     const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'vek' });
     // Meta alta: ninguem termina e a partida roda os 120 s inteiros.
