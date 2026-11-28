@@ -134,6 +134,34 @@ describe('supremos: light e dark', () => {
     expect(gap(false)).toBeGreaterThan(0.2);
   });
 
+  it('Lauma light em 2,5D: par soldado tombando na borda do pedestal por 10 s nao explode o solver', () => {
+    // Regressao: com os eixos travados nos dois corpos da junta, a velocidade passava de 600 m/s.
+    for (const dir of [1, -1]) {
+      const m = make(['lauma']);
+      const s = m.seats[0]!;
+      landN(m, 0, 3);
+      charged(m, 0);
+      light(m, 0);
+      for (const b of s.landed) { b.setLinvel({ x: dir * 4, y: 1, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: -dir * 3 }, true); }
+      let maxSpeed = 0;
+      let maxZ = 0;
+      for (let i = 0; i < 10 * S; i++) {
+        m.step();
+        for (const b of s.landed) {
+          const t = b.translation();
+          const v = b.linvel();
+          expect(Number.isFinite(t.x + t.y + t.z + v.x + v.y + v.z)).toBe(true);
+          maxSpeed = Math.max(maxSpeed, Math.hypot(v.x, v.y, v.z));
+          maxZ = Math.max(maxZ, Math.abs(t.z));
+        }
+      }
+      // Queda livre de 10 s fica perto de 100 m/s; explosao do solver passa de 300.
+      expect(maxSpeed).toBeLessThan(150);
+      expect(maxZ).toBeLessThan(0.05);
+      m.free();
+    }
+  });
+
   it('Lauma dark: alvo nao gira por 4 s', () => {
     const m = make(['lauma', null]);
     charged(m, 0);

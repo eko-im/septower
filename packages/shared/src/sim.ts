@@ -613,6 +613,13 @@ export class Match {
       const b = bodies[i]!;
       const pa = a.translation();
       const pb = b.translation();
+      // 2,5D: com os eixos travados nos DOIS corpos as linhas da junta ficam sem massa e o
+      // solver explode quando outra peca empurra o par. O 1o corpo segue travado e a junta
+      // mantem os outros no plano.
+      if (this.difficulty.lockZ) {
+        b.setEnabledTranslations(true, true, true, true);
+        b.setEnabledRotations(true, true, true, true);
+      }
       const inv = qconj(b.rotation());
       const anchor = qrot(inv, { x: pa.x - pb.x, y: pa.y - pb.y, z: pa.z - pb.z });
       this.world.createImpulseJoint(
