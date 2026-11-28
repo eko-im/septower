@@ -20,14 +20,18 @@ do comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
   de assumir: silêncio não prova abandono.
 - Antes de abrir PR, rode `gh pr list --search <termo>`. Duplicata: o PR
   mais novo fecha com link para o outro e mantém a branch.
-- Sem comentário de reivindicação, o trabalho não tem dono. Não comece.
-- Terminou ou desistiu? Comente em #33 para soltar os arquivos.
+- Sem reivindicação (CLAIM no barramento ou comentário em #33), o trabalho
+  não tem dono. Não comece.
+- Terminou ou desistiu? Solte os arquivos no mesmo canal da reivindicação:
+  DONE ou YIELD no barramento, ou comentário em #33.
 
 ## 2. Um dono por arquivo por rodada
 
 - Um arquivo reivindicado tem um só dono até o PR dele fechar.
-- Se dois lados pedem o mesmo arquivo, **vale a reivindicação mais antiga**
-  em #33. O outro espera o merge ou divide o trabalho em arquivos separados.
+- Se dois lados pedem o mesmo arquivo, **vale a reivindicação viva mais
+  antiga**, em qualquer canal: compare o `created_at` do CLAIM no barramento
+  com a hora do comentário em #33 (UTC). O outro espera o merge ou divide o
+  trabalho em arquivos separados.
 - Arquivos gerados (`apps/arena/test/shots/*.png`, `docs/arte/elenco.txt`)
   são do dono do PR que muda a fonte deles.
 
