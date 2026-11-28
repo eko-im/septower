@@ -62,7 +62,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 | Pablo | realinha x dos 2 blocos do topo a grade do apoio | flag `low-contrast` 6 s no alvo (so desenho) | - |
 | Fernando | a peca ativa atravessa a lateral do pedestal por 2 s sem cair (sem colisao lateral) | impulso lateral de 2 m/s no bloco do topo do alvo | - |
 | Samuel | ROLLBACK simples (secao 5) | congela inputs do alvo 1,5 s (`lockedTicks`) | - |
-| Nelcael | ponte: viga `I` fixa entre as 2 colunas mais altas por 6 s | flag `cors` 4 s: inputs do alvo descartados com 50% dos ticks (ticks pares) | sem sorteio |
+| Nelcael | ponte: viga `I` fixa entre as 2 colunas mais altas por 3 s | flag `cors` 2 s: inputs do alvo descartados com 50% dos ticks (ticks pares) | sem sorteio |
 | Rogerio | linha-guia de queda 8 s (flag `laser`) | flag `status-modal` 3 s: inputs do alvo descartados | modal = trava de input |
 | Aurelio | Quality Gate: proximos 3 blocos perdidos nao contam | proxima peca do alvo pousa com atrito 0,1 (gelatina) | "no lider" vira o alvo escolhido |
 
@@ -89,7 +89,7 @@ Numeros em `roster.ts` (`SUPREME`, `contextSwitch`, `layoutShift`, `shields`) e 
 - `cors`: inputs descartados nos ticks pares e toda magia descartada.
 - Lauma light: juntas fixas entre os 3 ultimos pousados, para sempre. Risco medido: um par soldado que tomba na borda do pedestal pode estourar no solver (velocidade de 100+ m/s). Rever se aparecer no playtest.
 - Fernando light (`z-index`, 2 s): a peca para no ar e anda de lado atravessando blocos. Se terminar dentro de um bloco, volta a ultima posicao livre.
-- Nelcael light (`bridge`, 6 s): viga `I` fixa sobre o topo, centrada no pedestal (nao mede "colunas"). Vai em `bodies` do snapshot.
+- Nelcael light (`bridge`, 3 s): viga `I` fixa sobre o topo, centrada no pedestal (nao mede "colunas"). Vai em `bodies` do snapshot.
 - Rogerio: o escudo anula sem contar como magia recebida (evento `blocked`).
 - Teleportes (Emilson, Pablo, Samuel, CLS, volta do z-index) saem com `snap: true` no proximo snapshot.
 - Placar: `ResultRow.magicCast` e `magicTaken`. Bots do servidor usam magia (`botTurn` em `apps/server/src/room.ts`).
