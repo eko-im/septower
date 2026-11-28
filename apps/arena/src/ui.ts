@@ -52,7 +52,7 @@ export class Lobby {
     };
     this.selects = {
       theme: opts([['arcane', 'Arcano'], ['vek', 'Vek']]),
-      episode: opts(Object.values(EPISODES).map((e) => [String(e.id), `${e.id}. ${e.names.arcane} / ${e.names.vek}`])),
+      episode: opts(Object.values(EPISODES).map((e) => [String(e.id), `${e.id}. ${e.names.arcane}`])),
       mode: opts(Object.keys(MODES).map((m) => [m, m])),
       difficulty: opts(Object.keys(DIFFICULTIES).map((d) => [d, d])),
       bots: opts(Array.from({ length: MAX_SEATS + 1 }, (_, i) => [String(i), `${i} bots`])),
@@ -99,6 +99,8 @@ export class Lobby {
     }
     const c = room.config;
     this.selects.theme.value = c.theme;
+    // Nome do episodio no tema escolhido.
+    for (const o of Array.from(this.selects.episode.options)) o.textContent = `${o.value}. ${EPISODES[Number(o.value) as EpisodeId].names[c.theme]}`;
     this.selects.episode.value = String(c.episode);
     this.selects.mode.value = c.mode;
     this.selects.difficulty.value = c.difficulty;

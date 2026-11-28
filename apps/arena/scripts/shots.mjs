@@ -7,6 +7,7 @@
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
@@ -14,11 +15,13 @@ const dist = join(here, 'dist');
 const refDir = join(here, 'test', 'shots');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const out = resolve(opt('--out', join(here, 'shots-out')));
+const out = resolve(opt('--out', join(tmpdir(), 'septower-shots')));
 const update = args.includes('--update');
 const fpsSeconds = Number(opt('--fps', '30'));
 /** Fracao maxima de pixels diferentes (canal > 24/255) antes de reprovar. */
-const MAX_DIFF = Number(opt('--max-diff', '0.02'));
+// Medido: 2 execucoes seguidas no mesmo host dao 0 px de diferenca; 0,02% (~400 px) cabe ruido de driver
+// e ainda pega 1 peca escondida (4 cubos de ~17 px = ~1200 px).
+const MAX_DIFF = Number(opt('--max-diff', '0.0002'));
 mkdirSync(out, { recursive: true });
 
 const pw = process.env.PLAYWRIGHT ? await import(pathToFileURL(join(process.env.PLAYWRIGHT, 'index.mjs')).href) : await import('playwright');
@@ -74,11 +77,16 @@ async function diff(name, png) {
 }
 
 async function scene(name, query) {
-  await page.goto(`${base}?engine=webgl&freeze=1&${query}`);
+  await page.goto(`${base}?engine=webgl&quality=high&freeze=1&${query}`);
   await page.waitForFunction(() => window.__arena && window.__arena.stats().cubes >= 0, null, { timeout: 30000 });
   // Deixa o ambiente, as sombras e o bloom assentarem.
   await page.waitForTimeout(2500);
-  const stats = await page.evaluate(() => ({ ...window.__arena.stats(), beam: window.__arena.beam() }));
+  const stats = await page.evaluate(() => {
+    // Altura real da letra do nome (px CSS) e lado de 1 cubo na tela.
+    const names = [...document.querySelectorAll('.hud .seat:not([hidden]) .name')];
+    const nameFontPx = names.length ? Math.min(...names.map((n) => parseFloat(getComputedStyle(n).fontSize))) : null;
+    return { ...window.__arena.stats(), beam: window.__arena.beam(), cubePx: window.__arena.cubePx(), nameFontPx, names: names.length };
+  });
   const png = await page.screenshot({ type: 'png' });
   writeFileSync(join(out, `${name}.png`), png);
   if (update) { mkdirSync(refDir, { recursive: true }); writeFileSync(join(refDir, `${name}.png`), png); }
@@ -92,14 +100,18 @@ async function scene(name, query) {
 await scene('lobby', 'demo=lobby');
 const match = await scene('match-7', 'demo=match');
 if (match.cubes < 300) failures.push(`match-7: so ${match.cubes} cubos desenhados`);
+if (match.names !== 7) failures.push(`match-7: ${match.names} nomes no HUD, esperado 7`);
+if (match.cubePx < 16) failures.push(`match-7: cubo com ${match.cubePx.toFixed(1)} px na tela (< 16)`);
+if (match.nameFontPx < 28) failures.push(`match-7: nome com ${match.nameFontPx} px (< 28)`);
 const magic = await scene('magic-hit', 'demo=magic');
 // Fixture: 2 cast (pablo -> samuel, aurelio light) = 2 raios.
 if (magic.beam < 2) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is), esperado 2`);
 await scene('results', 'demo=results');
 await scene('match-7-vek', 'demo=match&theme=vek');
 
+const fpsQuality = opt('--quality', 'high');
 if (fpsSeconds > 0) {
-  await page.goto(`${base}?engine=webgl&debug=1&demo=match`);
+  await page.goto(`${base}?engine=webgl&debug=1&demo=match&quality=${fpsQuality}`);
   await page.waitForFunction(() => window.__arena, null, { timeout: 30000 });
   await page.waitForTimeout(2000);
   await page.evaluate(() => window.__arena.meter.reset());

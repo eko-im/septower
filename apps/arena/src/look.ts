@@ -25,28 +25,31 @@ export interface GroupLook {
   metallic: number;
   roughness: number;
   emissive: number;
-  /** Textura procedural: 'stone' | 'wood' | 'none'. */
+  /** Textura procedural. */
   grain: 'stone' | 'wood' | 'rack' | 'none';
+  /** Multiplica a cor da instancia (> 1 = HDR, o bloom pega). Com `unlit`, a peca e a propria luz (neon). */
+  boost: number;
+  unlit: boolean;
 }
 
 export const THEMES: Readonly<Record<ThemeId, ThemeLook>> = {
   arcane: {
-    skyTop: [0.05, 0.08, 0.22], skyHorizon: [1.4, 0.75, 0.45], ground: [0.16, 0.14, 0.12],
+    skyTop: [0.14, 0.12, 0.42], skyHorizon: [1.3, 0.72, 0.5], ground: [0.2, 0.17, 0.14],
     pedestal: [0.42, 0.4, 0.38], goal: [1.8, 1.4, 0.4], sun: [1.0, 0.86, 0.7],
     groups: [
-      { metallic: 0, roughness: 0.85, emissive: 0, grain: 'stone' },
-      { metallic: 0, roughness: 0.6, emissive: 0, grain: 'wood' },
-      { metallic: 0.1, roughness: 0.08, emissive: 0.55, grain: 'none' },
+      { metallic: 0, roughness: 0.85, emissive: 0, grain: 'stone', boost: 1.15, unlit: false },
+      { metallic: 0, roughness: 0.6, emissive: 0, grain: 'wood', boost: 1.15, unlit: false },
+      { metallic: 0.2, roughness: 0.05, emissive: 0, grain: 'none', boost: 1.9, unlit: true },
     ],
     groupNames: ['pedra', 'madeira', 'cristal'],
   },
   vek: {
-    skyTop: [0.01, 0.02, 0.05], skyHorizon: [0.15, 0.3, 0.6], ground: [0.05, 0.06, 0.08],
+    skyTop: [0.02, 0.03, 0.1], skyHorizon: [0.2, 0.35, 0.7], ground: [0.06, 0.07, 0.09],
     pedestal: [0.2, 0.22, 0.26], goal: [0.2, 1.8, 1.6], sun: [0.75, 0.85, 1.0],
     groups: [
-      { metallic: 1, roughness: 0.32, emissive: 0, grain: 'rack' },
-      { metallic: 0.6, roughness: 0.55, emissive: 0, grain: 'none' },
-      { metallic: 0, roughness: 0.3, emissive: 1.6, grain: 'none' },
+      { metallic: 0.75, roughness: 0.38, emissive: 0, grain: 'rack', boost: 1.7, unlit: false },
+      { metallic: 0.4, roughness: 0.55, emissive: 0, grain: 'rack', boost: 1.5, unlit: false },
+      { metallic: 0, roughness: 0.3, emissive: 0, grain: 'none', boost: 3, unlit: true },
     ],
     groupNames: ['rack de metal', 'container', 'neon'],
   },

@@ -15,6 +15,9 @@ const debug = q.get('debug') === '1';
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const { engine, kind } = await createEngine(canvas, q.get('engine'));
 const arena = new Arena(engine, kind);
+// ?quality=high|low fixa; sem o parametro, comeca em high e desce para low se o p95 passar de 20 ms.
+const forcedQuality = q.get('quality');
+if (forcedQuality === 'low' || forcedQuality === 'high') arena.setQuality(forcedQuality);
 const sfx = new Sfx();
 
 let ws: WebSocket | null = null;
@@ -57,7 +60,7 @@ function applyRoom(next: RoomState): void {
 function showPhase(): void {
   const phase = room?.phase ?? 'lobby';
   lobby.root.hidden = phase !== 'lobby';
-  hud.root.hidden = phase === 'lobby';
+  hud.root.hidden = phase !== 'playing';
   resultsUi.root.hidden = phase !== 'results' || !results;
   if (room) lobby.render(room, host);
   if (results) resultsUi.render(results.winner, results.rows, host);
@@ -118,6 +121,7 @@ const goalScreen: SeatScreen = { x: 0, y: 0, visible: false };
 const fps = document.getElementById('fps')!;
 fps.hidden = !debug;
 let lastFps = 0;
+let slowSince: number | null = null;
 engine.runRenderLoop(() => {
   meter.frame(performance.now());
   arena.scene.render();
@@ -126,16 +130,33 @@ engine.runRenderLoop(() => {
   if (goal !== null) arena.project(Math.floor(arena.places.length / 2), PHYSICS.pedestalHalfWidth + 1.4, goal, goalScreen);
   const mode = room ? MODES[room.config.mode] : MODES.RACE;
   hud.update(arena.buffer.next, room, arena.seatScreen, goal === null ? null : goalScreen, goal, mode.finishHoldSeconds);
+  // Desce a qualidade uma vez, depois de 3 s seguidos acima de 20 ms (p95). Nunca sobe de volta (sem pisca-pisca).
+  if (!forcedQuality && arena.quality === 'high' && meter.samples(1).length) {
+    const now = performance.now();
+    if (meter.p95(90) > 20) { slowSince ??= now; if (now - slowSince > 3000) { arena.setQuality('low'); meter.reset(); } }
+    else slowSince = null;
+  }
   if (debug && performance.now() - lastFps > 500) {
     lastFps = performance.now();
     const s = arena.stats();
-    fps.textContent = `${s.engine}  ${meter.fps().toFixed(0)} fps  p95 ${meter.p95().toFixed(1)} ms  draws ${s.drawCalls}  cubos ${s.cubes}`;
+    fps.textContent = `${s.engine} ${s.quality}  ${meter.fps().toFixed(0)} fps  p95 ${meter.p95().toFixed(1)} ms  draws ${s.drawCalls}  cubos ${s.cubes}`;
   }
 });
 addEventListener('resize', () => engine.resize());
 
 // Para Playwright (screenshot, fps): so leitura.
-(window as unknown as { __arena: unknown }).__arena = { stats: () => arena.stats(), meter, beam: () => arena.beamVisible, sounds: () => sfx.played };
+/** Menor lado de 1 cubo (1 m) na tela, em px CSS, entre as vagas (leitura na TV). */
+function cubePx(): number {
+  const a: SeatScreen = { x: 0, y: 0, visible: false }, b: SeatScreen = { x: 0, y: 0, visible: false };
+  let min = Infinity;
+  for (let i = 0; i < arena.places.length; i++) {
+    arena.project(i, 0, 1, a);
+    arena.project(i, 0, 2, b);
+    min = Math.min(min, Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  return min;
+}
+(window as unknown as { __arena: unknown }).__arena = { stats: () => arena.stats(), meter, beam: () => arena.beamVisible, sounds: () => sfx.played, cubePx };
 
 if (demo) { status.textContent = ''; runDemo(demo); }
 else connect();

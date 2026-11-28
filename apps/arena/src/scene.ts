@@ -14,6 +14,7 @@ import { react, wasHardDrop, wonNow, type JuiceSink } from './juice.js';
 import { PHYSICS, type ThemeId } from './shared.js';
 
 export type EngineKind = 'webgpu' | 'webgl2';
+export type Quality = 'high' | 'low';
 
 /** WebGPU quando existe; senao WebGL2. `?engine=webgl` forca WebGL2. */
 export async function createEngine(canvas: HTMLCanvasElement, force?: string | null): Promise<{ engine: AbstractEngine; kind: EngineKind }> {
@@ -113,6 +114,7 @@ export class Arena {
   private readonly prev2ById = new Map<number, BodySnapshot>();
   private readonly stress = new Set<number>();
   private readonly tints: (Tint | null)[] = [];
+  private boost: [number, number, number] = [1, 1, 1];
   private lastFillTick = -1;
   private lastAlpha = -1;
   private readonly camPos = new Vector3(0, 8, 70);
@@ -150,7 +152,9 @@ export class Arena {
     skyMat.disableLighting = true;
     skyMat.backFaceCulling = false;
     skyMat.fogEnabled = false;
-    skyMat.emissiveColor = new Color3(0, 0, 0);
+    // Sem luz: cor final = emissivo (1) x cor do vertice.
+    skyMat.emissiveColor = new Color3(1, 1, 1);
+    skyMat.diffuseColor = new Color3(0, 0, 0);
     skyMat.specularColor = new Color3(0, 0, 0);
     this.sky = MeshBuilder.CreateSphere('sky', { diameter: 900, segments: 24, sideOrientation: Mesh.BACKSIDE, updatable: true }, scene);
     this.sky.material = skyMat;
@@ -253,7 +257,7 @@ export class Arena {
 
     // Raios da magia: 3 cilindros criados uma vez.
     for (let i = 0; i < 3; i++) {
-      const mesh = MeshBuilder.CreateCylinder(`beam${i}`, { height: 1, diameter: 0.45, tessellation: 8 }, scene);
+      const mesh = MeshBuilder.CreateCylinder(`beam${i}`, { height: 1, diameter: 0.8, tessellation: 8 }, scene);
       const beamMat = new StandardMaterial(`beamMat${i}`, scene);
       beamMat.disableLighting = true;
       beamMat.emissiveColor = new Color3(1, 1, 1);
@@ -264,14 +268,24 @@ export class Arena {
 
     this.setTheme('arcane');
     this.setSeats(7, true);
+    this.setQuality('high');
     scene.onBeforeRenderObservable.add(() => this.frame());
+  }
+
+  /**
+   * Malha com 0 instancias fica invisivel (nunca thinInstanceCount = 0): medido no E2E, se o Babylon
+   * compila o shader da malha com 0 instancias, a cor por instancia nao entra depois e tudo sai cinza.
+   */
+  private setCount(mesh: Mesh, n: number): void {
+    mesh.isVisible = n > 0;
+    mesh.thinInstanceCount = Math.max(1, n);
   }
 
   private bindBatch(mesh: Mesh, b: InstanceBatch, g: number): void {
     this.bound[g] = b.matrices;
     mesh.thinInstanceSetBuffer('matrix', b.matrices, 16, false);
     mesh.thinInstanceSetBuffer('color', b.colors, 4, false);
-    mesh.thinInstanceCount = 0;
+    this.setCount(mesh, 0);
   }
 
   setTheme(id: ThemeId): void {
@@ -281,15 +295,15 @@ export class Arena {
     const colors = new Float32Array((pos.length / 3) * 4);
     for (let i = 0; i < pos.length / 3; i++) {
       const h = pos[i * 3 + 1]! / 450; // -1..1
-      const a = h > 0 ? Math.pow(h, 0.45) : 0;
       const top = h > 0 ? look.skyTop : look.ground;
-      const t = h > 0 ? a : Math.min(1, -h * 8);
+      const t = h > 0 ? Math.min(1, h * 1.6) : Math.min(1, -h * 8);
       for (let c = 0; c < 3; c++) colors[i * 4 + c] = look.skyHorizon[c]! + (top[c]! - look.skyHorizon[c]!) * t;
       colors[i * 4 + 3] = 1;
     }
     this.sky.setVerticesData('color', colors);
     this.probe.cubeTexture.resetRefreshCounter();
 
+    this.lastFillTick = -1;
     this.sun.diffuse = c3(look.sun);
     this.hemi.groundColor = c3(look.ground);
     this.scene.fogMode = Scene.FOGMODE_EXP2;
@@ -315,8 +329,10 @@ export class Arena {
       m.albedoColor = new Color3(1, 1, 1);
       m.albedoTexture?.dispose();
       m.albedoTexture = grainTexture(this.scene, g.grain);
-      // Cristal / neon brilham (o bloom pega).
       m.emissiveColor = new Color3(g.emissive, g.emissive, g.emissive);
+      // Cristal / neon: sem luz, cor HDR da instancia (o bloom pega).
+      m.unlit = g.unlit;
+      this.boost[i] = g.boost;
     });
   }
 
@@ -377,7 +393,7 @@ export class Arena {
     this.prev2ById.clear();
     this.stress.clear();
     this.lastFillTick = -1;
-    for (const mesh of this.cubeMeshes) mesh.thinInstanceCount = 0;
+    for (const mesh of this.cubeMeshes) this.setCount(mesh, 0);
     this.cubes = 0;
   }
 
@@ -447,14 +463,14 @@ export class Arena {
       // Mesmo tick e mesmo alpha (snapshot parado, tela de resultado): nada a refazer.
       if (next.tick !== this.lastFillTick || alpha !== this.lastAlpha) {
         this.cubes = fillInstances(
-          { next, prevById: this.prevById, prev2ById: this.prev2ById, alpha, places: this.places, shapes: this.shapes, stress: this.stress, tints: this.tints },
+          { next, prevById: this.prevById, prev2ById: this.prev2ById, alpha, places: this.places, shapes: this.shapes, stress: this.stress, tints: this.tints, boost: this.boost },
           this.batches,
         );
         for (let g = 0; g < 3; g++) {
           const mesh = this.cubeMeshes[g]!, b = this.batches[g]!;
           // Buffer trocado (cresceu): religa; senao so avisa a GPU.
           if (this.bound[g] !== b.matrices) this.bindBatch(mesh, b, g);
-          mesh.thinInstanceCount = b.count;
+          this.setCount(mesh, b.count);
           mesh.thinInstanceBufferUpdated('matrix');
           mesh.thinInstanceBufferUpdated('color');
         }
@@ -489,15 +505,34 @@ export class Arena {
     for (let i = 0; i < this.places.length; i++) this.project(i, 0, Math.max(this.heightOf(i), 0) + 1.2, this.seatScreen[i]!);
   }
 
+  quality: Quality = 'high';
+
+  /**
+   * high = MSAA 4x + bloom + sombra; low = sem MSAA, FXAA, sem bloom, sem sombra, render a 2/3 da tela.
+   * O main desce para low sozinho se o quadro passar do orcamento (notebook fraco).
+   */
+  setQuality(q: Quality): void {
+    this.quality = q;
+    const high = q === 'high';
+    this.pipeline.samples = high ? 4 : 1;
+    this.pipeline.fxaaEnabled = !high;
+    this.pipeline.bloomEnabled = high;
+    this.sun.shadowEnabled = high;
+    this.engine.setHardwareScalingLevel(high ? 1 / Math.min(2, window.devicePixelRatio || 1) : 1.5);
+  }
+
   /** Para o teste de pixel e o ?debug=1: o que esta ligado. */
-  stats(): { engine: EngineKind; drawCalls: number; cubes: number; bloom: boolean; tonemap: number; groups: string[] } {
+  stats(): { engine: EngineKind; quality: Quality; drawCalls: number; cubes: number; bloom: boolean; tonemap: number; groups: string[]; perGroup: number[]; firstColor: number[][] } {
     return {
       engine: this.kind,
+      quality: this.quality,
       drawCalls: this.instrumentation.drawCallsCounter.current,
       cubes: this.cubes,
       bloom: this.pipeline.bloomEnabled,
       tonemap: this.pipeline.imageProcessing.toneMappingType,
       groups: [...THEMES[this.theme].groupNames],
+      perGroup: this.batches.map((b) => b.count),
+      firstColor: this.batches.map((b) => Array.from(b.colors.subarray(0, 3)).map((x) => +x.toFixed(2))),
     };
   }
 }

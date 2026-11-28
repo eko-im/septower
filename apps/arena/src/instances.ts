@@ -119,11 +119,13 @@ export interface FillInput {
   stress: ReadonlySet<number>;
   /** Tinta por indice de vaga (collectTints). */
   tints: readonly (Tint | null)[];
+  /** Multiplicador de cor por lote (ThemeLook.groups[].boost). */
+  boost: readonly [number, number, number];
 }
 
 /** Preenche os 3 lotes. Devolve quantos cubos foram escritos. */
 export function fillInstances(input: FillInput, batches: readonly [InstanceBatch, InstanceBatch, InstanceBatch]): number {
-  const { next, prevById, prev2ById, alpha, places, shapes, stress, tints } = input;
+  const { next, prevById, prev2ById, alpha, places, shapes, stress, tints, boost } = input;
   for (const b of batches) b.count = 0;
   const s = CUBE_SCALE * PHYSICS.cellSize;
   for (const seat of next.seats) {
@@ -152,7 +154,9 @@ export function fillInstances(input: FillInput, batches: readonly [InstanceBatch
       const r0x = ax * cy + az * sy, r0z = -ax * sy + az * cy;
       const r1x = bx * cy + bz * sy, r1z = -bx * sy + bz * cy;
       const r2x = cx * cy + cz * sy, r2z = -cx * sy + cz * cy;
-      const batch = batches[GROUP_OF[shape.kind]];
+      const group = GROUP_OF[shape.kind];
+      const batch = batches[group];
+      const k0 = boost[group];
       batch.ensure(batch.count + shape.cells.length);
       const col = stress.has(body.id) ? STRESS_COLOR : tintColor(KIND_COLOR[shape.kind], tints[seat.index] ?? null, rgb);
       for (const cell of shape.cells) {
@@ -170,7 +174,7 @@ export function fillInstances(input: FillInput, batches: readonly [InstanceBatch
         m[o + 14] = place.z - px * sy + pz * cy;
         m[o + 15] = 1;
         const c = batch.colors, k = batch.count * 4;
-        c[k] = col[0]; c[k + 1] = col[1]; c[k + 2] = col[2]; c[k + 3] = 1;
+        c[k] = col[0] * k0; c[k + 1] = col[1] * k0; c[k + 2] = col[2] * k0; c[k + 3] = 1;
         batch.count++;
       }
     }

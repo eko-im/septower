@@ -37,7 +37,7 @@ export function towerize(fixture: MatchSnapshot = FIXTURE, height = 12): DemoMat
     const stack: BodySnapshot[] = [];
     let n = 0;
     let y = 0;
-    for (let b = seat.index; y + 2 <= height - 2 + 0.01; y += 2, b++) {
+    for (let b = seat.index; y + 2 <= height + 0.01; y += 2, b++) {
       for (const [kind, x, dy] of BANDS[b % BANDS.length]!) {
         const id = 100000 + seat.index * 1000 + n++;
         const tilt = 0.012 * Math.sin(id * 1.3) * (y / 4);
