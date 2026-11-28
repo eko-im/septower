@@ -46,8 +46,8 @@ export function frameCamera(places: readonly SeatPlace[], tallest: number, goal:
     maxX = Math.max(maxX, p.x + half);
     maxZ = Math.max(maxZ, p.z);
   }
-  // Mostra a torre mais alta com folga e, se perto, a linha de chegada.
-  const top = Math.max(6, tallest + 4, goal !== null && goal - tallest < 6 ? goal + 2 : 0);
+  // Mostra a peca que nasce (sim.ts: altura + spawnClearance, celulas ate ~2 m acima) e, se perto, a meta.
+  const top = Math.max(6, tallest + PHYSICS.spawnClearance + 2, goal !== null && goal - tallest < 6 ? goal + 2 : 0);
   const bottom = -1;
   const width = maxX - minX;
   const height = top - bottom;

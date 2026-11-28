@@ -62,6 +62,20 @@ describe('arco dos pedestais', () => {
       }
     }
   });
+
+  it('camera ve a peca que acabou de nascer (torre + spawnClearance) com 1 a 7 vagas', () => {
+    const fov = 0.62, aspect = 16 / 9;
+    for (let n = 1; n <= 7; n++) {
+      for (const tallest of [0, 2, 12]) {
+        const f = frameCamera(arcLayout(n), tallest, null, fov, aspect);
+        // Borda de cima da tela no plano z = 0 (as vagas ficam em z >= 0, mais perto da camera).
+        const pitch = Math.atan2(f.pos.y - f.target.y, f.pos.z - f.target.z);
+        const upper = f.pos.y - Math.tan(pitch - fov / 2) * f.pos.z;
+        // Corpo ativo nasce em altura + spawnClearance; as celulas sobem ate +1.5 m do centro.
+        expect(upper).toBeGreaterThan(tallest + PHYSICS.spawnClearance + 1.5);
+      }
+    }
+  });
 });
 
 describe('interpolacao por tick', () => {
