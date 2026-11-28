@@ -234,7 +234,7 @@ describe('servidor: limites e ciclo de vida', () => {
     arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'vek', bots: 2 } });
     const p = await client(s);
     p.send({ t: 'join', room: code, name: 'solo' });
-    await p.next('seat');
+    const { seatToken } = await p.next('seat');
     p.send({ t: 'pick', character: 'suleiman' });
     p.send({ t: 'ready', on: true });
     await arena.next('room', (r) => r.state.seats[0]?.ready === true);
@@ -248,6 +248,10 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(res.winner).not.toBeNull();
     expect((await p.next('results')).winner).toBe(res.winner);
     p.send({ t: 'cmd', cmd: { t: 'hard' } }); // fora da partida: ignorado sem erro
+    const resumed = await client(s);
+    resumed.send({ t: 'resume', seatToken });
+    expect((await resumed.next('room')).state.phase).toBe('results');
+    expect(await resumed.next('results')).toEqual(res);
     const before = arena.mark();
     arena.send({ t: 'again' });
     const lobby = await arena.next('room', (r) => r.state.phase === 'lobby', 5000, before);

@@ -18,7 +18,9 @@ let seatIndex: number | null = null;
 let self: SelfSnapshot | null = null;
 let results: { winner: number | null; rows: ResultRow[] } | null = null;
 let retryMs = 500;
-let resuming = false;
+let requestedRoom = normalizeRoom(new URLSearchParams(location.search).get('room'));
+let pendingRoom = '';
+let resumeToken: string | null = null;
 
 const send = (m: ClientMsg) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 
@@ -38,19 +40,27 @@ function keepAwake(on: boolean): void {
 }
 
 // ---- rede ----
+function enter(code: string, join?: ClientMsg): void {
+  if (!code || pendingRoom || ws?.readyState !== WebSocket.OPEN) return;
+  resumeToken = localStorage.getItem(`${TOKEN_KEY}.${code}`);
+  const msg = resumeToken ? buildResume(resumeToken) : join;
+  if (!msg) return;
+  pendingRoom = code;
+  send(msg);
+}
 function connect(): void {
   const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws = sock;
   sock.addEventListener('open', () => {
     retryMs = 500;
     setNet(true);
-    const token = localStorage.getItem(TOKEN_KEY);
-    resuming = token !== null;
-    if (token) send(buildResume(token));
+    enter(requestedRoom);
   });
   sock.addEventListener('close', (event) => {
     if (ws !== sock) return;
     setNet(false);
+    pendingRoom = '';
+    resumeToken = null;
     releaseAll();
     room = null; self = null; seatIndex = null;
     render();
@@ -72,9 +82,16 @@ function onMessage(raw: string): void {
   switch (m.t) {
     case 'seat':
       seatIndex = m.index;
-      localStorage.setItem(TOKEN_KEY, m.seatToken);
-      if (resuming) send(buildCmd({ t: 'soft', on: false }));
-      resuming = false;
+      if (pendingRoom) {
+        requestedRoom = pendingRoom;
+        localStorage.setItem(`${TOKEN_KEY}.${requestedRoom}`, m.seatToken);
+        const url = new URL(location.href);
+        url.searchParams.set('room', requestedRoom);
+        history.replaceState(null, '', url);
+        if (resumeToken) send(buildCmd({ t: 'soft', on: false }));
+      }
+      pendingRoom = '';
+      resumeToken = null;
       break;
     case 'room':
       if (room?.phase !== 'playing' && m.state.phase === 'playing') results = null;
@@ -94,7 +111,11 @@ function onMessage(raw: string): void {
       results = { winner: m.winner, rows: m.rows };
       break;
     case 'error':
-      if (m.code === 'bad_token') { resuming = false; localStorage.removeItem(TOKEN_KEY); }
+      if (m.code === 'bad_token' && resumeToken && localStorage.getItem(`${TOKEN_KEY}.${pendingRoom}`) === resumeToken) {
+        localStorage.removeItem(`${TOKEN_KEY}.${pendingRoom}`);
+      }
+      pendingRoom = '';
+      resumeToken = null;
       showMsg(ERROR_TEXT[m.code] ?? m.code);
       break;
     default:
@@ -117,15 +138,16 @@ function showMsg(text: string): void {
 }
 
 // ---- tela: entrar ----
-$<HTMLInputElement>('room').value = normalizeRoom(new URLSearchParams(location.search).get('room'));
+$<HTMLInputElement>('room').value = requestedRoom;
 $<HTMLInputElement>('name').value = localStorage.getItem('septower.name') ?? '';
 $('join').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $<HTMLInputElement>('name').value;
-  const msg = buildJoin($<HTMLInputElement>('room').value, name);
+  const code = normalizeRoom($<HTMLInputElement>('room').value);
+  const msg = buildJoin(code, name);
   if (!msg) { $('join-msg').textContent = 'sala de 4 letras e nome de 1 a 16 caracteres'; return; }
   localStorage.setItem('septower.name', name.trim());
-  send(msg);
+  enter(code, msg);
 });
 
 // ---- tela: escolher personagem ----

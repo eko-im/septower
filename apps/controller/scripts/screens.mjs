@@ -84,8 +84,9 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
 {
   const reply = (m, ws) => {
     if (m.t === 'join' || m.t === 'resume') {
-      ws.send(JSON.stringify({ t: 'seat', index: 0, seatToken: TOKEN }));
-      ws.send(JSON.stringify({ t: 'room', state: room() }));
+      const code = m.t === 'join' ? m.room : m.seatToken === TOKEN ? 'KXQT' : 'ABCD';
+      ws.send(JSON.stringify({ t: 'seat', index: 0, seatToken: code === 'KXQT' ? TOKEN : 'B'.repeat(24) }));
+      ws.send(JSON.stringify({ t: 'room', state: room({ code }) }));
     }
   };
   const s = await open('pick', { onClient: reply });
@@ -101,6 +102,18 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   const resume = s.sent.find((m) => m.t === 'resume');
   check(resume?.seatToken === TOKEN, 'reload: manda resume com a mesma seatToken');
   check(!s.sent.slice(s.sent.indexOf(resume)).some((m) => m.t === 'join'), 'reload: nao pede vaga nova');
+  await s.page.goto(`${ORIGIN}/play/?room=ABCD`);
+  await s.page.waitForFunction(() => document.getElementById('net')?.textContent === 'conectado');
+  await s.page.click('button[type=submit]');
+  await s.page.waitForSelector('#s-pick:not([hidden])');
+  check((await s.page.textContent('#pick-room')).includes('ABCD'), 'outro QR: entra na sala pedida em vez de retomar a anterior');
+  await s.page.goto(`${ORIGIN}/play/?room=KXQT`);
+  await s.page.waitForSelector('#s-pick:not([hidden])');
+  check((await s.page.textContent('#pick-room')).includes('KXQT'), 'voltar ao primeiro QR retoma sua propria vaga');
+  s.push({ t: 'room', state: room({ phase: 'results' }) });
+  s.push({ t: 'results', winner: 0, rows: [{ matchIndex: 0, name: 'Ana', character: 'suleiman', bot: false, height: 4.5, lostBlocks: 1, finished: true, eliminated: false, magicCast: 0, magicTaken: 0 }] });
+  await s.page.waitForSelector('#rows li.win');
+  check((await s.page.textContent('#rows li.win')).includes('Ana - 4.5 m'), 'placar recebido apos resume mostra vencedor e altura');
   await s.ctx.close();
 }
 

@@ -66,6 +66,7 @@ export class Room {
   readonly seats: (Seat | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   match: Match | null = null;
   private bots: Bot[] = [];
+  private finalResults: string | null = null;
   private bySeatPeer = new Map<Peer, Seat>();
   lastActive = Date.now();
 
@@ -96,6 +97,10 @@ export class Room {
     for (const p of this.everyone()) p.sendRaw(data);
   }
 
+  replayResults(peer: Peer): void {
+    if (this.finalResults !== null) peer.sendRaw(this.finalResults);
+  }
+
   // ---- arena ----
 
   addArena(peer: Peer): void {
@@ -103,6 +108,7 @@ export class Room {
     this.host ??= peer;
     peer.send({ t: 'role', role: this.host === peer ? 'host' : 'spectator' });
     peer.send({ t: 'room', state: this.state() });
+    this.replayResults(peer);
     if (this.match) {
       peer.send({ t: 'shapes', shapes: this.match.allShapes() });
       peer.send({ t: 'snapshot', snap: this.match.snapshot(false) });
@@ -296,14 +302,15 @@ export class Room {
     }
     this.phase = 'results';
     this.broadcastState();
-    const data = JSON.stringify({ t: 'results', winner: snap.winner, rows } satisfies ServerMsg);
-    for (const p of this.everyone()) p.sendRaw(data);
+    this.finalResults = JSON.stringify({ t: 'results', winner: snap.winner, rows } satisfies ServerMsg);
+    for (const p of this.everyone()) p.sendRaw(this.finalResults);
     match.free();
     this.match = null;
     this.bots = [];
   }
 
   private toLobby(): void {
+    this.finalResults = null;
     for (const [i, s] of this.seats.entries()) {
       if (!s) continue;
       if (s.bot) this.seats[i] = null;
