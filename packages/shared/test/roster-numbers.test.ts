@@ -27,8 +27,7 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
   lauma: {
     // "Torre inclinada > 12 graus ganha amortecimento por 2 s."
     passive: [m('lauma').tiltGuard!.maxTiltDeg, m('lauma').tiltGuard!.seconds],
-    // "Solda os 3 ultimos blocos ou trava a rotacao dos 2 lideres."
-    // A magia dark acerta 1 alvo so (sim.ts dark 'lauma', fixo no codigo): o texto diz 2.
+    // Luz: soldas; sombra: um alvo escolhido.
     supreme: [SUPREME.lauma.weldCount, 1],
     // "Duas magias em < 8 s invertem esquerda/direita por 2 s."
     deficiency: [m('lauma').contextSwitch!.windowSeconds, m('lauma').contextSwitch!.seconds],
@@ -57,8 +56,7 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     deficiency: [m('pablo').gridSnap!.tremorSeconds],
   },
   fernando: {
-    // "Move e gira 30% mais rapido."
-    passive: [down(m('fernando').inputCooldownMul)],
+    passive: [],
     supreme: [],
     // "meio bloco" nao tem algarismo; layoutShift = 0.5 fica fora da extracao.
     deficiency: [],
@@ -107,15 +105,6 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
   },
 };
 
-/**
- * Divergencias reais de hoje: o texto promete um numero que o codigo nao tem.
- * Rodam com it.fails: se alguem corrigir texto ou codigo, o teste avisa para tirar daqui.
- */
-/** chave -> posicao do numero divergente; os outros numeros do texto seguem conferidos. */
-const KNOWN_MISMATCH = new Map<string, number>([
-  ['lauma.supreme', 1], // "2 lideres": a magia dark acerta 1 alvo so
-]);
-
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */
 const numbersIn = (text: string) => (text.match(/\d+(?:,\d+)?/g) ?? []).map((s) => Number(s.replace(',', '.')));
 const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -133,21 +122,11 @@ describe('numeros dos textos de habilidade = valores do codigo', () => {
     for (const slot of ['passive', 'supreme', 'deficiency'] as const) {
       const key = `${c.id}.${slot}`;
       const text = c[slot].text;
-      const bad = KNOWN_MISMATCH.get(key);
-      const pick = (xs: number[], keep: (i: number) => boolean) => xs.filter((_, i) => keep(i));
-      const all = () => true;
-      // Numeros que ja batem: um segundo erro no mesmo texto fica vermelho aqui.
       it(`${key}: "${text}"`, () => {
         const sources = SOURCES[c.id]?.[slot];
         expect(sources, `${key}: sem fontes declaradas em SOURCES`).toBeDefined();
-        const keep = bad === undefined ? all : (i: number) => i !== bad;
-        expect(pick(numbersIn(text), keep)).toEqual(pick(sources!.map(round), keep));
+        expect(numbersIn(text)).toEqual(sources!.map(round));
       });
-      if (bad !== undefined) {
-        it.fails(`${key}: divergencia conhecida no numero ${bad}`, () => {
-          expect(numbersIn(text)[bad]).toEqual(round(SOURCES[c.id]![slot][bad]!));
-        });
-      }
     }
   }
 });

@@ -183,7 +183,7 @@ for (const c of ROSTER) {
   };
   ability('Passiva', c.passive);
   ability('Suprema', c.supreme);
-  ability('Deficiencia', c.deficiency);
+  ability('Limitação na arena', c.deficiency);
   const taken = textNode('div', 'ja escolhido', 'taken');
   taken.hidden = true;
   b.append(taken);

@@ -84,7 +84,7 @@ describe('Lauma: Gestao de Crise (torre > 12 graus)', () => {
   });
 });
 
-describe('Pablo: Snap to Grid / TOC de 1 Pixel', () => {
+describe('Pablo: Snap to Grid / Fora da Grade', () => {
   const g = mods('pablo').gridSnap!;
 
   it('pouso alinhado (no pedestal) ganha +40% de atrito', () => {
