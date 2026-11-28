@@ -93,6 +93,16 @@ export function towerize(fixture: MatchSnapshot = FIXTURE, height = 12): DemoMat
   };
 }
 
+/**
+ * Segunda escalacao para screenshot: a fixture senta 7 dos 12 (sem Suleiman, Emilson, Rogerio, Rafael e Rose).
+ * Troca so o personagem de 5 vagas, para o pixel-diff de uma cena desenhar os bonecos que faltam.
+ */
+export const CAST_B: Readonly<Record<number, CharacterId>> = { 0: 'suleiman', 1: 'rafael', 2: 'rose', 4: 'emilson', 5: 'rogerio' };
+
+export function recast(fixture: MatchSnapshot, cast: Readonly<Record<number, CharacterId>>): MatchSnapshot {
+  return { ...fixture, seats: fixture.seats.map((s) => ({ ...s, character: cast[s.index] ?? s.character })) };
+}
+
 const NAMES = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fabio', 'Gabi'];
 
 export function demoRoom(phase: RoomState['phase'], fixture: MatchSnapshot = FIXTURE): RoomState {

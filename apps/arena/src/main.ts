@@ -1,9 +1,9 @@
 // Arena (TV): conecta em /ws, cria ou assiste a sala e desenha os snapshots. Nunca roda fisica.
-// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results|copiloto cena fixa sem servidor.
+// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results|copiloto cena fixa sem servidor (?cast=b troca 3 vagas).
 import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultRow, type RoomState } from '@septower/shared/net';
 import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
-import { FIXTURE, copilotoSample, demoResults, demoRoom, shapesOf, towerize } from './demo.js';
+import { CAST_B, FIXTURE, copilotoSample, demoResults, demoRoom, recast, shapesOf, towerize } from './demo.js';
 import { Arena, createEngine, type SeatScreen } from './scene.js';
 import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
@@ -98,11 +98,13 @@ function connect(): void {
 }
 
 function runDemo(which: string): void {
+  // ?cast=b: segunda escalacao (Suleiman, Emilson e Rogerio sentados), para o screenshot desenhar os 10.
+  const fx = q.get('cast') === 'b' ? recast(FIXTURE, CAST_B) : FIXTURE;
   const freeze = q.get('freeze') === '1';
   if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; arena.cues.holdMs = 1e9; }
   host = !isRoomCode(q.get('room')); // Na demo sem socket, ?room= reproduz a TV que assiste.
-  if (which === 'lobby') { applyRoom(demoRoom('lobby')); return; }
-  const sample = which === 'copiloto' ? copilotoSample(q.get('hint') !== '0') : FIXTURE;
+  if (which === 'lobby') { applyRoom(demoRoom('lobby', fx)); return; }
+  const sample = which === 'copiloto' ? copilotoSample(q.get('hint') !== '0') : fx;
   applyRoom(demoRoom('playing', sample));
   if (q.get('theme') === 'vek') arena.setTheme('vek');
   if (which === 'copiloto') {
@@ -110,7 +112,7 @@ function runDemo(which: string): void {
     arena.push(sample, performance.now());
     return;
   }
-  const dm = towerize(FIXTURE, Number(q.get('height') ?? 12));
+  const dm = towerize(fx, Number(q.get('height') ?? 12));
   arena.addShapes(dm.shapes);
   const start = performance.now();
   // Dois snapshots para a interpolacao ter prev e next. Os eventos da fixture (cast, hit...) so em ?demo=magic.

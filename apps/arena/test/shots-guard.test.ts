@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { ROSTER } from '../../../packages/shared/src/roster.js';
+import { CAST_B, FIXTURE, recast } from '../src/demo.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const shots = fileURLToPath(new URL('../scripts/shots.mjs', import.meta.url));
@@ -36,5 +38,14 @@ describe('pixel-diff da arena sem teatro', () => {
     });
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/--update recusado no CI/);
+  });
+
+  it('match-7 e match-7-vek (?cast=b) juntas sentam os 12 bonecos, Suleiman, Emilson, Rafael e Rose inclusive', () => {
+    expect(readFileSync(shots, 'utf8')).toMatch(/scene\('match-7-vek', '[^']*cast=b/);
+    const a = FIXTURE.seats.map((s) => s.character);
+    const b = recast(FIXTURE, CAST_B).seats.map((s) => s.character);
+    expect(b).toContain('suleiman');
+    expect(b).toContain('emilson');
+    expect(new Set([...a, ...b])).toEqual(new Set(ROSTER.map((c) => c.id)));
   });
 });

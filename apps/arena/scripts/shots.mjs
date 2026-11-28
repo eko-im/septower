@@ -125,7 +125,9 @@ const magic = await scene('magic-hit', 'demo=magic');
 // Fixture: 2 cast (pablo -> samuel, aurelio light) + 2 de demo.ts cueEvents (lauma, samuel light) = 4; o pool tem 3 raios.
 if (magic.beam < 3) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is), esperado 3`);
 await scene('results', 'demo=results');
-await scene('match-7-vek', 'demo=match&theme=vek');
+// Segunda escalacao: a fixture nao senta Suleiman, Emilson e Rogerio; aqui eles entram, para os 10 bonecos
+// passarem pelo pixel-diff (match-7 tem os outros 7).
+await scene('match-7-vek', 'demo=match&theme=vek&cast=b');
 
 // Prova diferencial sem golden novo: cena e camera identicas, so a presenca de placementHint varia.
 // Checa o quadro inteiro e as quatro celulas do T girado (coordenadas da fixture, nao do renderer).
