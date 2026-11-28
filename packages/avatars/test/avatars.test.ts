@@ -35,8 +35,8 @@ describe('bonequinhos', () => {
   const mats = avatarMaterials(scene);
   const built = new Map(ids.map((id) => [id, buildAvatar(scene, id, mats)] as const));
 
-  test('o elenco tem 10 e cada um tem boneco (tirar 1 do AVATARS quebra aqui)', () => {
-    expect(ids).toHaveLength(10);
+  test('o elenco tem 12 e cada um tem boneco (tirar 1 do AVATARS quebra aqui)', () => {
+    expect(ids).toHaveLength(12);
     for (const id of ids) {
       expect(AVATARS[id], id).toBeDefined();
       const a = built.get(id)!;
@@ -269,7 +269,7 @@ describe('retrato do celular', () => {
       seen.add(svg);
       expect(portraitUrl(id).startsWith('data:image/svg+xml')).toBe(true);
     }
-    expect(seen.size).toBe(10);
+    expect(seen.size).toBe(ids.length);
     expect(portraitSvg('aurelio')).toContain('REOPENED');
     expect(portraitSvg('samuel')).toContain('>PG<');
   });

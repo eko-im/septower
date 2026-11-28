@@ -4,7 +4,7 @@ import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultR
 import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
 import { FIXTURE, demoResults, demoRoom, towerize } from './demo.js';
-import { Arena, createEngine, withAvatar, type SeatScreen } from './scene.js';
+import { Arena, createEngine, type SeatScreen } from './scene.js';
 import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
 import { FrameMeter } from './meter.js';
@@ -57,7 +57,7 @@ function applyRoom(next: RoomState): void {
   if (next.phase === 'lobby') {
     // Partida anterior menor que o lobby: abre pedestal para quem entrou depois.
     if (next.seats.length > arena.places.length) arena.setSeats(next.seats.length, DIFFICULTIES[c.difficulty].lockZ);
-    arena.avatars.setCharacters(next.seats.map((s) => withAvatar(s.character)));
+    arena.avatars.setCharacters(next.seats.map((s) => s.character));
   }
   if (next.phase === 'lobby' && was === 'results') { arena.reset(); results = null; }
   showPhase();
