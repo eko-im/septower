@@ -20,3 +20,12 @@ describe('serie na arena (R10)', () => {
     expect(seriesNote(sr(4, true), null)).toBe('Fim da série (4 episódios)');
   });
 });
+
+describe('resultados em serie cabem na TV (review #93)', () => {
+  it('em serie o placar somado toma o lugar da tabela do episodio: 1 tabela so na tela', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/this\.table\.hidden = !!sr;/);
+    expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toMatch(/\.results table\[hidden\] \{ display: none; \}/);
+  });
+});

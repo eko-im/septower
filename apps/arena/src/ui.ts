@@ -285,9 +285,12 @@ export class Results {
     this.renderSeries(rows, series, secondsLeft);
   }
 
-  /** Placar somado da serie, embaixo da tabela do episodio. Fora de serie a tela fica como antes. */
+  /** Placar somado da serie no lugar da tabela do episodio. Fora de serie a tela fica como antes. */
   private renderSeries(rows: readonly ResultRow[], sr: SeriesState | null, secondsLeft: number | null): void {
     this.seriesNote.hidden = this.seriesTable.hidden = !sr;
+    // Uma tabela so: em serie o placar somado toma o lugar da do episodio (2 tabelas com 7 vagas
+    // passam da altura de uma TV 720p e cortam o botao de sair; review #93).
+    this.table.hidden = !!sr;
     this.again.textContent = sr && !sr.done ? 'Sair da série' : 'Jogar de novo';
     if (!sr) return;
     this.seriesNote.textContent = seriesNote(sr, secondsLeft);
