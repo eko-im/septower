@@ -15,7 +15,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Medido em 48 runs verdes (2026-11-28): job de 293-578 s, p50 407 s, p95 560 s. 2 runs do #74 cortados em 10 min
+    # com `npm run check` em 563-565 s; com o Playwright (ate 86 s) o pior caso fica perto de 690 s. 16 min = 690 s + ~40%.
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
