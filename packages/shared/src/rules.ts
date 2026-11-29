@@ -15,6 +15,8 @@ export interface Difficulty {
   raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
   /** Meta da RACE nesta dificuldade, por cima de MODES.RACE.goalHeight. */
   raceGoalHeight?: number;
+  /** Vidas da SURVIVAL e da PUZZLE nesta dificuldade, por cima de MODES[mode].lives. */
+  modeLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
 }
 
 // 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
@@ -83,7 +85,10 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
 
 /** Regras da partida: o modo mais o que a dificuldade troca na RACE. SSOT para sim, arena e playtests. */
 export function matchRules(mode: ModeId, difficulty: DifficultyId): ModeRules {
-  if (mode !== 'RACE') return MODES[mode];
   const d = DIFFICULTIES[difficulty];
+  if (mode !== 'RACE') {
+    const lives = d.modeLives?.[mode];
+    return lives === undefined ? MODES[mode] : { ...MODES[mode], lives };
+  }
   return { ...MODES.RACE, ...d.raceMagic, ...(d.raceGoalHeight === undefined ? {} : { goalHeight: d.raceGoalHeight }) };
 }
