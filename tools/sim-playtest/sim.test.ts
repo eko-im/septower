@@ -45,6 +45,9 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     const surv = await runSim({ ...o, mode: 'SURVIVAL', maxSeconds: 20 });
     expect(race.seats.reduce((n, s) => n + s.settles, 0)).toBeGreaterThan(0);
     expect(surv.seats.map((s) => s.settles)).toEqual([0, 0, 0]);
+    // R12: so na RACE a peca sem pensar olha a torre.
+    expect(race.seats.reduce((n, s) => n + s.looks, 0)).toBeGreaterThan(0);
+    expect(surv.seats.map((s) => s.looks)).toEqual([0, 0, 0]);
   }, 90_000);
 
   it('R11: towerShift mede o maior passo da torre e ignora a peca ativa', () => {
@@ -94,9 +97,9 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     const c = person(true).aimSloppy(0, at(8))!;
     expect(c.x).toBe(-1.5);
     expect(c.path).toEqual([]);
-    // Barra em pe: sem pensar a pessoa nao gira (o planejador inteiro deitaria a barra).
-    const bar = person(true).aimSloppy(0, at(9))!;
-    expect(bar.path).toEqual([]);
+    // Barra em pe no pedestal vazio: o planejador inteiro deita a barra; sem pensar a pessoa nao gira.
+    tv.snap.seats[0]!.bodies = tv.snap.seats[0]!.bodies.filter((b) => b.id === 9);
+    expect(person(true).aimSloppy(0, at(9))!.path).toEqual([]);
     // SURVIVAL/PUZZLE: sem plano, a coluna sorteada de antes.
     expect(person(false).aimSloppy(0, at(8))).toBeNull();
   });

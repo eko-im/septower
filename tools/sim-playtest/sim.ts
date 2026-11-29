@@ -52,6 +52,8 @@ export interface SimSeat {
   idles: number;
   /** R11: pecas em que a pessoa esperou a torre parar antes de soltar (so RACE). */
   settles: number;
+  /** R12: pecas "sem pensar" em que a pessoa olhou o topo da torre (so RACE). */
+  looks: number;
 }
 
 export interface SimResult {
@@ -263,7 +265,7 @@ export function darkTarget(targets: readonly number[], snap: MatchSnapshot | nul
 export class Person {
   self: SelfSnapshot | null = null;
   stop = false;
-  taps = 0; misplays = 0; idles = 0; settles = 0;
+  taps = 0; misplays = 0; idles = 0; settles = 0; looks = 0;
   private lastTap = 0;
   private casting = false;
   constructor(
@@ -337,7 +339,9 @@ export class Person {
    * seguem com a coluna sorteada (null), ligar la numa rodada propria.
    */
   aimSloppy(seatIdx: number, active: BodySnapshot) {
-    return this.lookSloppy ? this.plan(seatIdx, active, false) : null;
+    if (!this.lookSloppy) return null;
+    this.looks++;
+    return this.plan(seatIdx, active, false);
   }
 
   /** Espera a torre da vaga parar (SETTLE), olhando a TV. */
@@ -558,7 +562,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
         finished: row?.finished ?? s.finished, eliminated: row?.eliminated ?? s.eliminated,
         eliminatedAtS: x.elimAt === null ? null : +x.elimAt.toFixed(1),
         casts: row?.magicCast ?? x.cast, hits: x.hit, lockedShare: x.alive ? +(x.locked / x.alive).toFixed(3) : 0,
-        taps: person.taps, misplays: person.misplays, idles: person.idles, settles: person.settles,
+        taps: person.taps, misplays: person.misplays, idles: person.idles, settles: person.settles, looks: person.looks,
       };
     });
     const winner = res?.winner ?? null;
