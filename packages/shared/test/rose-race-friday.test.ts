@@ -4,14 +4,14 @@
 // Ver reports/septower-r17-rose-race-sexta.md.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  DIFFICULTIES, MODES, Match, PHYSICS, initPhysics,
-  type DifficultyId, type ModeId,
+  DIFFICULTIES, MODES, Match, PHYSICS, ROSTER, initPhysics, resolveModifiers,
+  type CharacterId, type DifficultyId, type ModeId,
 } from '../src/index.js';
 
 beforeAll(async () => { await initPhysics(); });
 
-const hardSpeed = (mode: ModeId, difficulty: DifficultyId) => {
-  const m = new Match({ seed: 42, seats: [{ character: 'rose' }], mode, difficulty, episode: 1, theme: 'vek' });
+const hardSpeed = (mode: ModeId, difficulty: DifficultyId, character: CharacterId = 'rose') => {
+  const m = new Match({ seed: 42, seats: [{ character }], mode, difficulty, episode: 1, theme: 'vek' });
   const s = m.seats[0]!;
   const v = m.fallSpeed({ ...s, hard: true });
   m.free();
@@ -26,6 +26,14 @@ describe('Rose: hard drop na RACE Sexta 18h (R17)', () => {
         if (mode === 'RACE' && d === 'FRIDAY_18H') continue;
         expect(hardSpeed(mode, d), `${mode}/${d}`).toBeCloseTo(PHYSICS.hardDropSpeed * 0.7, 6);
       }
+    }
+  });
+
+  it('RACE Sexta: os outros personagens seguem com o hard drop do roster', () => {
+    for (const c of ROSTER) {
+      if (c.id === 'rose') continue;
+      expect(hardSpeed('RACE', 'FRIDAY_18H', c.id), c.id)
+        .toBeCloseTo(PHYSICS.hardDropSpeed * resolveModifiers(c.id).hardDropMul, 6);
     }
   });
 });
