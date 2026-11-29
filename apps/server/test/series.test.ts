@@ -1,7 +1,7 @@
 // R10: serie opt-in no lobby. Padrao segue 1 episodio; com `series` os ep. 1..4 seguem sozinhos na mesma sala.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initPhysics, PHYSICS, SERIES_BREAK_SECONDS, type ResultRow, type RoomState, type ServerMsg } from '@septower/shared';
-import { Room, type Peer } from '../src/room.js';
+import { Room, SERIES_MAX_SECONDS, type Peer } from '../src/room.js';
 
 beforeAll(async () => { await initPhysics(); });
 
@@ -17,8 +17,8 @@ const tv = (): Tv => {
 };
 
 /** Sala so de bots, RACE com meta baixa (dev): cada episodio acaba em poucos segundos de jogo. */
-function room(series: boolean): { r: Room; t: Tv } {
-  const r = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 30, matchSeed: 7, devGoalHeight: 2 });
+function room(series: boolean, devGoalHeight = 2): { r: Room; t: Tv } {
+  const r = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 30, matchSeed: 7, devGoalHeight });
   const t = tv();
   r.addArena(t.peer);
   r.config = { ...r.config, mode: 'RACE', difficulty: 'INTERN', bots: 3, ...(series ? { series: true } : {}) };
@@ -127,4 +127,23 @@ describe('serie de episodios (R10)', () => {
     until(r, 'playing', BREAK);
     expect(r.state().series!.episode).toBe(2);
   });
+
+  it('R11: serie para antes de passar do teto quando os episodios sao longos', () => {
+    // Meta inalcancavel: cada episodio so acaba no Encerrar, aos 80 s de jogo (RACE Sexta 18h tem 40-60 s).
+    const { r, t } = room(true, 1000);
+    const ep = 80 * PHYSICS.tickHz;
+    const play = () => { for (let k = 0; k < ep; k++) r.step(parts()); expect(r.phase).toBe('playing'); expect(r.handle(t.peer, { t: 'end' })).toBeNull(); };
+    play();
+    // 80 + 8 + 80 = 168 s cabe no teto: segue.
+    expect(r.state().series!.done).toBe(false);
+    until(r, 'playing', BREAK);
+    play();
+    // 168 + 8 + 80 = 256 s passaria do teto: o ep. 2 e o ultimo.
+    const sr = r.state().series!;
+    expect(SERIES_MAX_SECONDS).toBe(180);
+    expect(sr).toMatchObject({ index: 2, of: 2, done: true, nextInSeconds: null });
+    for (let k = 0; k < BREAK * 2; k++) r.step(parts());
+    expect(r.phase).toBe('results');
+    expect(t.results).toHaveLength(2);
+  }, 60_000);
 });
