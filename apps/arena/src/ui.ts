@@ -3,7 +3,7 @@ import type { ArenaMsg, ResultRow, RoomConfig, RoomState, SeriesState } from '@s
 import { effectBase, type CharacterId, type MatchSnapshot } from '@septower/shared/view';
 import { CHARACTER_COLOR, effectVisual } from './look.js';
 import { finishCountdown, HudFeedback } from './juice.js';
-import { DIFFICULTIES, EPISODES, MAX_SEATS, MODES, ROSTER, type EpisodeId, type ThemeId } from './shared.js';
+import { DIFFICULTIES, EPISODES, MAX_SEATS, MODES, ROSTER, matchRules, type DifficultyId, type EpisodeId, type ModeId, type ThemeId } from './shared.js';
 import type { SeatScreen } from './scene.js';
 import { finishHoldFor, secs, type CueTracker } from './cues.js';
 import qrcode from 'qrcode-generator';
@@ -25,11 +25,23 @@ export interface UiHandlers {
   onAgain(): void;
 }
 
+/** Quem esta na sala e ainda escolhe: o servidor recusa o `start` (`not_ready`) enquanto houver alguem assim. */
+export const choosing = (room: RoomState): string[] => room.seats.filter((s) => !s.bot && s.connected && !s.ready).map((s) => s.name);
+
 /**
  * Iniciar so com gente na sala: 1+ jogador sentado ou 1+ bot pedido (bots sentam no `start`).
  * Sala vazia e 0 bots: o servidor responderia `no_seats`, entao o botao fica desligado.
+ * Auditoria 2 Q2: e com todos prontos, a mesma regra do `start()` do servidor (sem isso o clique dava `not_ready`).
  */
-export const canStart = (room: RoomState): boolean => room.seats.length > 0 || room.config.bots > 0;
+export const canStart = (room: RoomState): boolean => (room.seats.length > 0 || room.config.bots > 0) && choosing(room).length === 0;
+
+/** Auditoria 2 U1: a capa diz a regra do modo escolhido, lida de matchRules (a RACE do PR #87). */
+export const tagline = (mode: ModeId, difficulty: DifficultyId): string => {
+  const r = matchRules(mode, difficulty);
+  if (!Number.isFinite(r.goalHeight)) return 'Sete torres, uma sala. Não deixe cair: vence quem ficar com vida.';
+  return `Sete torres, uma sala. Leve a torre à META (${r.goalHeight} m) e segure ${r.finishHoldSeconds} s. `
+    + `Em ${Math.round(r.timeLimitSeconds / 60)} min, vence a mais alta.`;
+};
 
 const SERIES_OPTION = 'series';
 const SERIES_LABEL = 'Série 1 a 4';
@@ -52,6 +64,7 @@ export class Lobby {
   private readonly players = el('ol', 'players');
   private readonly startBtn = el('button', 'big', 'Iniciar');
   private readonly note = el('p', 'note');
+  private readonly tagline = el('p', 'tagline', tagline('RACE', 'INTERN'));
   /** A serie nao tem select proprio: e a ultima opcao do select de episodio (o lobby nao muda de layout). */
   private readonly selects: Record<Exclude<keyof RoomConfig, 'series'>, HTMLSelectElement>;
   private host = false;
@@ -61,7 +74,7 @@ export class Lobby {
     const brand = el('header', 'brand');
     const stripe = el('div', 'stripe');
     for (const c of ROSTER.slice(0, MAX_SEATS)) { const s = el('span'); s.style.background = CHARACTER_COLOR[c.id]; stripe.append(s); }
-    brand.append(el('h1', 'logo', 'SEPTOWER'), stripe, el('p', 'tagline', 'Sete torres, uma sala. Quem empilha mais alto vence.'));
+    brand.append(el('h1', 'logo', 'SEPTOWER'), stripe, this.tagline);
     const head = el('div', 'panel join');
     this.qr.alt = 'Escaneie com a câmera do celular no mesmo Wi-Fi para entrar nesta sala';
     this.qr.hidden = true;
@@ -157,7 +170,9 @@ export class Lobby {
     if (!room.seats.length) this.players.append(el('li', 'empty', 'Ninguém entrou ainda'));
     this.startBtn.hidden = !host;
     this.startBtn.disabled = !canStart(room);
-    this.startBtn.title = this.startBtn.disabled ? 'Espere alguém entrar pelo QR (ou ligue bots)' : '';
+    const wait = choosing(room);
+    this.startBtn.title = !this.startBtn.disabled ? '' : wait.length ? `Esperando ${wait.join(', ')} escolher` : 'Espere alguém entrar pelo QR (ou ligue bots)';
+    this.tagline.textContent = tagline(c.mode, c.difficulty);
     this.note.textContent = host ? '' : 'Esta tela assiste. Quem criou a sala comanda.';
   }
 

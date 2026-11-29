@@ -3,10 +3,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROOM_CONFIG, type RoomState, type SeatInfo } from '@septower/shared/net';
-import { canStart } from '../src/ui.js';
+import { canStart, tagline } from '../src/ui.js';
+import { matchRules } from '../src/shared.js';
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const seat = (bot: boolean): SeatInfo => ({ index: 0, name: 'Ana', character: null, ready: false, connected: true, bot, matchIndex: null });
+const seat = (bot: boolean, ready = true, name = 'Ana', connected = true): SeatInfo => ({ index: 0, name, character: ready ? 'samuel' : null, ready, connected, bot, matchIndex: null });
 const room = (seats: SeatInfo[], bots = 0): RoomState => ({ code: 'ABCD', phase: 'lobby', config: { ...DEFAULT_ROOM_CONFIG, bots }, joinUrl: 'http://x/play/', seats });
 
 describe('lobby da arena (r6)', () => {
@@ -14,6 +15,25 @@ describe('lobby da arena (r6)', () => {
     expect(canStart(room([]))).toBe(false);
     expect(canStart(room([seat(false)]))).toBe(true);
     expect(canStart(room([], 2))).toBe(true);
+  });
+
+  it('auditoria 2 Q2: Iniciar desligado enquanto alguem conectado ainda escolhe (o servidor daria not_ready)', () => {
+    expect(canStart(room([seat(false, true), seat(false, false, 'Bruno')]))).toBe(false);
+    expect(canStart(room([seat(false, false, 'Bruno')], 3))).toBe(false);
+    expect(canStart(room([seat(false, true), seat(false, false, 'Caiu', false)]))).toBe(true); // caiu: o servidor nao espera
+    expect(canStart(room([seat(false, true), seat(false, true, 'Bruno')]))).toBe(true);
+  });
+
+  it('auditoria 2 U1: a capa diz a regra do modo (meta + 3 s na RACE; vidas nos outros), nunca "mais alto vence"', () => {
+    const race = matchRules('RACE', 'STAFF');
+    const t = tagline('RACE', 'STAFF');
+    expect(t).toContain(`META (${race.goalHeight} m)`);
+    expect(t).toContain(`segure ${race.finishHoldSeconds} s`);
+    expect(t).toContain(`Em ${race.timeLimitSeconds / 60} min`);
+    for (const m of ['SURVIVAL', 'PUZZLE'] as const) expect(tagline(m, 'INTERN')).toMatch(/vence quem ficar com vida/);
+    const src = read('../src/ui.ts');
+    expect(src).not.toMatch(/mais alto vence/);
+    expect(src).toMatch(/this\.tagline\.textContent = tagline\(c\.mode, c\.difficulty\);/);
   });
 
   it('o lobby liga o disabled do botao Iniciar a canStart', () => {

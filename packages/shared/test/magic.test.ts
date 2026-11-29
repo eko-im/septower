@@ -443,7 +443,10 @@ describe('supremos: light e dark', () => {
     const first = s.bridge;
     expect(first).not.toBeNull();
     m.run(S); // a viga dura bridgeSeconds: segue viva
+    const extra = () => m.world.bodies.len() - s.landed.length - (s.active ? 1 : 0); // pedestal + viga(s)
+    const before = extra();
     charged(m, 0); light(m, 0); // antes: RuntimeError unreachable no towerHeight
+    expect(extra()).toBe(before); // a viga velha sai do mundo, nao so do seat
     expect(s.bridge).not.toBeNull();
     expect(s.bridge).not.toBe(first);
     m.run(S);
