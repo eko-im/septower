@@ -92,6 +92,8 @@
       .hud .count:empty { display: none; }
       .end-match { position: absolute; right: 16px; top: 12px; pointer-events: auto; padding: 6px 16px; border-radius: 999px; background: #000a; border: 2px solid #ff8a7a; color: #ffd0c8; font-size: 18px; font-weight: 700; cursor: pointer; }
       .end-match[hidden] { display: none; }
+      .series-label { position: absolute; left: 16px; top: 12px; padding: 4px 14px; border-radius: 999px; background: #000a; border: 2px solid #9ad0ff; font-size: 20px; font-weight: 800; color: #cfe8ff; }
+      .series-label[hidden], .series-note[hidden], .series-table[hidden] { display: none; }
       .goal-label { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 4px 18px; border-radius: 999px; background: #000a; border: 2px solid #ffd27a; font-size: 26px; font-weight: 800; letter-spacing: 0.1em; color: #ffd27a; text-shadow: 0 2px 6px #000; }
 
       .results { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; background: #000b; }
@@ -101,6 +103,8 @@
       .results th { font-size: 20px; opacity: 0.7; text-transform: uppercase; }
       .results tr td:nth-child(2) { color: var(--c); font-weight: 700; }
       .results tr.win { background: #ffd27a22; }
+      .results .series-note { margin: 0; font-size: 26px; color: #cfe8ff; }
+      .results .series-table { font-size: 24px; }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
     </style>
   </head>

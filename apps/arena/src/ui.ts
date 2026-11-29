@@ -1,5 +1,5 @@
 // Telas em HTML por cima do canvas: lobby, HUD por vaga, resultados. So le estado; manda pedidos ao servidor.
-import type { ArenaMsg, ResultRow, RoomConfig, RoomState } from '@septower/shared/net';
+import type { ArenaMsg, ResultRow, RoomConfig, RoomState, SeriesState } from '@septower/shared/net';
 import { effectBase, type CharacterId, type MatchSnapshot } from '@septower/shared/view';
 import { CHARACTER_COLOR, effectVisual } from './look.js';
 import { finishCountdown, HudFeedback } from './juice.js';
@@ -31,6 +31,19 @@ export interface UiHandlers {
  */
 export const canStart = (room: RoomState): boolean => room.seats.length > 0 || room.config.bots > 0;
 
+const SERIES_OPTION = 'series';
+const SERIES_LABEL = 'Série 1 a 4';
+
+/** "Ep. 2 de 4" no alto da partida; vazio fora de serie. */
+export const seriesLabel = (sr: SeriesState | null | undefined): string => (sr ? `Ep. ${sr.index} de ${sr.of}` : '');
+
+/** Linha do intervalo/fim da serie na tela de resultados. */
+export const seriesNote = (sr: SeriesState | null | undefined, secondsLeft: number | null): string => {
+  if (!sr) return '';
+  if (sr.done) return `Fim da série (${sr.of} episódios)`;
+  return `Episódio ${sr.index} de ${sr.of} · próximo em ${secs(Math.max(0, secondsLeft ?? sr.nextInSeconds ?? 0))}`;
+};
+
 export class Lobby {
   readonly root = el('section', 'screen lobby');
   private readonly code = el('div', 'code');
@@ -39,7 +52,8 @@ export class Lobby {
   private readonly players = el('ol', 'players');
   private readonly startBtn = el('button', 'big', 'Iniciar');
   private readonly note = el('p', 'note');
-  private readonly selects: Record<keyof RoomConfig, HTMLSelectElement>;
+  /** A serie nao tem select proprio: e a ultima opcao do select de episodio (o lobby nao muda de layout). */
+  private readonly selects: Record<Exclude<keyof RoomConfig, 'series'>, HTMLSelectElement>;
   private host = false;
 
   constructor(private readonly h: UiHandlers) {
@@ -72,14 +86,14 @@ export class Lobby {
     };
     this.selects = {
       theme: opts([['arcane', 'Arcano'], ['vek', 'Vek']]),
-      episode: opts(Object.values(EPISODES).map((e) => [String(e.id), `${e.id}. ${e.names.arcane}`])),
+      episode: opts([...Object.values(EPISODES).map((e): [string, string] => [String(e.id), `${e.id}. ${e.names.arcane}`]), [SERIES_OPTION, SERIES_LABEL]]),
       mode: opts(Object.keys(MODES).map((m) => [m, m])),
       difficulty: opts(Object.keys(DIFFICULTIES).map((d) => [d, d])),
       bots: opts(Array.from({ length: MAX_SEATS + 1 }, (_, i) => [String(i), `${i} bots`])),
     };
     const form = el('div', 'form');
-    const labels: Record<keyof RoomConfig, string> = { theme: 'Tema', episode: 'Episódio', mode: 'Modo', difficulty: 'Dificuldade', bots: 'Bots' };
-    for (const k of Object.keys(this.selects) as (keyof RoomConfig)[]) {
+    const labels: Record<keyof typeof this.selects, string> = { theme: 'Tema', episode: 'Episódio', mode: 'Modo', difficulty: 'Dificuldade', bots: 'Bots' };
+    for (const k of Object.keys(this.selects) as (keyof typeof this.selects)[]) {
       const l = el('label', undefined, labels[k]);
       l.append(this.selects[k]);
       form.append(l);
@@ -96,9 +110,13 @@ export class Lobby {
   private sendConfig(): void {
     if (!this.host) return;
     const s = this.selects;
+    const series = s.episode.value === SERIES_OPTION;
     this.h.send({
       t: 'config',
-      config: { theme: s.theme.value as ThemeId, episode: Number(s.episode.value) as EpisodeId, mode: s.mode.value as RoomConfig['mode'], difficulty: s.difficulty.value as RoomConfig['difficulty'], bots: Number(s.bots.value) },
+      config: {
+        theme: s.theme.value as ThemeId, episode: series ? 1 : Number(s.episode.value) as EpisodeId, mode: s.mode.value as RoomConfig['mode'], difficulty: s.difficulty.value as RoomConfig['difficulty'], bots: Number(s.bots.value),
+        ...(series ? { series: true } : {}),
+      },
     });
   }
 
@@ -123,8 +141,8 @@ export class Lobby {
     const c = room.config;
     this.selects.theme.value = c.theme;
     // Nome do episodio no tema escolhido.
-    for (const o of Array.from(this.selects.episode.options)) o.textContent = `${o.value}. ${EPISODES[Number(o.value) as EpisodeId].names[c.theme]}`;
-    this.selects.episode.value = String(c.episode);
+    for (const o of Array.from(this.selects.episode.options)) if (o.value !== SERIES_OPTION) o.textContent = `${o.value}. ${EPISODES[Number(o.value) as EpisodeId].names[c.theme]}`;
+    this.selects.episode.value = c.series ? SERIES_OPTION : String(c.episode);
     this.selects.mode.value = c.mode;
     this.selects.difficulty.value = c.difficulty;
     this.selects.bots.value = String(c.bots);
@@ -153,6 +171,7 @@ export class Hud {
   readonly root = el('section', 'hud');
   private readonly boxes: HTMLDivElement[] = [];
   private readonly goal = el('div', 'goal-label');
+  private readonly seriesTag = el('div', 'series-label');
   private readonly reachedAt = new Map<number, number>();
   private readonly feedback = new HudFeedback();
   private readonly last: string[] = [];
@@ -160,7 +179,8 @@ export class Hud {
   holdMs: number | null = null;
 
   constructor() {
-    this.root.append(this.goal);
+    this.seriesTag.hidden = true;
+    this.root.append(this.goal, this.seriesTag);
   }
 
   /** lost = flash vermelho; hit = nome e cor de quem lancou; blocked = escudo anulou. */
@@ -175,6 +195,9 @@ export class Hud {
   }
 
   update(snap: MatchSnapshot | null, room: RoomState | null, screens: readonly SeatScreen[], goalScreen: SeatScreen | null, goal: number | null, holdSeconds: number, cues: CueTracker | null = null): void {
+    const tag = seriesLabel(room?.series);
+    this.seriesTag.hidden = tag === '';
+    if (this.seriesTag.textContent !== tag) this.seriesTag.textContent = tag;
     const n = snap?.seats.length ?? 0;
     while (this.boxes.length < n) {
       const b = el('div', 'seat');
@@ -235,14 +258,17 @@ export class Results {
   readonly root = el('section', 'screen results');
   private readonly title = el('h1');
   private readonly table = el('table');
+  private readonly seriesNote = el('p', 'series-note');
+  private readonly seriesTable = el('table', 'series-table');
   private readonly again = el('button', 'big', 'Jogar de novo');
 
   constructor(h: UiHandlers) {
     this.again.addEventListener('click', () => h.onAgain());
-    this.root.append(this.title, this.table, this.again);
+    this.seriesNote.hidden = this.seriesTable.hidden = true;
+    this.root.append(this.title, this.table, this.seriesNote, this.seriesTable, this.again);
   }
 
-  render(winner: number | null, rows: readonly ResultRow[], host: boolean): void {
+  render(winner: number | null, rows: readonly ResultRow[], host: boolean, series: SeriesState | null = null, secondsLeft: number | null = null): void {
     const w = rows.find((r) => r.matchIndex === winner);
     this.title.textContent = w ? `${w.name} venceu!` : 'Fim de jogo';
     this.title.style.setProperty('--c', w ? colorOf(w.character) : '#fff');
@@ -256,5 +282,23 @@ export class Results {
       return tr;
     }));
     this.again.hidden = !host;
+    this.renderSeries(rows, series, secondsLeft);
+  }
+
+  /** Placar somado da serie, embaixo da tabela do episodio. Fora de serie a tela fica como antes. */
+  private renderSeries(rows: readonly ResultRow[], sr: SeriesState | null, secondsLeft: number | null): void {
+    this.seriesNote.hidden = this.seriesTable.hidden = !sr;
+    this.again.textContent = sr && !sr.done ? 'Sair da série' : 'Jogar de novo';
+    if (!sr) return;
+    this.seriesNote.textContent = seriesNote(sr, secondsLeft);
+    const head = el('tr');
+    for (const t of ['', 'Placar da série', 'Vitórias', 'Altura somada', 'Perdidos']) head.append(el('th', undefined, t));
+    this.seriesTable.replaceChildren(head, ...sr.totals.map((t, i) => {
+      const r = rows.find((x) => x.matchIndex === t.matchIndex);
+      const tr = el('tr', i === 0 ? 'win' : undefined);
+      tr.style.setProperty('--c', colorOf(r?.character ?? null));
+      for (const v of [`${i + 1}.`, r ? (r.bot ? `${r.name} (bot)` : r.name) : `vaga ${t.matchIndex + 1}`, String(t.wins), `${t.height.toFixed(1)} m`, String(t.lostBlocks)]) tr.append(el('td', undefined, v));
+      return tr;
+    }));
   }
 }
