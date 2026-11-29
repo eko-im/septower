@@ -128,8 +128,14 @@ export class Tv {
   }
 }
 
-/** Vaga travada na TV: o jogo descarta mover/girar (sim.ts apply). */
-const lockedOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && (s.lockedTicks > 0 || s.effects.some((f) => f.id === 'status-modal'));
+/**
+ * Efeitos em que um mover pode nao andar (sim.ts apply): status-modal descarta; cors descarta o
+ * toque que cai em tick par; context-switch inverte o passo, que pode bater na borda da faixa.
+ * Medido (R7, #33): o toque que nao andou recebia o passo do toque seguinte (129-383 ms no p99).
+ */
+const NO_STEP_EFFECTS = new Set(['status-modal', 'cors', 'context-switch']);
+/** Vaga na TV em que o toque pode nao virar passo: travada ou com um efeito acima. */
+const lockedOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && (s.lockedTicks > 0 || s.effects.some((f) => NO_STEP_EFFECTS.has(f.id)));
 
 /**
  * Latencia de passo: toque de mover -> primeiro snapshot da TV com a peca deslocada.

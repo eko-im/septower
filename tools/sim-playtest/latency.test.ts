@@ -34,6 +34,33 @@ describe('LatencyMeter do playtest simulado', () => {
     expect(m.locked).toBe(1);
   });
 
+  // R7 (medido em SURVIVAL/PLENO/ep2/3p/s1027): sob cors o toque em tick par some; o passo do
+  // toque seguinte era creditado a ele (282 ms). context-switch: passo invertido bate na borda (257 ms).
+  for (const fx of ['cors', 'context-switch']) {
+    it(`toque com ${fx} na TV que nao andou nao recebe o passo do toque seguinte`, () => {
+      const tv = new Tv();
+      const m = new LatencyMeter(tv);
+      tv.update(snap(0, 0, [fx])); m.onSnapshot(0);
+      m.sent(0, 7, 0, 0, 0); // o jogo descartou (ou bateu na borda)
+      tv.update(snap(0, 0, [fx])); m.onSnapshot(250);
+      tv.update(snap(0)); m.onSnapshot(260); // efeito acabou
+      m.sent(0, 7, 0, 0, 260); // este anda
+      tv.update(snap(-0.5)); m.onSnapshot(290);
+      expect(m.samples).toEqual([30]);
+      expect(m.locked).toBe(1);
+    });
+  }
+
+  it('efeito que nao barra o passo nao tira o toque do p99', () => {
+    const tv = new Tv();
+    const m = new LatencyMeter(tv);
+    tv.update(snap(0, 0, ['crisis'])); m.onSnapshot(0);
+    m.sent(0, 7, 0, 0, 0);
+    tv.update(snap(0.5, 0, ['crisis'])); m.onSnapshot(120);
+    expect(m.samples).toEqual([120]);
+    expect(m.locked).toBe(0);
+  });
+
   it('latencia real alta continua aparecendo (a regra nao esconde servidor lento)', () => {
     const tv = new Tv();
     const m = new LatencyMeter(tv);
