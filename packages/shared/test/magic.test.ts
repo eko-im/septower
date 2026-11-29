@@ -457,7 +457,26 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Rogerio light: flag laser de 8 s; dark: status-modal descarta inputs por 3 s', () => {
+  it('Rogerio dark (CA-05): na Sexta 18h a trava acaba antes de a peca recem-nascida pousar', () => {
+    // Pior caso: a trava cai no tick em que a peca nasce, no nivel mais rapido.
+    // Com a trava antiga de 3 s a peca (vida ~2,1 s) pousava travada: 0 s de jogo.
+    const m = make(['rogerio', null], { difficulty: 'FRIDAY_18H' });
+    const s = m.seats[1]!;
+    const before = s.piecesSpawned;
+    until(m, () => s.piecesSpawned !== before);
+    const p = s.active!;
+    charged(m, 0);
+    dark(m, 0, 1);
+    expect(flag(m, 1, 'status-modal')).toBeDefined();
+    until(m, () => !s.fx.has('status-modal') || s.active !== p);
+    expect(s.active).toBe(p);
+    const x = p.body.translation().x;
+    send(m, 1, { t: 'move', dx: 1, dz: 0 });
+    expect(p.body.translation().x).toBeCloseTo(x + PHYSICS.gridStep, 6);
+    m.free();
+  });
+
+  it(`Rogerio light: flag laser de 8 s; dark: status-modal descarta inputs por ${SUPREME.rogerio.statusModalSeconds} s`, () => {
     const m = make(['rogerio', null]);
     send(m, 1, { t: 'soft', on: true });
     expect(m.seats[1]!.soft).toBe(true);

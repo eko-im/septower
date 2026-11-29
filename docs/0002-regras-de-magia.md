@@ -63,7 +63,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 | Fernando | a peca ativa atravessa a lateral do pedestal por 1 s sem cair (sem colisao lateral) | impulso lateral de 2 m/s no bloco do topo do alvo | - |
 | Samuel | ROLLBACK simples (secao 5) | congela inputs do alvo 1,5 s (`lockedTicks`) | - |
 | Nelcael | ponte: viga `I` fixa sobre o topo, centrada no pedestal por 4 s | flag `cors` 2 s: inputs do alvo descartados nos ticks pares | sem sorteio |
-| Rogerio | linha-guia de queda 8 s (flag `laser`) | flag `status-modal` 3 s: inputs do alvo descartados | modal = trava de input |
+| Rogerio | linha-guia de queda 8 s (flag `laser`) | flag `status-modal` 1,2 s (CA-05: 3 s travava a peça inteira na Sexta 18h): inputs do alvo descartados | modal = trava de input |
 | Aurelio | Quality Gate: proximos 3 blocos perdidos nao contam | proxima peca do alvo pousa com atrito 0,1 (gelatina) | "no lider" vira o alvo escolhido |
 
 ## 5. Cortes e versoes simples (review #18)
