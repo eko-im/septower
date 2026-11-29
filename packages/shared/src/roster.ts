@@ -97,7 +97,8 @@ export const SUPREME = {
   fernando: { phaseSeconds: 1, pushSpeed: 2 },
   samuel: { rollbackSeconds: 3, freezeSeconds: 1.5, freezeSeconds3D: 1 },
   nelcael: { bridgeSeconds: 4, corsSeconds: 2 },
-  rogerio: { laserSeconds: 8, statusModalSeconds: 3 },
+  // CA-05: trava de 1,2 s = 56% da vida da peca na Sexta 18h (2,13 s); 3 s travava a peca inteira.
+  rogerio: { laserSeconds: 8, statusModalSeconds: 1.2 },
   aurelio: { qualityGateBlocks: 3, jellyFriction: 0.1 },
   rafael: { rodeoSeconds: 3 },
   rose: { maxShields: 1, darkPiece: 'S' },

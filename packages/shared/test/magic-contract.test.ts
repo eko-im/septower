@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EFFECT_IDS, effectBase, type GameEventType, type MatchSnapshot } from '../src/view.js';
-import { Match, initPhysics, parseCommand, PIECE_CELLS, MAGIC, type MatchConfig } from '../src/index.js';
+import { Match, initPhysics, parseCommand, PIECE_CELLS, MAGIC, MODES, type MatchConfig } from '../src/index.js';
 
 beforeAll(async () => { await initPhysics(); });
 
@@ -42,7 +42,7 @@ describe('contrato do snapshot', () => {
     const m = new Match(cfg(2));
     const snap = m.snapshot();
     expect(snap.events).toEqual([]);
-    expect(snap.seats[0]!.magic).toEqual({ charge: 0, progress: 0, cooldownTicks: 0, shield: false });
+    expect(snap.seats[0]!.magic).toEqual({ charge: MODES.SURVIVAL.startCharges, progress: 0, cooldownTicks: 0, shield: false });
     m.free();
   });
 

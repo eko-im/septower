@@ -40,8 +40,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
   it('1 carga a cada 8 pousos, maximo 1, recarga de 20 s sem contar pousos', () => {
     const m = make(['rogerio'], { mode: 'RACE' });
     // Meta alta: a torre agora fica de pe e chegaria aos 12 m antes de a recarga acabar.
-    // Economia base (a de SURVIVAL/PUZZLE): a RACE tem a propria, testada abaixo.
-    const { startCharges, chargePerLand, magicCooldownSeconds } = MODES.SURVIVAL;
+    // Economia base (a da PUZZLE): RACE e SURVIVAL tem a propria, testada abaixo.
+    const { startCharges, chargePerLand, magicCooldownSeconds } = MODES.PUZZLE;
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000, startCharges, chargePerLand, magicCooldownSeconds };
     const s = m.seats[0]!;
     s.charge = startCharges;
@@ -79,8 +79,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     nextPiece(m, 0);
     expect(s.charge).toBe(1);
     expect(R).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
-    expect([MODES.SURVIVAL, MODES.PUZZLE].map((x) => [x.startCharges, x.chargePerLand, x.magicCooldownSeconds]))
-      .toEqual([[0, 1, MAGIC.cooldownSeconds], [0, 1, MAGIC.cooldownSeconds]]);
+    expect(MODES.SURVIVAL).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
+    expect([MODES.PUZZLE.startCharges, MODES.PUZZLE.chargePerLand, MODES.PUZZLE.magicCooldownSeconds]).toEqual([0, 1, MAGIC.cooldownSeconds]);
     m.free();
   });
 
@@ -88,7 +88,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     const m = make(['suleiman', 'samuel', 'lauma']);
     const [a] = m.seats;
     const hits = () => m.snapshot().events.filter((e) => e.type === 'hit').length;
-    // sem carga
+    // sem carga (SURVIVAL comeca com MODES.SURVIVAL.startCharges)
+    a!.charge = 0;
     dark(m, 0, 1);
     expect(m.seats[1]!.forcedNext).toBeNull();
     // travado (429 / congelado): descarta e guarda a carga
@@ -474,7 +475,26 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Rogerio light: flag laser de 8 s; dark: status-modal descarta inputs por 3 s', () => {
+  it('Rogerio dark (CA-05): na Sexta 18h a trava acaba antes de a peca recem-nascida pousar', () => {
+    // Pior caso: a trava cai no tick em que a peca nasce, no nivel mais rapido.
+    // Com a trava antiga de 3 s a peca (vida ~2,1 s) pousava travada: 0 s de jogo.
+    const m = make(['rogerio', null], { difficulty: 'FRIDAY_18H' });
+    const s = m.seats[1]!;
+    const before = s.piecesSpawned;
+    until(m, () => s.piecesSpawned !== before);
+    const p = s.active!;
+    charged(m, 0);
+    dark(m, 0, 1);
+    expect(flag(m, 1, 'status-modal')).toBeDefined();
+    until(m, () => !s.fx.has('status-modal') || s.active !== p);
+    expect(s.active).toBe(p);
+    const x = p.body.translation().x;
+    send(m, 1, { t: 'move', dx: 1, dz: 0 });
+    expect(p.body.translation().x).toBeCloseTo(x + PHYSICS.gridStep, 6);
+    m.free();
+  });
+
+  it(`Rogerio light: flag laser de 8 s; dark: status-modal descarta inputs por ${SUPREME.rogerio.statusModalSeconds} s`, () => {
     const m = make(['rogerio', null]);
     send(m, 1, { t: 'soft', on: true });
     expect(m.seats[1]!.soft).toBe(true);
