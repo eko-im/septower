@@ -314,7 +314,13 @@ describe('servidor: limites e ciclo de vida', () => {
         tick = snap.tick + 12;
       }
       expect(x).toBeGreaterThanOrEqual(5);
-      phone.send({ t: 'cmd', cmd: { t: 'hard' } });
+      // cors descarta comando em tick par: repete o hard ate a vida cair.
+      const lives = (await phone.next('self', () => true, 5000, phone.mark() - 1)).seat.lives ?? 0;
+      for (let k = 0; k < 20; k++) {
+        const mark = phone.mark();
+        phone.send({ t: 'cmd', cmd: { t: 'hard' } });
+        try { await phone.next('self', ({ seat }) => (seat.lives ?? 0) < lives || seat.eliminated, 500, mark); return; } catch { /* outra vez */ }
+      }
     };
     await dropOff();
     const after1 = (await phone.next('self', ({ seat }) => seat.lives === 1)).seat;
