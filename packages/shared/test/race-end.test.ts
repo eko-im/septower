@@ -10,8 +10,9 @@ beforeAll(async () => { await initPhysics(); });
 const S = PHYSICS.tickHz;
 
 /** Uma vaga parada (ninguem toca no celular): as pecas caem sozinhas no centro. */
-function idle(difficulty: DifficultyId, episode: EpisodeId, seed: number, seconds: number) {
+function idle(difficulty: DifficultyId, episode: EpisodeId, seed: number, seconds: number, goalHeight?: number) {
   const m = new Match({ seed, seats: [{ character: null }], mode: 'RACE', difficulty, episode, theme: 'arcane' });
+  if (goalHeight !== undefined) (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight };
   while (m.winner === null && m.tick < seconds * S) m.step();
   const out = { winner: m.winner, finished: m.seats[0]!.finished, seconds: m.tick / S };
   m.free();
@@ -41,9 +42,10 @@ describe('Q1: a RACE sempre acaba (auditoria 2)', () => {
     expect(MODES.PUZZLE.timeLimitSeconds).toBe(Infinity);
   });
 
-  it('STAFF ep. 1 seed 1, parado (14,5 m, nunca chega): acaba no tempo-limite e a vaga vence', () => {
+  // Caso medido com a meta de 12 m; o STAFF agora corre ate 9 m (R7) e esta torre chegaria.
+  it('STAFF ep. 1 seed 1, parado, meta 12 m (14,5 m, nunca chega): acaba no tempo-limite e a vaga vence', () => {
     const limit = MODES.RACE.timeLimitSeconds;
-    const r = idle('STAFF', 1, 1, limit + 5);
+    const r = idle('STAFF', 1, 1, limit + 5, 12);
     expect(r.winner).toBe(0);
     expect(r.finished).toBe(false);
     expect(r.seconds).toBeLessThanOrEqual(limit + 1 / S);

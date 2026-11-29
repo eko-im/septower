@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { matchRules } from '@septower/shared';
 import { makePlan, playtestFailures, STAFF_TICK_BUDGET_MS } from './acceptance.js';
+
+const GOAL = matchRules('RACE', 'STAFF').goalHeight;
 
 type Evidence = Parameters<typeof playtestFailures>[0];
 const good: Evidence = {
   options: { mode: 'RACE', difficulty: 'STAFF' }, reachedResults: true, winner: 0,
-  seats: Array.from({ length: 7 }, (_, i) => ({ matchIndex: i, height: i === 0 ? 12 : 1, finished: i === 0, eliminated: false })),
+  seats: Array.from({ length: 7 }, (_, i) => ({ matchIndex: i, height: i === 0 ? GOAL : 1, finished: i === 0, eliminated: false })),
   load: { arenas: 1, bots: 5, humans: 2, minActiveSeats: 7, peakActiveSeats: 7 },
   tick: { count: 20000, window: 16384, p50: 1, max: 12, botP99Ms: 3, physicsP99Ms: 2, p99: STAFF_TICK_BUDGET_MS, droppedTicks: 19 },
   errors: {}, nanFields: 0, exceptions: [], disconnects: [], badTarget: 0,
@@ -40,7 +43,7 @@ describe('aceite da matriz de playtest (sem rede)', () => {
     ]);
   });
 
-  it.each([{ finished: false }, { eliminated: true }, { height: 11.99999 }, { height: NaN }, { height: Infinity }])(
+  it.each([{ finished: false }, { eliminated: true }, { height: GOAL - 0.00001 }, { height: NaN }, { height: Infinity }])(
     'confere estado e altura não arredondada da linha vencedora: %o', (invalid) => {
       expect(playtestFailures({ ...good, seats: [{ ...winner, ...invalid }, ...good.seats.slice(1)] }).join()).toMatch(/altura final/);
     },
@@ -60,7 +63,8 @@ describe('aceite da matriz de playtest (sem rede)', () => {
   it('cobra carga observada, amostras reais, três p99 e total bruto apenas no orçamento STAFF real', () => {
     const over = { ...good, tick: { ...good.tick, p99: 8.3334 } };
     expect(playtestFailures(over).join()).toMatch(/p99 completo 8\.3334/);
-    expect(playtestFailures({ ...over, options: { ...good.options, difficulty: 'INTERN' } })).toEqual([]);
+    const intern = [{ ...winner, height: matchRules('RACE', 'INTERN').goalHeight }, ...good.seats.slice(1)];
+    expect(playtestFailures({ ...over, options: { ...good.options, difficulty: 'INTERN' }, seats: intern })).toEqual([]);
     expect(playtestFailures({ ...good, load: { ...good.load, minActiveSeats: 6 } }).join()).toMatch(/carga STAFF/);
     expect(playtestFailures({ ...good, tick: { ...good.tick, count: 0, window: 0, p99: 0 } }).join()).toMatch(/amostras/);
     for (const key of ['botP99Ms', 'physicsP99Ms', 'p99'] as const) {
