@@ -6,16 +6,17 @@
 import type { CharacterId } from '@septower/shared/view';
 
 export const TOY_SKIN = '#f3c9a4';
+export const KNIT_STRIPES = { blue: '#b2cbd2', ivory: '#f0f1e6' } as const;
 
 /** Faixa dos tons de pele de vinil (luminancia 0..1): nem branco de papel, nem escuro demais para ler na TV. */
 export const SKIN_RANGE = { min: 0.55, max: 0.85 } as const;
 
-export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads';
+export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads' | 'shoulder-waves';
 
 /** Acessorios. O nome vira o nome da malha (`<id>:prop:<nome>`), o teste confere que cada um existe. */
 export type PropId =
   | 'suit' | 'kpi-aura' | 'espresso'
-  | 'headset-left' | 'headset-right' | 'holo-tablet'
+  | 'headset-left' | 'headset-right' | 'holo-tablet' | 'chevron-knit'
   | 'drone-anima' | 'drone-forge' | 'drone-advisor'
   | 'thin-glasses' | 'goatee' | 'grey-temples' | 'hoodie'
   | 'plaid-shirt' | 'wired-earbuds' | 'stubble'
@@ -61,9 +62,9 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     look: 'careca, oculos pretos grossos, cavanhaque grisalho, terno escuro, aura dourada de KPI, xicara de espresso, PC bege antigo',
   },
   lauma: {
-    top: '#2b6fd6', bottom: '#27324a', hair: '#7a3b2a', hairStyle: 'bun', skin: TOY_SKIN, accent: '#3fb6ff', glow: '#7fe3ff',
-    build: { width: 0.95, height: 1 }, props: ['headset-left', 'headset-right', 'holo-tablet'],
-    look: 'headset duplo, tablet holografico',
+    top: '#82c7ad', bottom: '#477f59', hair: '#302827', hairStyle: 'shoulder-waves', skin: TOY_SKIN, accent: '#3fb6ff', glow: '#7fe3ff',
+    build: { width: 0.95, height: 1 }, props: ['chevron-knit', 'headset-left', 'headset-right', 'round-glasses', 'holo-tablet'],
+    look: 'cabelo escuro ondulado nos ombros, óculos finos, malha menta com faixas em V, calça verde e tablet holográfico',
   },
   emilson: {
     // Traco real: oculos finos retangulares, cabelo escuro curto, barba com fios grisalhos, camisa clara.

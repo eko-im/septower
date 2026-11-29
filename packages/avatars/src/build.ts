@@ -4,7 +4,7 @@
 // a sua propria malha `<id>:prop:<nome>:<material>` (o teste procura por esse nome).
 import { Color3, Mesh, MeshBuilder, PBRMaterial, TransformNode, Vector3, VertexBuffer, type Scene } from '@babylonjs/core';
 import type { CharacterId } from '@septower/shared/view';
-import { AVATARS, rgb, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
+import { AVATARS, KNIT_STRIPES, rgb, type AvatarSpec, type HairStyle, type PropId } from './spec.js';
 
 export type MatKind = 'matte' | 'metal' | 'glow';
 export type PartId = 'body' | 'head' | 'armL' | 'armR' | 'orbit';
@@ -91,6 +91,19 @@ class Kit {
     return this.put(this.at(m, p, rot, scale), o, mat, hex, 1);
   }
 
+  /** Faixa em V que acompanha o raio do tronco; as pontas não flutuam à frente da roupa. */
+  chevron(o: Owner, hex: string, radius: number, tipY: number): void {
+    const lower: Vector3[] = [], upper: Vector3[] = [];
+    for (let i = -4; i <= 4; i++) {
+      const a = i * Math.PI / 9;
+      const x = radius * Math.sin(a), z = radius * Math.cos(a), y = tipY + 0.15 * Math.abs(Math.sin(a));
+      lower.push(new Vector3(x, y, z));
+      upper.push(new Vector3(x, y + 0.09, z));
+    }
+    const band = MeshBuilder.CreateRibbon('v', { pathArray: [lower, upper], sideOrientation: Mesh.DOUBLESIDE }, this.scene);
+    this.put(band, o, 'matte', hex, 1);
+  }
+
   ring(o: Owner, mat: MatKind, hex: string, d: number, thick: number, p: readonly number[], rot?: readonly number[], boost = 1): Mesh {
     const m = MeshBuilder.CreateTorus('t', { diameter: d, thickness: thick, tessellation: this.seg * 2 }, this.scene);
     return this.put(this.at(m, p, rot), o, mat, hex, boost);
@@ -110,6 +123,13 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
   const back = style === 'receding' ? -0.16 : -0.05;
   k.ball(o, 'matte', hex, R * 2.08, [0, 0.24, back], [1, flat, 1]);
   if (style === 'bun') k.ball(o, 'matte', hex, 0.36, [0, 0.5, -0.32]);
+  if (style === 'shoulder-waves') {
+    k.ball(o, 'matte', hex, 1.02, [0, -0.13, -0.29], [1.02, 1.17, 0.52]);
+    for (const side of [-1, 1]) {
+      k.ball(o, 'matte', hex, 0.35, [side * 0.43, -0.04, -0.07], [0.86, 1.7, 1]);
+      k.ball(o, 'matte', hex, 0.34, [side * 0.48, -0.34, -0.1], [0.95, 1.4, 1], 1, [0, 0, side * 0.19]);
+    }
+  }
   if (style === 'spiky') {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
@@ -186,6 +206,13 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.cyl(o, 'matte', '#fbfbf7', 0.03, 0.26, 0.26, [H.x, H.y - 0.02, H.z + 0.1]);
       k.cyl(o, 'matte', '#fbfbf7', 0.15, 0.17, 0.13, [H.x, H.y + 0.07, H.z + 0.1]);
       k.cyl(o, 'matte', '#3b2416', 0.01, 0.15, 0.15, [H.x, H.y + 0.145, H.z + 0.1]);
+      return;
+    }
+    case 'chevron-knit': {
+      const o = { prop: id, part: 'body' as const };
+      const r = 0.32 * bw;
+      k.chevron(o, KNIT_STRIPES.ivory, r, 0.75);
+      k.chevron(o, KNIT_STRIPES.blue, r, 0.90);
       return;
     }
     case 'headset-left':

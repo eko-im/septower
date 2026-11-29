@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Mesh, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { ROSTER } from '../../shared/src/roster.js';
 import { CHARACTER_COLOR } from '../../../apps/arena/src/look.js';
-import { AVATARS, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
+import { AVATARS, KNIT_STRIPES, SKIN_RANGE, TOY_SKIN, rgb } from '../src/spec.js';
 import { avatarMaterials, buildAvatar, type BuiltAvatar } from '../src/build.js';
 import { AvatarCrew } from '../src/crew.js';
 import { FLINCH_SECONDS, moodOf, poseAt } from '../src/pose.js';
@@ -149,6 +149,32 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
   /** A malha do cabelo existe no 3D (careca: nao existe). */
   const hairMesh = (id: (typeof ids)[number]) => buildAvatar(scene, id, mats).meshes.some((m) => m.name === `${id}:head:matte`
     && (m.getVerticesData('color') ?? []).some((_, i, a) => i % 4 === 0 && Math.abs(a[i]! - rgb(AVATARS[id].hair)[0]) < 1e-3 && Math.abs(a[i + 1]! - rgb(AVATARS[id].hair)[1]) < 1e-3));
+
+  test('Lauma: as faixas claras descem ao centro da malha e aparecem nas mesmas cores no retrato', () => {
+    const figure = buildAvatar(scene, 'lauma', mats);
+    try {
+      const mesh = figure.props.get('chevron-knit')![0]!;
+      const xyz = mesh.getVerticesData('position')!, colors = mesh.getVerticesData('color')!;
+      const portrait = portraitSvg('lauma');
+      for (const stripe of Object.values(KNIT_STRIPES)) {
+        const [r, g, b] = rgb(stripe), center: number[] = [], sides: number[] = [];
+        for (let v = 0; v < mesh.getTotalVertices(); v++) {
+          const i = v * 4, j = v * 3;
+          if (Math.abs(colors[i]! - r) + Math.abs(colors[i + 1]! - g) + Math.abs(colors[i + 2]! - b) > 0.001) continue;
+          const x = Math.abs(xyz[j]!);
+          if (x < 0.01) center.push(xyz[j + 1]!);
+          if (x > 0.24) sides.push(xyz[j + 1]!);
+        }
+        expect(center.length && sides.length).toBeGreaterThan(0);
+        expect(Math.min(...sides) - Math.min(...center)).toBeGreaterThan(0.1);
+        expect(portrait).toContain(`fill="${stripe}"`);
+      }
+      expect(figure.props.has('round-glasses')).toBe(true);
+      expect(portrait).toContain('data-hair="shoulder-waves"');
+    } finally {
+      figure.root.dispose(false, false);
+    }
+  });
 
   test('Emilson: oculos finos, barba curta com fios grisalhos, cabelo escuro curto, camisa clara; olhos a mostra', () => {
     for (const p of ['thin-glasses', 'short-beard', 'grey-flecks', 'shirt-collar']) both('emilson', p);
