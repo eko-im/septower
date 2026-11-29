@@ -74,7 +74,7 @@ const outDir = arg('out', '/tmp/sim-playtest');
 mkdirSync(outDir, { recursive: true });
 if (series) {
   // Os KPIs por partida nao se aplicam a um run que junta 4 partidas: aqui so a duracao da serie.
-  const rows = results.map((r) => ({ session: r.options.session, seriesSeconds: r.seriesSeconds ?? null, episodes: r.seriesEpisodes ?? 0, episodeSeconds: r.seriesEpisodeSeconds ?? [] }));
+  const rows = results.map((r) => ({ session: r.options.session, seriesSeconds: r.seriesSeconds ?? null, episodes: r.seriesEpisodes ?? 0 }));
   writeFileSync(join(outDir, 'sim-series.json'), JSON.stringify({ concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), breakSeconds: SERIES_BREAK_SECONDS, rows }, null, 1));
   console.log(`saida: ${join(outDir, 'sim-series.json')}`);
   process.exit(0);
