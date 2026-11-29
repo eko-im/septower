@@ -72,16 +72,31 @@ describe('LatencyMeter do playtest simulado', () => {
     expect(m.locked).toBe(0);
   });
 
-  it('sem efeito, tocar de novo antes do passo nao tira o toque lento do p99', () => {
+  // R12 (medido em RACE/PLENO/ep1/5p/s1007): o mover bateu na torre, nao andou, e ganhou o passo
+  // do toque seguinte (258,7 ms). Sem efeito na TV, o medidor nao sabe que o jogo recusou.
+  it('sem efeito, toque que bateu na torre nao recebe o passo do toque seguinte', () => {
+    const tv = new Tv();
+    const m = new LatencyMeter(tv);
+    tv.update(snap(0)); m.onSnapshot(0);
+    m.sent(0, 7, 0, 0, 0); // bateu na torre: o jogo recusa na hora
+    tv.update(snap(0)); m.onSnapshot(66);
+    tv.update(snap(0)); m.onSnapshot(200);
+    m.sent(0, 7, 0, 0, 250); // este anda
+    tv.update(snap(-0.5)); m.onSnapshot(266);
+    expect(m.samples).toEqual([16]);
+    expect(m.locked).toBe(1);
+  });
+
+  it('servidor lento com toque repetido ainda aparece: o toque novo segue medido', () => {
     const tv = new Tv();
     const m = new LatencyMeter(tv);
     tv.update(snap(0)); m.onSnapshot(0);
     m.sent(0, 7, 0, 0, 0);
     tv.update(snap(0)); m.onSnapshot(90);
-    m.sent(0, 7, 0, 0, 100); // pessoa impaciente toca de novo; nenhum efeito na TV
+    m.sent(0, 7, 0, 0, 100); // pessoa impaciente toca de novo
     tv.update(snap(0.5)); m.onSnapshot(180);
-    expect([...m.samples].sort((a, b) => a - b)).toEqual([80, 180]);
-    expect(m.locked).toBe(0);
+    expect(m.samples).toEqual([80]);
+    expect(m.locked).toBe(1);
   });
 
   it('cors que chega depois do toque tambem tira o toque velho do p99 ao tocar de novo', () => {

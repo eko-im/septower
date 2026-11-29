@@ -188,13 +188,6 @@ export class Tv {
 const lockedOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && (s.lockedTicks > 0 || s.effects.some((f) => f.id === 'status-modal'));
 
 /**
- * Efeitos em que um mover as vezes nao anda (sim.ts apply): cors descarta o toque que cai em tick
- * par; context-switch inverte o passo, que pode bater na borda da faixa. O toque que anda conta no p99.
- */
-const MAY_DROP_EFFECTS = new Set(['cors', 'context-switch']);
-const mayDropOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && s.effects.some((f) => MAY_DROP_EFFECTS.has(f.id));
-
-/**
  * Latencia de passo: toque de mover -> primeiro snapshot da TV com a peca deslocada.
  * Um toque dado com a vaga travada e descartado pelo servidor; o deslocamento que a TV mostra
  * depois e de um toque seguinte. Sem esta regra, a trava inteira (ate 500 ms) entrava como latencia
@@ -202,23 +195,26 @@ const mayDropOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && s.
  * R7 (#33): sob cors/context-switch o toque pode sumir. Se a pessoa ja tocou de novo e o toque
  * velho nao andou, o proximo passo pode ser de qualquer um dos dois: o velho sai do p99 (locked).
  * Medido: esse toque recebia o passo do seguinte (129-383 ms no p99).
- * shortcut: um toque lento (> intervalo entre toques) sob esses efeitos tambem sai do p99; trocar
+ * R12 (#33): o mesmo vale sem efeito. Um mover que bate na torre ou na parede nao anda e o jogo
+ * recusa na hora; o toque velho ganhava o passo do seguinte (148-367 ms no p99). Todo toque velho
+ * da mesma vaga e peca sai do p99 quando vem um toque novo; o toque novo segue medido.
+ * shortcut: um toque lento (> intervalo entre toques, >= 125 ms) tambem sai do p99; trocar
  * por um ack do servidor por toque se o jogo passar a mandar um.
  */
 export class LatencyMeter {
   readonly samples: number[] = [];
   expired = 0;
   locked = 0;
-  private readonly pending: { seat: number; id: number; x0: number; z0: number; t0: number; mayDrop: boolean }[] = [];
+  private readonly pending: { seat: number; id: number; x0: number; z0: number; t0: number }[] = [];
   constructor(private readonly tv: Tv, private readonly windowMs = 500) {}
   sent(seat: number, id: number, x0: number, z0: number, t0: number): void {
     const s = this.tv.snap?.seats[seat];
     if (lockedOnTv(s)) { this.locked++; return; }
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const pe = this.pending[i]!;
-      if (pe.seat === seat && pe.id === id && pe.mayDrop) { this.locked++; this.pending.splice(i, 1); }
+      if (pe.seat === seat && pe.id === id) { this.locked++; this.pending.splice(i, 1); }
     }
-    this.pending.push({ seat, id, x0, z0, t0, mayDrop: mayDropOnTv(s) });
+    this.pending.push({ seat, id, x0, z0, t0 });
   }
   /** Chamar depois de `tv.update` a cada snapshot. */
   onSnapshot(now: number): void {
@@ -229,7 +225,6 @@ export class LatencyMeter {
       if (Math.abs(a.pos.x - pe.x0) > 0.25 || Math.abs(a.pos.z - pe.z0) > 0.25) { this.samples.push(now - pe.t0); this.pending.splice(i, 1); continue; }
       // Trava chegou depois do toque e antes do deslocamento: o toque pode ter sido descartado.
       if (lockedOnTv(this.tv.snap?.seats[pe.seat])) { this.locked++; this.pending.splice(i, 1); continue; }
-      if (mayDropOnTv(this.tv.snap?.seats[pe.seat])) pe.mayDrop = true;
     }
   }
 }
@@ -388,7 +383,10 @@ export class Person {
         const dz = targetZ === null ? 0 : Math.round((targetZ - a.pos.z) / PHYSICS.gridStep);
         if (dx === 0 && dz === 0) break;
         await this.tap({ t: 'move', dx: Math.sign(dx), dz: Math.sign(dz) });
-        this.onMove(s.index, a.id, a.pos.x, a.pos.z);
+        // R12 (#33): a espera do polegar pode durar ate 250 ms; uma magia (deficit do Fernando, laco
+        // do Rafael) pode teleportar a peca nela. Base do passo = a peca como estava no envio.
+        const b = this.tv.active(s.index);
+        if (b && b.id === active.id) this.onMove(s.index, b.id, b.pos.x, b.pos.z);
         await this.sleep(30); // espera a TV mostrar o passo
       }
       if (this.stop) return;
