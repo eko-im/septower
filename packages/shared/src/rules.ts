@@ -42,7 +42,12 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
   // R14 (#33): com a recarga de 3 s (R13) a sessao RACE STAFF 3p s2 (ep. 1-4) dava 203 s. 8 m: 6/6 na faixa (109-141 s),
   // 8 seeds novas: 0/24 fora (9 m: 3/24), magia 2,10-2,42/jogador, perda 17,8% -> 15,5% (reports/septower-r14-race-tuning.md).
-  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8 },
+  // R18 (#33): Nelcael 1,61x na RACE STAFF (1920 partidas). Causa: a MEGA6 a cada 12 pecas soma altura rapido
+  // na meta de 8 m; sem ela 0,95x. Aqui a MEGA6 dele vem a cada 18 pecas (0,98x): ver reports/septower-r18-3d-roster.md.
+  STAFF: {
+    id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8,
+    raceCharacterMods: { nelcael: { megaPieceEvery: 18 } },
+  },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
   // R17 (#33): Rose 0,42x na RACE Sexta (1920 partidas). Causa: hard drop 30% mais lento; sem ele 1,39x.
