@@ -240,13 +240,13 @@ const range = (rng: Rng, [a, b]: [number, number]) => a + rng.int(b - a + 1);
  */
 export const SETTLE = { pollMs: 100, maxPolls: 40, still: 0.005 } as const;
 
-/** Maior deslocamento (x ou y, m) de um corpo da vaga entre dois snapshots; ignora `skip` (a peca ativa). */
+/** Maior deslocamento (x, y ou z, m) de um corpo da vaga entre dois snapshots; ignora `skip` (a peca ativa). */
 export function towerShift(a: readonly BodySnapshot[], b: readonly BodySnapshot[], skip: number): number {
   const before = new Map(a.filter((x) => x.id !== skip).map((x) => [x.id, x.pos] as const));
   let max = 0;
   for (const x of b) {
     const p = before.get(x.id);
-    if (p) max = Math.max(max, Math.abs(x.pos.x - p.x), Math.abs(x.pos.y - p.y));
+    if (p) max = Math.max(max, Math.abs(x.pos.x - p.x), Math.abs(x.pos.y - p.y), Math.abs(x.pos.z - p.z));
   }
   return max;
 }

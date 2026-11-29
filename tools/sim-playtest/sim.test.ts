@@ -48,9 +48,11 @@ describe('playtest simulado (bots com jeito de gente)', () => {
   }, 90_000);
 
   it('R11: towerShift mede o maior passo da torre e ignora a peca ativa', () => {
-    const b = (id: number, x: number, y: number) => ({ id, pos: { x, y, z: 0 } }) as never;
+    const b = (id: number, x: number, y: number, z = 0) => ({ id, pos: { x, y, z } }) as never;
     expect(towerShift([b(1, 0, 1), b(2, 1, 2)], [b(1, 0, 1), b(2, 1, 2)], 9)).toBe(0);
     expect(towerShift([b(1, 0, 1), b(2, 1, 2)], [b(1, 0.03, 1), b(2, 1, 1.9)], 9)).toBeCloseTo(0.1);
     expect(towerShift([b(1, 0, 1), b(9, 0, 5)], [b(1, 0, 1), b(9, 0, 4)], 9)).toBe(0);
+    // 3D (STAFF, Sexta): a torre tambem anda em z (Codex, PR #96).
+    expect(towerShift([b(1, 0, 1, 0)], [b(1, 0, 1, 0.1)], 9)).toBeCloseTo(0.1);
   });
 });
