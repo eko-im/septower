@@ -29,6 +29,8 @@ export interface SimOptions {
   noCast?: boolean;
   /** So para o smoke: meta baixa no RACE. */
   devGoalHeight?: number;
+  /** R10: liga a serie do lobby (ep. 1..4 seguidos); roda ate o placar final. */
+  series?: boolean;
 }
 
 export interface SimSeat {
@@ -55,6 +57,10 @@ export interface SimResult {
   options: SimOptions;
   reachedResults: boolean;
   matchSeconds: number;
+  /** R10, so com `series`: s de jogo do start ao placar final (episodios + intervalos); null se nao fechou. */
+  seriesSeconds?: number | null;
+  /** R10, so com `series`: episodios que chegaram a resultado. */
+  seriesEpisodes?: number;
   /** RACE: s ate a primeira torre fechar a meta. */
   raceFinishS: number | null;
   winner: number | null;
@@ -359,7 +365,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     await arena.open();
     arena.send({ t: 'create' });
     const code = (await arena.waitFor('room')).state.code;
-    arena.send({ t: 'config', config: { mode: o.mode, difficulty: o.difficulty, episode: o.episode, theme: 'arcane', bots: 0 } });
+    arena.send({ t: 'config', config: { mode: o.mode, difficulty: o.difficulty, episode: o.episode, theme: 'arcane', bots: 0, ...(o.series ? { series: true } : {}) } });
 
     const rng = new Rng(o.seed);
     // Personagens: 7 de 12, girados pela seed, para a taxa de vitoria por personagem cobrir o elenco.
@@ -387,6 +393,9 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const per = new Map<number, { ids: Set<number>; cast: number; hit: number; alive: number; locked: number; elimAt: number | null }>();
     const seatOf = (i: number) => { let s = per.get(i); if (!s) { s = { ids: new Set(), cast: 0, hit: 0, alive: 0, locked: 0, elimAt: null }; per.set(i, s); } return s; };
     let results: Extract<ServerMsg, { t: 'results' }> | null = null;
+    let seriesEpisodes = 0;
+    let seriesDone = false;
+    let seriesTick: number | null = null;
     let raceFinishTick: number | null = null;
     let snapshots = 0;
     let leader: number | null = null;
@@ -397,7 +406,8 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const score = (s: MatchSnapshot['seats'][number]) => (o.mode === 'SURVIVAL' ? (s.lives ?? 0) * 1000 : 0) + s.height;
     arena.onMsg = (m) => {
       if (m.t === 'shapes') for (const sh of m.shapes as BodyShape[]) tv.shapes.set(sh.id, sh.cells);
-      if (m.t === 'results') results = m;
+      if (m.t === 'results') { results = m; seriesEpisodes++; }
+      if (m.t === 'room' && m.state.series?.done) seriesDone = true;
       if (m.t !== 'snapshot') return;
       const snap = m.snap;
       const prev = tv.snap;
@@ -452,11 +462,13 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     await arena.flush();
     await sync();
     const plays = people.map((p) => p.play());
-    for (let k = 1; k <= maxSeconds * HZ && results === null; k++) {
+    const over = () => (o.series ? seriesDone : results !== null);
+    for (let k = 1; k <= maxSeconds * HZ && !over(); k++) {
       await clock.advanceTo((k * 1000) / HZ);
       for (const c of clients) await c.flush();
       await step();
       await sync();
+      if (o.series && seriesDone) seriesTick = k;
     }
     const st = await ask((m) => m.stats as { tickP99Ms: number; tickP50Ms: number; tickMaxMs: number; tickSamples: number } | undefined, 'stats');
     for (const p of people) p.stop = true;
@@ -481,6 +493,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const winner = res?.winner ?? null;
     return {
       label, options: o, reachedResults: res !== null,
+      ...(o.series ? { seriesSeconds: seriesTick === null ? null : +(seriesTick / HZ).toFixed(1), seriesEpisodes } : {}),
       matchSeconds: snap && t0Tick.v >= 0 ? +((snap.tick - t0Tick.v) / HZ).toFixed(1) : 0,
       raceFinishS: raceFinishTick === null ? null : +((raceFinishTick - t0Tick.v) / HZ).toFixed(1),
       winner, winnerCharacter: winner === null ? null : (snap?.seats[winner]?.character ?? null),
