@@ -72,7 +72,17 @@ interface Series {
   totals: Map<number, SeriesTotal>;
   /** Ticks ate o proximo episodio (so em `results`, antes do ultimo). 0 = sem contagem. */
   breakTicks: number;
+  /** R11: ticks de jogo somados dos episodios ja jogados (sem intervalos). */
+  playedTicks: number;
 }
+
+/**
+ * R11: teto da serie, em s do start ao placar final. Igual ao topo da faixa da sessao
+ * (tools/sim-playtest/kpi.ts SESSION_DURATION). Se o proximo episodio, na media dos ja jogados,
+ * passaria do teto, a serie para no episodio atual. Medido: RACE Sexta 18h tem episodios de 40-60 s,
+ * entao 4 + 3 intervalos davam 202-302 s.
+ */
+export const SERIES_MAX_SECONDS = 180;
 
 export class Room {
   phase: Phase = 'lobby';
@@ -271,7 +281,7 @@ export class Room {
     if (playing.length === 0) return 'no_seats';
     playing.forEach((s, i) => { s.matchIndex = i; });
     this.series = this.config.series
-      ? { seed, episodes: Object.values(EPISODES).map((e) => e.id), at: 0, totals: new Map(playing.map((s) => [s.matchIndex!, { matchIndex: s.matchIndex!, wins: 0, height: 0, lostBlocks: 0 }])), breakTicks: 0 }
+      ? { seed, episodes: Object.values(EPISODES).map((e) => e.id), at: 0, totals: new Map(playing.map((s) => [s.matchIndex!, { matchIndex: s.matchIndex!, wins: 0, height: 0, lostBlocks: 0 }])), breakTicks: 0, playedTicks: 0 }
       : null;
     this.play(seed, this.series ? this.series.episodes[0]! : this.config.episode);
     return null;
@@ -375,7 +385,13 @@ export class Room {
         t.height += r.height;
         t.lostBlocks += r.lostBlocks;
       }
-      sr.breakTicks = sr.at < sr.episodes.length - 1 ? SERIES_BREAK_SECONDS * PHYSICS.tickHz : 0;
+      sr.playedTicks += match.tick;
+      const brk = SERIES_BREAK_SECONDS * PHYSICS.tickHz;
+      const elapsed = sr.playedTicks + sr.at * brk;
+      const projected = elapsed + brk + sr.playedTicks / (sr.at + 1);
+      // Sem o proximo episodio cabendo no teto, este vira o ultimo (index/of/done do estado seguem a lista).
+      if (projected > SERIES_MAX_SECONDS * PHYSICS.tickHz) sr.episodes.length = sr.at + 1;
+      sr.breakTicks = sr.at < sr.episodes.length - 1 ? brk : 0;
     }
     this.phase = 'results';
     this.broadcastState();

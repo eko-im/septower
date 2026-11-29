@@ -63,6 +63,8 @@ export interface SimResult {
   seriesSeconds?: number | null;
   /** R10, so com `series`: episodios que chegaram a resultado. */
   seriesEpisodes?: number;
+  /** R11, so com `series`: s de jogo de cada episodio (do inicio dele ao resultado, sem intervalo). */
+  seriesEpisodeSeconds?: number[];
   /** RACE: s ate a primeira torre fechar a meta. */
   raceFinishS: number | null;
   winner: number | null;
@@ -440,6 +442,9 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     let seriesEpisodes = 0;
     let seriesDone = false;
     let seriesTick: number | null = null;
+    let stepK = 0;
+    let epStartK = 0;
+    const epSeconds: number[] = [];
     let raceFinishTick: number | null = null;
     let snapshots = 0;
     let leader: number | null = null;
@@ -450,11 +455,12 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const score = (s: MatchSnapshot['seats'][number]) => (o.mode === 'SURVIVAL' ? (s.lives ?? 0) * 1000 : 0) + s.height;
     arena.onMsg = (m) => {
       if (m.t === 'shapes') for (const sh of m.shapes as BodyShape[]) tv.shapes.set(sh.id, sh.cells);
-      if (m.t === 'results') { results = m; seriesEpisodes++; }
+      if (m.t === 'results') { results = m; seriesEpisodes++; epSeconds.push(+((stepK - epStartK) / HZ).toFixed(1)); }
       if (m.t === 'room' && m.state.series?.done) seriesDone = true;
       if (m.t === 'room' && m.state.phase === 'playing' && results !== null && o.series) {
         // Episodio seguinte da serie: a TV e as pessoas comecam do zero, como numa partida nova.
         tv.reset();
+        epStartK = stepK;
         for (const p of people) { p.lastPiece = -1; p.self = null; }
         results = null;
       }
@@ -516,6 +522,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     for (let k = 1; k <= maxSeconds * HZ && !over(); k++) {
       await clock.advanceTo((k * 1000) / HZ);
       for (const c of clients) await c.flush();
+      stepK = k;
       await step();
       await sync();
       if (o.series && seriesDone) seriesTick = k;
@@ -543,7 +550,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const winner = res?.winner ?? null;
     return {
       label, options: o, reachedResults: res !== null,
-      ...(o.series ? { seriesSeconds: seriesTick === null ? null : +(seriesTick / HZ).toFixed(1), seriesEpisodes } : {}),
+      ...(o.series ? { seriesSeconds: seriesTick === null ? null : +(seriesTick / HZ).toFixed(1), seriesEpisodes, seriesEpisodeSeconds: epSeconds } : {}),
       matchSeconds: snap && t0Tick.v >= 0 ? +((snap.tick - t0Tick.v) / HZ).toFixed(1) : 0,
       raceFinishS: raceFinishTick === null ? null : +((raceFinishTick - t0Tick.v) / HZ).toFixed(1),
       winner, winnerCharacter: winner === null ? null : (snap?.seats[winner]?.character ?? null),
