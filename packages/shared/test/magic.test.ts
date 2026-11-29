@@ -393,6 +393,24 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
+  it('Samuel dark no 3D (N3): na Sexta 18h sobra >= 1 s da peca depois do freeze', () => {
+    // Pior caso: o freeze cai no tick em que a peca nasce, no nivel mais rapido (vida ~2,1 s).
+    // Com o freeze de 1,5 s sobravam ~0,63 s para agir.
+    const m = make(['samuel', null], { difficulty: 'FRIDAY_18H' });
+    const s = m.seats[1]!;
+    const before = s.piecesSpawned;
+    until(m, () => s.piecesSpawned !== before);
+    const p = s.active!;
+    charged(m, 0);
+    dark(m, 0, 1);
+    expect(s.lockedTicks).toBe(SUPREME.samuel.freezeSeconds3D * S - 1);
+    until(m, () => s.lockedTicks === 0);
+    let free = 0;
+    while (s.active === p) { m.step(); free++; }
+    expect(free / S).toBeGreaterThanOrEqual(1);
+    m.free();
+  });
+
   it('Nelcael light (#59): viga sem nada da torre embaixo sai; com a torre de pe, fica', () => {
     const m = make(['nelcael']);
     landN(m, 0, 2);

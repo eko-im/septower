@@ -792,7 +792,12 @@ export class Match {
         top?.applyImpulse({ x: SUPREME.fernando.pushSpeed * top.mass(), y: 0, z: 0 }, true);
         return;
       }
-      case 'samuel': t.lockedTicks = Math.max(t.lockedTicks, this.ticks(SUPREME.samuel.freezeSeconds)); return;
+      case 'samuel': {
+        // N3: no 3D a peca vive ~2,1-2,5 s; 1,5 s de freeze deixava 0,63 s na Sexta 18h.
+        const s = this.difficulty.lockZ ? SUPREME.samuel.freezeSeconds : SUPREME.samuel.freezeSeconds3D;
+        t.lockedTicks = Math.max(t.lockedTicks, this.ticks(s));
+        return;
+      }
       case 'nelcael': t.fx.set('cors', this.ticks(SUPREME.nelcael.corsSeconds)); return;
       case 'rogerio': t.fx.set('status-modal', this.ticks(SUPREME.rogerio.statusModalSeconds)); return;
       case 'aurelio': t.jellyNext = true; return;
