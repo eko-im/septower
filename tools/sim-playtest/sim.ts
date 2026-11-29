@@ -164,6 +164,13 @@ export class Tv {
     }
   }
   private readonly seen = new Map<number, Set<number>>();
+  /** R10: partida nova na mesma sala (serie) recomeca os ids dos corpos; sem isto a TV acha que ja viu a peca. */
+  reset(): void {
+    this.snap = null;
+    this.shapes.clear();
+    this.flying.clear();
+    this.seen.clear();
+  }
   /** Peca ativa: o id mais novo que ainda nao pousou. shortcut: a ponte do Nelcael conta como peca uma vez; trocar por id da ativa no protocolo se pesar. */
   active(seat: number): BodySnapshot | null {
     const id = this.flying.get(seat)?.at(-1);
@@ -296,16 +303,18 @@ export class Person {
     return bestPlacement(fakeMatch, fakeSeat);
   }
 
+  /** Ultima peca tratada; -1 de novo a cada partida (serie: os ids recomecam). */
+  lastPiece = -1;
+
   async play(): Promise<void> {
-    let lastPiece = -1;
     const axes = DIFFICULTIES[this.difficulty].rotationAxes;
     while (!this.stop) {
       await this.sleep(20);
       const s = this.self;
       if (!s || s.finished || s.eliminated) continue;
       const active = this.tv.active(s.index);
-      if (!active || active.id === lastPiece || !this.tv.shapes.has(active.id)) continue;
-      lastPiece = active.id;
+      if (!active || active.id === this.lastPiece || !this.tv.shapes.has(active.id)) continue;
+      this.lastPiece = active.id;
       await this.sleep(range(this.rng, this.p.reactMs));
       if (this.rng.next() < this.p.idle) { this.idles++; await this.sleep(range(this.rng, this.p.idleMs)); }
       // Acima da meta: espera a torre firmar, como gente faz.
@@ -408,6 +417,12 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       if (m.t === 'shapes') for (const sh of m.shapes as BodyShape[]) tv.shapes.set(sh.id, sh.cells);
       if (m.t === 'results') { results = m; seriesEpisodes++; }
       if (m.t === 'room' && m.state.series?.done) seriesDone = true;
+      if (m.t === 'room' && m.state.phase === 'playing' && results !== null && o.series) {
+        // Episodio seguinte da serie: a TV e as pessoas comecam do zero, como numa partida nova.
+        tv.reset();
+        for (const p of people) { p.lastPiece = -1; p.self = null; }
+        results = null;
+      }
       if (m.t !== 'snapshot') return;
       const snap = m.snap;
       const prev = tv.snap;
