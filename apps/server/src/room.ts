@@ -1,8 +1,8 @@
 // Uma sala: lobby, vagas, partida e bots. Nao sabe de sockets: fala com `Peer`.
 import { randomInt } from 'node:crypto';
-import { Match, MAX_SEATS, ROSTER, Rng, SNAPSHOT_EVERY_TICKS, DEFAULT_ROOM_CONFIG, placerCommand, type PlacerBot } from '@septower/shared';
+import { EPISODES, Match, MAX_SEATS, PHYSICS, ROSTER, Rng, SERIES_BREAK_SECONDS, SNAPSHOT_EVERY_TICKS, DEFAULT_ROOM_CONFIG, placerCommand, type PlacerBot } from '@septower/shared';
 import type {
-  CharacterId, ClientMsg, Command, ErrorCode, ModeRules, Phase, ResultRow, RoomConfig, RoomState, SeatInfo, ServerMsg,
+  CharacterId, ClientMsg, Command, EpisodeId, ErrorCode, ModeRules, Phase, ResultRow, RoomConfig, RoomState, SeatInfo, SeriesState, SeriesTotal, ServerMsg,
 } from '@septower/shared';
 
 export interface Peer {
@@ -64,6 +64,16 @@ export interface RoomOptions {
   matchSeed?: number;
 }
 
+/** Serie em curso (R10). `seed` e a da sala; o episodio i usa seed + i (o primeiro joga igual ao modo de 1 episodio). */
+interface Series {
+  seed: number;
+  episodes: EpisodeId[];
+  at: number;
+  totals: Map<number, SeriesTotal>;
+  /** Ticks ate o proximo episodio (so em `results`, antes do ultimo). 0 = sem contagem. */
+  breakTicks: number;
+}
+
 export class Room {
   phase: Phase = 'lobby';
   config: RoomConfig = { ...DEFAULT_ROOM_CONFIG };
@@ -72,6 +82,7 @@ export class Room {
   readonly seats: (Seat | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   match: Match | null = null;
   private bots: Bot[] = [];
+  private series: Series | null = null;
   private finalResults: string | null = null;
   private bySeatPeer = new Map<Peer, Seat>();
   lastActive = Date.now();
@@ -96,7 +107,19 @@ export class Room {
         connected: s.peer !== null, bot: s.bot, matchIndex: s.matchIndex,
       });
     }
-    return { code: this.code, phase: this.phase, config: this.config, joinUrl: `${this.opts.joinUrl}${this.opts.joinUrl.includes('?') ? '&' : '?'}room=${this.code}`, seats };
+    return {
+      code: this.code, phase: this.phase, config: this.config, joinUrl: `${this.opts.joinUrl}${this.opts.joinUrl.includes('?') ? '&' : '?'}room=${this.code}`, seats,
+      ...(this.series ? { series: this.seriesState(this.series) } : {}),
+    };
+  }
+
+  private seriesState(sr: Series): SeriesState {
+    const totals = [...sr.totals.values()].sort((a, b) => b.wins - a.wins || b.height - a.height || a.lostBlocks - b.lostBlocks || a.matchIndex - b.matchIndex);
+    const done = this.phase === 'results' && sr.at === sr.episodes.length - 1;
+    return {
+      episode: sr.episodes[sr.at]!, index: sr.at + 1, of: sr.episodes.length, totals: totals.map((t) => ({ ...t, height: +t.height.toFixed(2) })),
+      nextInSeconds: sr.breakTicks > 0 ? Math.ceil(sr.breakTicks / PHYSICS.tickHz) : null, done,
+    };
   }
 
   private everyone(): Peer[] {
@@ -247,12 +270,22 @@ export class Room {
     const playing = this.seats.filter((s): s is Seat => s !== null);
     if (playing.length === 0) return 'no_seats';
     playing.forEach((s, i) => { s.matchIndex = i; });
+    this.series = this.config.series
+      ? { seed, episodes: Object.values(EPISODES).map((e) => e.id), at: 0, totals: new Map(playing.map((s) => [s.matchIndex!, { matchIndex: s.matchIndex!, wins: 0, height: 0, lostBlocks: 0 }])), breakTicks: 0 }
+      : null;
+    this.play(seed, this.series ? this.series.episodes[0]! : this.config.episode);
+    return null;
+  }
+
+  /** Uma partida com as vagas ja sentadas (start, ou o proximo episodio da serie). */
+  private play(seed: number, episode: EpisodeId): void {
+    const playing = this.seats.filter((s): s is Seat => s !== null && s.matchIndex !== null);
     const match = new Match({
       seed,
       seats: playing.map((s) => ({ character: s.character })),
       mode: this.config.mode,
       difficulty: this.config.difficulty,
-      episode: this.config.episode,
+      episode,
       theme: this.config.theme,
     });
     const dev = this.opts.devGoalHeight;
@@ -274,11 +307,20 @@ export class Room {
     this.broadcastState();
     const shapes = JSON.stringify({ t: 'shapes', shapes: match.shapes() } satisfies ServerMsg);
     for (const a of this.arenas) a.sendRaw(shapes);
-    return null;
   }
 
   /** Soma os segmentos desta sala no passo do agendador; true inclusive no passo que manda os resultados. */
   step(parts: { botMs: number; physicsMs: number }): boolean {
+    const sr = this.series;
+    if (sr && sr.breakTicks > 0) {
+      // Intervalo da serie (so existe em results): conta em ticks do agendador (o relogio manual do teste e do sim anda igual).
+      if (--sr.breakTicks === 0) {
+        sr.at++;
+        this.finalResults = null;
+        this.play((sr.seed + sr.at) >>> 0, sr.episodes[sr.at]!);
+      }
+      return false;
+    }
     const match = this.match;
     if (this.phase !== 'playing' || !match) return false;
     const botStart = this.bots.length ? performance.now() : 0;
@@ -324,6 +366,17 @@ export class Room {
         magicCast: match.seats[seat.matchIndex]!.casts, magicTaken: match.seats[seat.matchIndex]!.hitsTaken,
       });
     }
+    const sr = this.series;
+    if (sr) {
+      for (const r of rows) {
+        const t = sr.totals.get(r.matchIndex);
+        if (!t) continue;
+        if (r.matchIndex === snap.winner) t.wins++;
+        t.height += r.height;
+        t.lostBlocks += r.lostBlocks;
+      }
+      sr.breakTicks = sr.at < sr.episodes.length - 1 ? SERIES_BREAK_SECONDS * PHYSICS.tickHz : 0;
+    }
     this.phase = 'results';
     this.broadcastState();
     this.finalResults = JSON.stringify({ t: 'results', winner: snap.winner, rows } satisfies ServerMsg);
@@ -334,6 +387,8 @@ export class Room {
   }
 
   private toLobby(): void {
+    // Sair no meio da serie tambem cai aqui ('again' no intervalo): a serie acaba, nada fica contando.
+    this.series = null;
     this.finalResults = null;
     for (const [i, s] of this.seats.entries()) {
       if (!s) continue;

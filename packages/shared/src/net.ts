@@ -15,9 +15,17 @@ export interface RoomConfig {
   theme: ThemeId;
   /** Vagas vazias que viram bot no start (0..7). */
   bots: number;
+  /**
+   * Serie (R10): os episodios 1..4 seguem um apos o outro na mesma sala, com placar somado e
+   * SERIES_BREAK_SECONDS entre eles. Ausente/false = como antes: 1 episodio e "again" volta ao lobby.
+   */
+  series?: boolean;
 }
 
 export const DEFAULT_ROOM_CONFIG: RoomConfig = { mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'arcane', bots: 0 };
+
+/** Intervalo entre episodios de uma serie (tela de resultados com placar). */
+export const SERIES_BREAK_SECONDS = 8;
 
 export const ROOM_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sem I e O: nao confundem com 1 e 0
 export const ROOM_CODE_LENGTH = 4;
@@ -63,6 +71,29 @@ export interface SeatInfo {
   matchIndex: number | null;
 }
 
+/** Placar somado de uma vaga na serie. */
+export interface SeriesTotal {
+  matchIndex: number;
+  wins: number;
+  /** Soma das alturas finais (m). */
+  height: number;
+  lostBlocks: number;
+}
+
+export interface SeriesState {
+  /** Episodio em jogo (ou o que acabou de acabar, em `results`). */
+  episode: EpisodeId;
+  /** Posicao na serie, 1..of. */
+  index: number;
+  of: number;
+  /** Ordenado: mais vitorias, depois mais altura somada, depois menos blocos perdidos. */
+  totals: SeriesTotal[];
+  /** Em `results` antes do ultimo: s ate o proximo episodio comecar sozinho. Senao null. */
+  nextInSeconds: number | null;
+  /** O ultimo episodio acabou: placar final. */
+  done: boolean;
+}
+
 export interface RoomState {
   code: string;
   phase: Phase;
@@ -70,6 +101,8 @@ export interface RoomState {
   /** URL que o celular abre (vai no QR). */
   joinUrl: string;
   seats: SeatInfo[];
+  /** So com `config.series` depois do start; null fora de serie. */
+  series?: SeriesState | null;
 }
 
 /** O que o celular recebe: so a propria vaga, sem corpos (review #25), e os alvos validos de magia dark agora. */
@@ -117,13 +150,16 @@ export const isRoomCode = (v: unknown): v is string => typeof v === 'string' && 
 
 export function parseRoomConfig(raw: unknown): RoomConfig | null {
   if (!isObj(raw)) return null;
-  const { mode, difficulty, episode, theme, bots } = raw;
+  const { mode, difficulty, episode, theme, bots, series } = raw;
   if (typeof mode !== 'string' || !has(MODES, mode)) return null;
   if (typeof difficulty !== 'string' || !has(DIFFICULTIES, difficulty)) return null;
   if (typeof episode !== 'number' || !has(EPISODES, String(episode))) return null;
   if (theme !== 'arcane' && theme !== 'vek') return null;
   if (!Number.isInteger(bots) || (bots as number) < 0 || (bots as number) > MAX_SEATS) return null;
-  return { mode: mode as ModeId, difficulty: difficulty as DifficultyId, episode: episode as EpisodeId, theme, bots: bots as number };
+  if (series !== undefined && typeof series !== 'boolean') return null;
+  const config: RoomConfig = { mode: mode as ModeId, difficulty: difficulty as DifficultyId, episode: episode as EpisodeId, theme, bots: bots as number };
+  if (series === true) config.series = true;
+  return config;
 }
 
 /** Nome: 1..16 caracteres visiveis, sem controle. */

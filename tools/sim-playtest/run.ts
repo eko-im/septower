@@ -1,12 +1,12 @@
 // npm run playtest:sim -- [--seats=3,5,7] [--modes=RACE,SURVIVAL,PUZZLE] [--difficulties=INTERN,PLENO,STAFF]
-//   [--episodes=1,2,3,4] [--seeds=1] [--concurrency=3] [--max-seconds=240] [--no-cast] [--out=/tmp/sim-playtest]
+//   [--episodes=1,2,3,4] [--seeds=1] [--concurrency=3] [--max-seconds=240] [--no-cast] [--series] [--out=/tmp/sim-playtest]
 // Cada partida roda num processo filho (servidor proprio), para o p99 do tick de uma nao entrar na outra.
 // Concorrencia > 1 ainda divide CPU do host: o p99 so vale como numero limpo com --concurrency=1.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EPISODES, type DifficultyId, type EpisodeId, type ModeId } from '@septower/shared';
+import { EPISODES, SERIES_BREAK_SECONDS, type DifficultyId, type EpisodeId, type ModeId } from '@septower/shared';
 import { markdown, runKpis, sessionKpis, winRatios } from './kpi.js';
 import { runSim, type SimOptions, type SimResult } from './sim.js';
 
@@ -23,15 +23,17 @@ if (process.argv.includes('--one')) {
 const runs: SimOptions[] = [];
 const maxSeconds = Number(arg('max-seconds', '240'));
 const noCast = process.argv.includes('--no-cast');
+// R10 --series: 1 run por sessao, a serie do lobby (ep. 1..4 + intervalos) num start so; teto = 4 partidas + intervalos.
+const series = process.argv.includes('--series');
 let seed = 0;
 for (const s of list('seeds', '1').map(Number)) {
   for (const mode of list('modes', 'RACE,SURVIVAL,PUZZLE') as ModeId[]) {
     for (const difficulty of list('difficulties', 'INTERN,PLENO,STAFF') as DifficultyId[]) {
-      for (const episode of list('episodes', Object.keys(EPISODES).join(',')).map(Number) as EpisodeId[]) {
+      for (const episode of (series ? [1] : list('episodes', Object.keys(EPISODES).join(',')).map(Number)) as EpisodeId[]) {
         for (const seats of list('seats', '3,5,7').map(Number) as (3 | 5 | 7)[]) {
           // Sessao = todos os episodios em serie com o mesmo modo, dificuldade e vagas (duracao: kpi.ts SESSION_DURATION).
           const session = `${mode}/${difficulty}/${seats}p/s${s}${noCast ? '/nocast' : ''}`;
-          runs.push({ mode, difficulty, episode, seats, seed: 1000 * s + seed++, session, maxSeconds, ...(noCast ? { noCast } : {}) });
+          runs.push({ mode, difficulty, episode, seats, seed: 1000 * s + seed++, session, maxSeconds: series ? 4 * maxSeconds + 3 * SERIES_BREAK_SECONDS : maxSeconds, ...(noCast ? { noCast } : {}), ...(series ? { series } : {}) });
         }
       }
     }
@@ -63,12 +65,20 @@ await Promise.all(Array.from({ length: concurrency }, async () => {
     const i = next++;
     results[i] = await child(runs[i]!);
     const fails = runKpis(results[i]!).filter((k) => k.verdict === 'fail').map((k) => k.id);
-    console.log(`[${i + 1}/${runs.length}] ${results[i]!.label} ${results[i]!.matchSeconds}s fail=${fails.join(',') || '-'}`);
+    const r = results[i]!;
+    console.log(`[${i + 1}/${runs.length}] ${r.label} ${series ? `serie ${r.seriesSeconds}s ep=${r.seriesEpisodes}` : `${r.matchSeconds}s fail=${fails.join(',') || '-'}`}`);
   }
 }));
 
 const outDir = arg('out', '/tmp/sim-playtest');
 mkdirSync(outDir, { recursive: true });
+if (series) {
+  // Os KPIs por partida nao se aplicam a um run que junta 4 partidas: aqui so a duracao da serie.
+  const rows = results.map((r) => ({ session: r.options.session, seriesSeconds: r.seriesSeconds ?? null, episodes: r.seriesEpisodes ?? 0 }));
+  writeFileSync(join(outDir, 'sim-series.json'), JSON.stringify({ concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), breakSeconds: SERIES_BREAK_SECONDS, rows }, null, 1));
+  console.log(`saida: ${join(outDir, 'sim-series.json')}`);
+  process.exit(0);
+}
 const summary = { concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), runs: results.map((r) => ({ ...r, kpis: runKpis(r) })), sessions: sessionKpis(results), winRatios: winRatios(results) };
 writeFileSync(join(outDir, 'sim-playtest.json'), JSON.stringify(summary, null, 1));
 const md = `# playtest simulado (bots com jeito de gente, NAO humanos)\n\nconcorrencia ${concurrency}, ${runs.length} partidas, ${summary.wallSeconds} s de parede\n\n${markdown(results)}\n`;
