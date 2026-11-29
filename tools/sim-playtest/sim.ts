@@ -132,20 +132,37 @@ export class Tv {
 const lockedOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && (s.lockedTicks > 0 || s.effects.some((f) => f.id === 'status-modal'));
 
 /**
+ * Efeitos em que um mover as vezes nao anda (sim.ts apply): cors descarta o toque que cai em tick
+ * par; context-switch inverte o passo, que pode bater na borda da faixa. O toque que anda conta no p99.
+ */
+const MAY_DROP_EFFECTS = new Set(['cors', 'context-switch']);
+const mayDropOnTv = (s: MatchSnapshot['seats'][number] | undefined) => !!s && s.effects.some((f) => MAY_DROP_EFFECTS.has(f.id));
+
+/**
  * Latencia de passo: toque de mover -> primeiro snapshot da TV com a peca deslocada.
  * Um toque dado com a vaga travada e descartado pelo servidor; o deslocamento que a TV mostra
  * depois e de um toque seguinte. Sem esta regra, a trava inteira (ate 500 ms) entrava como latencia
  * (medido: todo passo > 60 ms no p99 era um toque travado confirmado pelo toque seguinte).
+ * R7 (#33): sob cors/context-switch o toque pode sumir. Se a pessoa ja tocou de novo e o toque
+ * velho nao andou, o proximo passo pode ser de qualquer um dos dois: o velho sai do p99 (locked).
+ * Medido: esse toque recebia o passo do seguinte (129-383 ms no p99).
+ * shortcut: um toque lento (> intervalo entre toques) sob esses efeitos tambem sai do p99; trocar
+ * por um ack do servidor por toque se o jogo passar a mandar um.
  */
 export class LatencyMeter {
   readonly samples: number[] = [];
   expired = 0;
   locked = 0;
-  private readonly pending: { seat: number; id: number; x0: number; z0: number; t0: number }[] = [];
+  private readonly pending: { seat: number; id: number; x0: number; z0: number; t0: number; mayDrop: boolean }[] = [];
   constructor(private readonly tv: Tv, private readonly windowMs = 500) {}
   sent(seat: number, id: number, x0: number, z0: number, t0: number): void {
-    if (lockedOnTv(this.tv.snap?.seats[seat])) { this.locked++; return; }
-    this.pending.push({ seat, id, x0, z0, t0 });
+    const s = this.tv.snap?.seats[seat];
+    if (lockedOnTv(s)) { this.locked++; return; }
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const pe = this.pending[i]!;
+      if (pe.seat === seat && pe.id === id && pe.mayDrop) { this.locked++; this.pending.splice(i, 1); }
+    }
+    this.pending.push({ seat, id, x0, z0, t0, mayDrop: mayDropOnTv(s) });
   }
   /** Chamar depois de `tv.update` a cada snapshot. */
   onSnapshot(now: number): void {
@@ -155,7 +172,8 @@ export class LatencyMeter {
       if (!a || a.id !== pe.id || now - pe.t0 > this.windowMs) { this.expired++; this.pending.splice(i, 1); continue; }
       if (Math.abs(a.pos.x - pe.x0) > 0.25 || Math.abs(a.pos.z - pe.z0) > 0.25) { this.samples.push(now - pe.t0); this.pending.splice(i, 1); continue; }
       // Trava chegou depois do toque e antes do deslocamento: o toque pode ter sido descartado.
-      if (lockedOnTv(this.tv.snap?.seats[pe.seat])) { this.locked++; this.pending.splice(i, 1); }
+      if (lockedOnTv(this.tv.snap?.seats[pe.seat])) { this.locked++; this.pending.splice(i, 1); continue; }
+      if (mayDropOnTv(this.tv.snap?.seats[pe.seat])) pe.mayDrop = true;
     }
   }
 }
