@@ -32,7 +32,9 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67 },
   // R7 (#33): com 12 m a sessao RACE STAFF (ep. 1-4) dava 185-331 s, acima dos 60-180 s, e 1 rodada no teto de 180 s.
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
-  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 9 },
+  // R14 (#33): com a recarga de 3 s (R13) a sessao RACE STAFF 3p s2 (ep. 1-4) dava 203 s. 8 m: 6/6 na faixa (109-141 s),
+  // 8 seeds novas: 0/24 fora (9 m: 3/24), magia 2,10-2,42/jogador, perda 17,8% -> 15,5% (reports/septower-r14-race-tuning.md).
+  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8 },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
   FRIDAY_18H: { id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10 },
