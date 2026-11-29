@@ -68,3 +68,16 @@ describe('net: parse na fronteira', () => {
     expect(parseServerMsg('{"x":1}')).toBeNull();
   });
 });
+
+describe('net: serie no lobby (R10)', () => {
+  it('sem `series` e o padrao de antes (1 episodio); true liga; false nao grava nada', () => {
+    expect(parseRoomConfig(cfg)).toEqual(cfg);
+    expect(parseRoomConfig(cfg)?.series).toBeUndefined();
+    expect(parseRoomConfig({ ...cfg, series: true })).toEqual({ ...cfg, series: true });
+    expect(parseRoomConfig({ ...cfg, series: false })).toEqual(cfg);
+  });
+
+  it('`series` que nao e boolean e recusado', () => {
+    for (const series of ['1', 1, null, {}]) expect(parseRoomConfig({ ...cfg, series }), JSON.stringify(series)).toBeNull();
+  });
+});

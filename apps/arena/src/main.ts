@@ -89,6 +89,10 @@ function applyRoom(next: RoomState): void {
     hud.reset();
     results = null;
   }
+  const sr = next.series;
+  seriesEndsAt = next.phase === 'results' && sr?.nextInSeconds != null
+    ? (room?.phase === 'results' && seriesEndsAt !== null ? seriesEndsAt : performance.now() + sr.nextInSeconds * 1000)
+    : null;
   room = next;
   const c = next.config;
   if (arena.theme !== c.theme) arena.setTheme(c.theme);
@@ -114,7 +118,18 @@ function showPhase(): void {
   stage(phase === 'lobby');
   resultsUi.root.hidden = phase !== 'results' || !results;
   if (room) lobby.render(room, host);
-  if (results) resultsUi.render(results.winner, results.rows, host);
+  if (results) resultsUi.render(results.winner, results.rows, host, room?.series ?? null, seriesLeft());
+  // Intervalo da serie: a contagem anda na TV sem o servidor mandar estado a cada segundo.
+  const counting = phase === 'results' && !!room?.series && !room.series.done;
+  if (counting && seriesTimer === null) seriesTimer = setInterval(showPhase, 250);
+  if (!counting && seriesTimer !== null) { clearInterval(seriesTimer); seriesTimer = null; }
+}
+
+let seriesTimer: ReturnType<typeof setInterval> | null = null;
+/** Fim do intervalo (relogio da TV), marcado no estado que abriu o intervalo. */
+let seriesEndsAt: number | null = null;
+function seriesLeft(): number | null {
+  return seriesEndsAt === null ? null : Math.ceil((seriesEndsAt - performance.now()) / 1000);
 }
 
 function connect(): void {
