@@ -2,7 +2,7 @@
 // Falha se o harness quebrar (lobby, TV, planejador, latencia, KPIs). A rodada completa fica fora do CI.
 import { describe, expect, it } from 'vitest';
 import { runKpis } from './kpi.js';
-import { runSim, type SimResult } from './sim.js';
+import { runSim, towerShift, type SimResult } from './sim.js';
 
 const verdict = (r: SimResult, id: string) => runKpis(r).find((k) => k.id === id)!.verdict;
 
@@ -38,4 +38,19 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     expect(verdict(r, 'castsPerPlayer')).toBe('fail');
     expect(verdict(r, 'zeroCastPct')).toBe('fail');
   }, 90_000);
+
+  it('R11: na RACE a pessoa espera a torre parar antes de soltar; na SURVIVAL nao', async () => {
+    const o = { difficulty: 'INTERN', episode: 1, seats: 3, seed: 7, devGoalHeight: 6, maxSeconds: 60 } as const;
+    const race = await runSim({ ...o, mode: 'RACE' });
+    const surv = await runSim({ ...o, mode: 'SURVIVAL', maxSeconds: 20 });
+    expect(race.seats.reduce((n, s) => n + s.settles, 0)).toBeGreaterThan(0);
+    expect(surv.seats.map((s) => s.settles)).toEqual([0, 0, 0]);
+  }, 90_000);
+
+  it('R11: towerShift mede o maior passo da torre e ignora a peca ativa', () => {
+    const b = (id: number, x: number, y: number) => ({ id, pos: { x, y, z: 0 } }) as never;
+    expect(towerShift([b(1, 0, 1), b(2, 1, 2)], [b(1, 0, 1), b(2, 1, 2)], 9)).toBe(0);
+    expect(towerShift([b(1, 0, 1), b(2, 1, 2)], [b(1, 0.03, 1), b(2, 1, 1.9)], 9)).toBeCloseTo(0.1);
+    expect(towerShift([b(1, 0, 1), b(9, 0, 5)], [b(1, 0, 1), b(9, 0, 4)], 9)).toBe(0);
+  });
 });
