@@ -431,6 +431,22 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
+  it('Nelcael light 2x com a viga viva (R13): troca a viga, sem ler a viga removida', () => {
+    const m = make(['nelcael']);
+    landN(m, 0, 2);
+    charged(m, 0); light(m, 0);
+    const s = m.seats[0]!;
+    const first = s.bridge;
+    expect(first).not.toBeNull();
+    m.run(S); // a viga dura bridgeSeconds: segue viva
+    charged(m, 0); light(m, 0); // antes: RuntimeError unreachable no towerHeight
+    expect(s.bridge).not.toBeNull();
+    expect(s.bridge).not.toBe(first);
+    m.run(S);
+    expect(m.snapshot().seats[0]!.bodies.length).toBe(s.landed.length + (s.active ? 1 : 0) + 1); // 1 viga so
+    m.free();
+  });
+
   it('Nelcael light: viga fixa sobre o topo por 6 s; a peca pousa nela', () => {
     const landY = (cast: boolean) => {
       const m = make(['nelcael']);
