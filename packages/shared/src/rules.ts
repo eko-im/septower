@@ -76,7 +76,9 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
   RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: 180 },
   // SURVIVAL dura ~10-25 s por rodada: com a economia base eram 0,33-1 magia/jogador e ate 67% sem magia (r8).
   SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: Infinity },
-  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds, timeLimitSeconds: Infinity },
+  // R7 (#33): com 1 vida a rodada acabava em ~6-10 s e a sessao (ep. 1-4) em 30-55 s, 2 de 9 na faixa 60-180 s.
+  // 2 vidas: 11 de 27 sessoes na faixa (3 seeds), perda 8,6% -> 14,5%; 3 vidas deu 10 de 27 e STAFF 7p > 180 s.
+  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 2, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds, timeLimitSeconds: Infinity },
 };
 
 /** Regras da partida: o modo mais o que a dificuldade troca na RACE. SSOT para sim, arena e playtests. */
