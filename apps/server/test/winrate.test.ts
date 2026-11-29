@@ -1,14 +1,15 @@
 // Issue #33 (auditoria r4): vitorias por personagem na faixa 0,5x-1,5x da media.
-// Amostra pequena e fixa (CI rapido) com os bots do servidor. Com 60 partidas cada personagem
-// aparece ~35 vezes e o desvio da razao fica perto de 0,45, entao a faixa aqui e larga (2,5x):
-// pega outlier grande (Nelcael antigo: 4,0x nesta amostra), nao mede o 0,5x-1,5x fino.
-// Piso 0,45x: nestas seeds o Aurelio antigo (+1,5 s na chegada) da 0,39x; o menor hoje e 0,51x (Rose).
+// Amostra fixa com os bots do servidor. Com 60 partidas o desvio da razao ficava perto de 0,45
+// (R13: a mesma regra deu Rose 0,00 e Fernando 0,43 em 60 e 0,52-0,61 em 240), entao sao 240:
+// cada personagem aparece ~140 vezes e o desvio cai para ~0,22 (~0,65 s por partida, ~2,5 min).
+// A faixa segue larga (2,5x): pega outlier grande (Nelcael antigo: 4,0x), nao mede o 0,5x-1,5x fino.
+// Piso 0,45x: nestas seeds o Aurelio antigo (+1,5 s na chegada) da 0,39x.
 // shortcut: piso grosso; o 0,5x fino pede ~1920 partidas (ver o relatorio do PR), fora do CI.
 import { describe, expect, it } from 'vitest';
 import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId } from '@septower/shared';
 import { botTurn, type Bot } from '../src/room.js';
 
-const SEEDS = 60;
+const SEEDS = 240;
 const MAX_RATIO = 2.5;
 const MIN_RATIO = 0.45;
 const SEATS = 7;
@@ -52,5 +53,5 @@ describe('vitorias por personagem (RACE INTERN, 7 bots, seeds fixas)', () => {
       expect(x, c).toBeLessThanOrEqual(MAX_RATIO);
       expect(x, c).toBeGreaterThanOrEqual(MIN_RATIO);
     }
-  }, 240_000);
+  }, 600_000);
 });
