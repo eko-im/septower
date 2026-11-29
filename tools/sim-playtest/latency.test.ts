@@ -49,6 +49,17 @@ describe('LatencyMeter do playtest simulado', () => {
       expect(m.samples).toEqual([30]);
       expect(m.locked).toBe(1);
     });
+
+    it(`toque com ${fx} na TV que andou continua no p99, mesmo lento`, () => {
+      const tv = new Tv();
+      const m = new LatencyMeter(tv);
+      tv.update(snap(0, 0, [fx])); m.onSnapshot(0);
+      m.sent(0, 7, 0, 0, 0);
+      tv.update(snap(0, 0, [fx])); m.onSnapshot(100);
+      tv.update(snap(0.5, 0, [fx])); m.onSnapshot(180);
+      expect(m.samples).toEqual([180]);
+      expect(m.locked).toBe(0);
+    });
   }
 
   it('efeito que nao barra o passo nao tira o toque do p99', () => {
