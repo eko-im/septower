@@ -95,7 +95,7 @@ export const SUPREME = {
   emilson: { fakePreviewSeconds: 6 },
   pablo: { realignCount: 2, lowContrastSeconds: 6 },
   fernando: { phaseSeconds: 1, pushSpeed: 2 },
-  samuel: { rollbackSeconds: 3, freezeSeconds: 1.5 },
+  samuel: { rollbackSeconds: 3, freezeSeconds: 1.5, freezeSeconds3D: 1 },
   nelcael: { bridgeSeconds: 4, corsSeconds: 2 },
   rogerio: { laserSeconds: 8, statusModalSeconds: 3 },
   aurelio: { qualityGateBlocks: 3, jellyFriction: 0.1 },
