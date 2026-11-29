@@ -1,4 +1,6 @@
 /** SSOT de temas, dificuldades, episodios e modos. */
+import type { CharacterId, Modifiers } from './roster.js';
+
 export type ThemeId = 'arcane' | 'vek';
 export type DifficultyId = 'INTERN' | 'PLENO' | 'STAFF' | 'FRIDAY_18H';
 export type ModeId = 'RACE' | 'SURVIVAL' | 'PUZZLE';
@@ -15,6 +17,8 @@ export interface Difficulty {
   raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
   /** Meta da RACE nesta dificuldade, por cima de MODES.RACE.goalHeight. */
   raceGoalHeight?: number;
+  /** Numeros de personagem trocados so na RACE desta dificuldade, por cima de roster.ts. */
+  raceCharacterMods?: Readonly<Partial<Record<CharacterId, Readonly<Partial<Modifiers>>>>>;
   /** Economia de magia da PUZZLE nesta dificuldade, por cima de MODES.PUZZLE. */
   puzzleMagic?: Readonly<Partial<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>>;
   /** Vidas da SURVIVAL e da PUZZLE nesta dificuldade, por cima de MODES[mode].lives. */
@@ -41,7 +45,12 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8 },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
-  FRIDAY_18H: { id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10 },
+  // R17 (#33): Rose 0,42x na RACE Sexta (1920 partidas). Causa: hard drop 30% mais lento; sem ele 1,39x.
+  // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
+  FRIDAY_18H: {
+    id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10,
+    raceCharacterMods: { rose: { hardDropMul: 0.85 } },
+  },
 };
 
 export interface Episode {
