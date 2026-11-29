@@ -22,6 +22,8 @@ export interface Difficulty {
 // 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
 // 1 carga inicial + 8 pousos + recarga 10 s: 2,85 magias e perda 17,1% (STAFF ep. 1, 12 seeds).
 const RACE_MAGIC_3D = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds: 10 } as const;
+// R13 (#33): com recarga 10 s o STAFF dava 1,88 magia/jogador no sim playtest (6 seeds); 3 s: 2,47, perda 16,3 -> 19,2%.
+const RACE_MAGIC_STAFF = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds: 3 } as const;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
@@ -30,7 +32,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67 },
   // R7 (#33): com 12 m a sessao RACE STAFF (ep. 1-4) dava 185-331 s, acima dos 60-180 s, e 1 rodada no teto de 180 s.
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
-  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 9 },
+  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 9 },
   FRIDAY_18H: { id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D },
 };
 
@@ -77,7 +79,8 @@ export interface ModeRules {
 export const MODES: Readonly<Record<ModeId, ModeRules>> = {
   // RACE dura ~13 s: com 20 s de recarga cada jogador lancava ~1 magia (auditoria r4).
   // Vidas infinitas: sem limite a RACE de quem nao chega nunca acaba (auditoria 2 Q1: 0 de 48 em 120 s).
-  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: 180 },
+  // R13 (#33): 4 pousos por carga davam 1,98 (INTERN) e 1,87 (PLENO) magia/jogador no sim playtest; 3 pousos: 2,27 e 2,30.
+  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 3, magicCooldownSeconds: 1, timeLimitSeconds: 180 },
   // SURVIVAL dura ~10-25 s por rodada: com a economia base eram 0,33-1 magia/jogador e ate 67% sem magia (r8).
   SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: Infinity },
   // R7 (#33): com 1 vida a rodada acabava em ~6-10 s e a sessao (ep. 1-4) em 30-55 s, 2 de 9 na faixa 60-180 s.
