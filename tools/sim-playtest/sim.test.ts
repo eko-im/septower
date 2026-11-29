@@ -2,7 +2,7 @@
 // Falha se o harness quebrar (lobby, TV, planejador, latencia, KPIs). A rodada completa fica fora do CI.
 import { describe, expect, it } from 'vitest';
 import { runKpis } from './kpi.js';
-import { runSim, towerShift, type SimResult } from './sim.js';
+import { Person, runSim, SimClock, towerShift, type SimResult } from './sim.js';
 
 const verdict = (r: SimResult, id: string) => runKpis(r).find((k) => k.id === id)!.verdict;
 
@@ -54,5 +54,19 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     expect(towerShift([b(1, 0, 1), b(9, 0, 5)], [b(1, 0, 1), b(9, 0, 4)], 9)).toBe(0);
     // 3D (STAFF, Sexta): a torre tambem anda em z (Codex, PR #96).
     expect(towerShift([b(1, 0, 1, 0)], [b(1, 0, 1, 0.1)], 9)).toBeCloseTo(0.1);
+  });
+
+  it('R11: waitStill espera de verdade ate a torre parar (revisao PR #96)', async () => {
+    const clock = new SimClock();
+    // A torre sobe 0,1 m a cada 100 ms ate 300 ms, depois fica parada.
+    const tv = { get snap() { return { seats: [{ bodies: [{ id: 1, pos: { x: 0, y: 1 + Math.min(clock.ms, 300) / 1000, z: 0 } }] }] }; } };
+    const p = new Person(null as never, tv as never, null as never, null as never, 'INTERN', 6, true, () => {}, clock, true);
+    let done = false;
+    void p.waitStill(0, 99).then(() => { done = true; });
+    await clock.advanceTo(250);
+    expect(done).toBe(false);
+    await clock.advanceTo(1000);
+    expect(done).toBe(true);
+    expect(p.settles).toBe(1);
   });
 });
