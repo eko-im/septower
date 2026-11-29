@@ -109,7 +109,8 @@ function showPhase(): void {
   arena.setPlacementVisible(phase === 'playing' && results === null);
   lobby.root.hidden = phase !== 'lobby';
   hud.root.hidden = phase !== 'playing';
-  endBtn.hidden = !host;
+  // shortcut: as cenas ?demo= (capturas de referencia do CI) nao tem servidor nem o botao; mostrar la pede --update das referencias.
+  endBtn.hidden = !host || demo !== null;
   stage(phase === 'lobby');
   resultsUi.root.hidden = phase !== 'results' || !results;
   if (room) lobby.render(room, host);
