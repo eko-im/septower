@@ -25,6 +25,12 @@ export interface UiHandlers {
   onAgain(): void;
 }
 
+/**
+ * Iniciar so com gente na sala: 1+ jogador sentado ou 1+ bot pedido (bots sentam no `start`).
+ * Sala vazia e 0 bots: o servidor responderia `no_seats`, entao o botao fica desligado.
+ */
+export const canStart = (room: RoomState): boolean => room.seats.length > 0 || room.config.bots > 0;
+
 export class Lobby {
   readonly root = el('section', 'screen lobby');
   private readonly code = el('div', 'code');
@@ -72,7 +78,7 @@ export class Lobby {
       bots: opts(Array.from({ length: MAX_SEATS + 1 }, (_, i) => [String(i), `${i} bots`])),
     };
     const form = el('div', 'form');
-    const labels: Record<keyof RoomConfig, string> = { theme: 'Tema', episode: 'Episodio', mode: 'Modo', difficulty: 'Dificuldade', bots: 'Bots' };
+    const labels: Record<keyof RoomConfig, string> = { theme: 'Tema', episode: 'Episódio', mode: 'Modo', difficulty: 'Dificuldade', bots: 'Bots' };
     for (const k of Object.keys(this.selects) as (keyof RoomConfig)[]) {
       const l = el('label', undefined, labels[k]);
       l.append(this.selects[k]);
@@ -130,8 +136,10 @@ export class Lobby {
       li.append(el('span', 'pname', s.name), el('span', 'pchar', characterName(s.character)), el('span', `pready ${st}`, st));
       return li;
     }));
-    if (!room.seats.length) this.players.append(el('li', 'empty', 'Ninguem entrou ainda'));
+    if (!room.seats.length) this.players.append(el('li', 'empty', 'Ninguém entrou ainda'));
     this.startBtn.hidden = !host;
+    this.startBtn.disabled = !canStart(room);
+    this.startBtn.title = this.startBtn.disabled ? 'Espere alguém entrar pelo QR (ou ligue bots)' : '';
     this.note.textContent = host ? '' : 'Esta tela assiste. Quem criou a sala comanda.';
   }
 
@@ -192,7 +200,7 @@ export class Hud {
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');
       const extra = finishHoldFor(s.character, 0);
-      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${secs(extra)}`] : [])];
+      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressão: +${secs(extra)}`] : [])];
       const signal = this.feedback.paint(i, now);
       const magic = signal?.magic;
       const charged = s.magic.charge >= 1;
@@ -244,7 +252,7 @@ export class Results {
     this.table.replaceChildren(head, ...sorted.map((r, i) => {
       const tr = el('tr', r.matchIndex === winner ? 'win' : undefined);
       tr.style.setProperty('--c', colorOf(r.character));
-      for (const t of [`${i + 1}.`, r.bot ? `${r.name} (bot)` : r.name, characterName(r.character), `${r.height.toFixed(1)} m`, String(r.lostBlocks), `${r.magicCast} lancadas, ${r.magicTaken} recebidas`, r.finished ? 'chegou' : r.eliminated ? 'eliminado' : '']) tr.append(el('td', undefined, t));
+      for (const t of [`${i + 1}.`, r.bot ? `${r.name} (bot)` : r.name, characterName(r.character), `${r.height.toFixed(1)} m`, String(r.lostBlocks), `${r.magicCast} lançadas, ${r.magicTaken} recebidas`, r.finished ? 'chegou' : r.eliminated ? 'eliminado' : '']) tr.append(el('td', undefined, t));
       return tr;
     }));
     this.again.hidden = !host;

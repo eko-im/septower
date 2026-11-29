@@ -63,6 +63,10 @@ const qrot = (q: Quat, v: Vec): Vec => {
   return { x: r.x, y: r.y, z: r.z };
 };
 const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
+/** #82: centro de celula de 1 m apoiada no pedestal (y 0,5; girada ate ~0,87). */
+const TOUCH_GROUND = 0.9;
+/** #82: cubos de 1 m que se tocam: centros a 1 m (face) ate ~1,41 (aresta). Folga para o quique. */
+const touching = (a: Vec, b: Vec): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 <= 1.5 * 1.5;
 /** Quantos mover/girar barrados pela espera a peca guarda. Mais que isso cai fora (toque velho demais). */
 const INPUT_QUEUE_CAP = 3;
 
@@ -206,8 +210,39 @@ export class Match {
     return seat;
   }
 
-  /** Altura do topo da torre (m acima do pedestal). Aproximacao: centro do cubo + 0.5. */
+  /**
+   * Altura do topo da torre (m acima do pedestal). Aproximacao: centro do cubo + 0.5.
+   * #82: so conta corpo ligado ao pedestal (ou a viga do Nelcael) por uma cadeia de celulas que
+   * se tocam. Um bloco arremessado no ar seguia em `landed` e contava (seed 6: 42 m com 20 celulas).
+   * Geometria, nao contato do Rapier: a peca que acabou de pousar ainda nao passou por um step
+   * e o spawn logo depois do pouso tem de ve-la.
+   */
   towerHeight(seat: SeatState): number {
+    const bodies = seat.landed.map((b) => this.cellCenters(b));
+    const roots = seat.bridge ? this.cellCenters(seat.bridge) : [];
+    const touches = (a: Vec[], b: Vec[]) => a.some((c) => b.some((o) => touching(c, o)));
+    const on = bodies.map((cells) =>
+      cells.some((c) => c.y <= TOUCH_GROUND && Math.abs(c.x - seat.originX) <= PHYSICS.pedestalHalfWidth + 0.5) ||
+      touches(cells, roots),
+    );
+    // Busca em largura: cada corpo apoiado entra 1 vez na fila e testa so os que faltam.
+    const queue = on.flatMap((v, i) => (v ? [i] : []));
+    let h = 0;
+    for (let k = 0; k < queue.length; k++) {
+      const cells = bodies[queue[k]!]!;
+      for (const c of cells) h = Math.max(h, c.y + 0.5);
+      for (let j = 0; j < bodies.length; j++) {
+        if (!on[j] && touches(cells, bodies[j]!)) {
+          on[j] = true;
+          queue.push(j);
+        }
+      }
+    }
+    return h;
+  }
+
+  /** Topo de todo corpo pousado da vaga, apoiado ou no ar: a peca nova nasce acima de tudo. */
+  private topOfLanded(seat: SeatState): number {
     let h = 0;
     for (const b of seat.landed) {
       for (const c of this.cellCenters(b)) h = Math.max(h, c.y + 0.5);
@@ -270,7 +305,9 @@ export class Match {
     const kind = forced ?? this.nextKind(seat);
     seat.piecesSpawned++;
     seat.hard = false; // CA-07: o hard drop e da peca que caiu; a nova (pouso, abismo, hold) nasce na queda normal
-    const y = this.towerHeight(seat) + PHYSICS.spawnClearance;
+    // #82: nascer acima so da torre punha a peca dentro de um bloco arremessado ainda no ar; o
+    // pouso sobreposto lancava a pilha (medido: 57 corpos a 70 m, 27 m/s, na vaga do Rogerio).
+    const y = this.topOfLanded(seat) + PHYSICS.spawnClearance;
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(seat.originX, y, 0),
     );
