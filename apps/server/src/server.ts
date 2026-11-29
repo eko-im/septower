@@ -42,6 +42,11 @@ export interface ServerOptions {
   clientIpHeader?: string;
   /** Chave do time: paginas e /ws exigem ?k= ou o cookie. Sem ela o site fica aberto (dev, CI). */
   accessKey?: string;
+  /**
+   * So o playtest simulado: sem loop de parede; o tempo do jogo so anda por `step()`.
+   * Mesma seed + mesmos comandos = mesma partida (#91). Jogo real nunca liga isto.
+   */
+  manualClock?: boolean;
 }
 
 export interface Stats {
@@ -67,6 +72,8 @@ export interface SeptowerServer {
   /** Mesmo maximo da janela de stats(), sem ordenar as amostras. */
   tickMaxMs(): number;
   stats(): Stats;
+  /** So com manualClock: avanca `ticks` passos de 1/120 s. */
+  step(ticks?: number): void;
   close(): Promise<void>;
 }
 
@@ -232,6 +239,9 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
   const accessKeyRaw = o.accessKey || undefined;
   const accessKey = accessKeyRaw ? keyHash(accessKeyRaw) : null;
+  // Relogio do balde de mensagens: parede no jogo real; tempo do jogo com manualClock (senao o sim, mais rapido que a parede, perde toques).
+  let manualMs = 0;
+  const clock = o.manualClock ? () => manualMs : () => performance.now();
 
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
     // Site de time, nao produto publico: nenhum buscador indexa nem segue links (inclui 404/302/405).
@@ -298,9 +308,9 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       sendRaw: (d: string) => { if (ws.readyState === ws.OPEN) ws.send(d); },
       close: (code, reason) => ws.close(code, reason),
     };
-    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: performance.now() };
+    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock() };
     ws.on('message', (data, isBinary) => {
-      const now = performance.now();
+      const now = clock();
       conn.tokens = Math.min(burst, conn.tokens + ((now - conn.last) / 1000) * perSec);
       conn.last = now;
       if (conn.tokens < 1) { dropped.rate++; return; }
@@ -379,7 +389,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
 
   // O tempo ocioso alimenta o acumulador de 120 Hz, nao as amostras de custo.
   let prev = performance.now();
-  const loop = setInterval(() => {
+  const loop = o.manualClock ? undefined : setInterval(() => {
     const now = performance.now();
     const elapsed = (now - prev) / 1000;
     prev = now;
@@ -409,6 +419,10 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     tickMaxMs: () => scheduler.tickMaxMs(),
     stats(): Stats {
       return { rooms: rooms.size, dropped: { ...dropped }, ...scheduler.stats() };
+    },
+    step(ticks = 1) {
+      if (!o.manualClock) throw new Error('step() so com manualClock');
+      for (let i = 0; i < ticks; i++) { manualMs += PHYSICS.dt * 1000; scheduler.advance(PHYSICS.dt, rooms); }
     },
     async close() {
       clearInterval(loop);

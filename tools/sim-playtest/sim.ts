@@ -2,7 +2,8 @@
 // Nao sao humanos. Sao bots com reacao, ritmo de polegar, erro e distracao de gente (profiles.ts).
 // Cada pessoa olha a TV (snapshot da arena) e o proprio celular (`self`), como no sofa,
 // e mira com o mesmo planejador do bot do servidor (bestPlacement), lido so do que a TV mostra.
-// Acaso so pelo Rng do jogo com seed fixa; o relogio de parede ainda varia, entao a repeticao e estatistica.
+// Acaso so pelo Rng do jogo com seed fixa. Relogio do jogo, nao de parede (#91): o servidor so anda em `step`,
+// as pessoas esperam no SimClock, e cada passo fecha com ping/pong em todo socket. Mesma seed = mesma saida.
 import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -22,7 +23,7 @@ export interface SimOptions {
   seed: number;
   /** Sessao a que a rodada pertence (run.ts: mesmo modo, dificuldade, vagas e seed base, todos os episodios). */
   session?: string;
-  /** Teto de parede (s). Sem `results` ate la, a partida conta como nao terminada. */
+  /** Teto em s de jogo (relogio do sim, #91). Sem `results` ate la, a partida conta como nao terminada. */
   maxSeconds?: number;
   /** Quebra de proposito: ninguem lanca magia. */
   noCast?: boolean;
@@ -75,14 +76,50 @@ export interface SimResult {
 }
 
 const HZ = PHYSICS.tickHz;
+const tick = () => new Promise<void>((ok) => setImmediate(ok));
+
+/**
+ * Tempo do jogo para as pessoas (#91). Antes: sleep/performance.now de parede, e o tick em que o toque caia
+ * dependia da carga do host (0/36 rodadas iguais). Timer vence em ordem (hora, ordem de criacao), um por vez.
+ */
+export class SimClock {
+  ms = 0;
+  private seq = 0;
+  private readonly timers: { at: number; seq: number; ok: () => void }[] = [];
+  now(): number { return this.ms; }
+  sleep(ms: number): Promise<void> { return new Promise((ok) => { this.timers.push({ at: this.ms + Math.max(0, ms), seq: this.seq++, ok }); }); }
+  private next(): number {
+    let b = -1;
+    for (let i = 0; i < this.timers.length; i++) { const t = this.timers[i]!, m = this.timers[b]; if (!m || t.at < m.at || (t.at === m.at && t.seq < m.seq)) b = i; }
+    return b;
+  }
+  /** Vence os timers ate `t`; cada continuacao roda inteira (microtasks) antes do proximo. */
+  async advanceTo(t: number): Promise<void> {
+    for (let i = this.next(); i >= 0 && this.timers[i]!.at <= t; i = this.next()) {
+      const [x] = this.timers.splice(i, 1);
+      this.ms = Math.max(this.ms, x!.at);
+      x!.ok();
+      await tick();
+    }
+    this.ms = Math.max(this.ms, t);
+  }
+  /** Fim: vence tudo, para os loops que olham `stop` sairem. */
+  async drain(): Promise<void> { await tick(); for (let i = this.next(); i >= 0; i = this.next()) await this.advanceTo(this.timers[i]!.at); }
+}
 
 class Client {
   readonly ws: WebSocket;
   readonly inbox: ServerMsg[] = [];
   onMsg: (m: ServerMsg) => void = () => {};
+  /** Em passo travado o que sai espera `flush`: ordem fixa entre sockets e tudo antes do `step`. */
+  lockstep = false;
+  private outbox: string[] = [];
   constructor(port: number) { this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`); this.ws.on('message', (d) => { const m = JSON.parse(d.toString()) as ServerMsg; this.inbox.push(m); if (this.inbox.length > 64) this.inbox.shift(); this.onMsg(m); }); }
   open(): Promise<void> { return new Promise((ok, ko) => { this.ws.once('open', () => ok()); this.ws.once('error', ko); }); }
-  send(m: unknown): void { if (this.ws.readyState === this.ws.OPEN) this.ws.send(JSON.stringify(m)); }
+  send(m: unknown): void { if (this.lockstep) this.outbox.push(JSON.stringify(m)); else if (this.ws.readyState === this.ws.OPEN) this.ws.send(JSON.stringify(m)); }
+  /** Pong volta depois de tudo que o servidor mandou antes e depois de ele tratar tudo que mandamos antes. */
+  ping(): Promise<void> { return this.ws.readyState !== this.ws.OPEN ? Promise.resolve() : new Promise((ok) => { this.ws.once('pong', () => ok()); this.ws.ping(); }); }
+  async flush(): Promise<void> { if (!this.outbox.length) return; const out = this.outbox; this.outbox = []; for (const d of out) if (this.ws.readyState === this.ws.OPEN) this.ws.send(d); await this.ping(); }
   async waitFor<T extends ServerMsg['t']>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 5000): Promise<Extract<ServerMsg, { t: T }>> {
     const end = Date.now() + ms;
     for (;;) {
@@ -197,19 +234,21 @@ export class Person {
     private readonly c: Client, private readonly tv: Tv, private readonly rng: Rng, readonly p: Profile,
     private readonly difficulty: DifficultyId, private readonly goal: number, private readonly noCast: boolean,
     private readonly onMove: (seat: number, activeId: number, x0: number, z0: number) => void,
+    private readonly clock: SimClock,
   ) {}
+  private sleep(ms: number): Promise<void> { return this.clock.sleep(ms); }
 
   /** Um polegar so: magia e movimento passam pela mesma fila, entao o teto de toques vale para os dois. */
   private queue: Promise<void> = Promise.resolve();
   /** `cmd` como funcao: resolvida na hora do toque (o alvo da magia sai do `self` mais novo, nao do de quando entrou na fila). */
   tap(cmd: unknown): Promise<void> {
     const run = async () => {
-      const wait = this.lastTap + 1000 / this.p.tapsPerSec - performance.now();
-      if (wait > 0) await sleep(wait);
+      const wait = this.lastTap + 1000 / this.p.tapsPerSec - this.clock.now();
+      if (wait > 0) await this.sleep(wait);
       const c = typeof cmd === 'function' ? (cmd as () => unknown)() : cmd;
       if (c === null || this.stop) return;
       this.c.send({ t: 'cmd', cmd: c });
-      this.lastTap = performance.now();
+      this.lastTap = this.clock.now();
       this.taps++;
     };
     this.queue = this.queue.then(run);
@@ -220,8 +259,8 @@ export class Person {
     this.self = s;
     if (this.noCast || this.casting || s.magic.charge < 1) return;
     this.casting = true;
-    if (this.rng.next() < this.p.castSkip) { void sleep(5000).then(() => { this.casting = false; }); return; }
-    void sleep(range(this.rng, this.p.castMs)).then(() => this.cast());
+    if (this.rng.next() < this.p.castSkip) { void this.sleep(5000).then(() => { this.casting = false; }); return; }
+    void this.sleep(range(this.rng, this.p.castMs)).then(() => this.cast());
   }
 
   cast(): void {
@@ -255,14 +294,14 @@ export class Person {
     let lastPiece = -1;
     const axes = DIFFICULTIES[this.difficulty].rotationAxes;
     while (!this.stop) {
-      await sleep(20);
+      await this.sleep(20);
       const s = this.self;
       if (!s || s.finished || s.eliminated) continue;
       const active = this.tv.active(s.index);
       if (!active || active.id === lastPiece || !this.tv.shapes.has(active.id)) continue;
       lastPiece = active.id;
-      await sleep(range(this.rng, this.p.reactMs));
-      if (this.rng.next() < this.p.idle) { this.idles++; await sleep(range(this.rng, this.p.idleMs)); }
+      await this.sleep(range(this.rng, this.p.reactMs));
+      if (this.rng.next() < this.p.idle) { this.idles++; await this.sleep(range(this.rng, this.p.idleMs)); }
       // Acima da meta: espera a torre firmar, como gente faz.
       if ((this.tv.snap?.seats[s.index]?.height ?? 0) >= this.goal) continue;
       const plan = this.rng.next() < this.p.sloppy ? null : this.plan(s.index, active);
@@ -281,10 +320,10 @@ export class Person {
         if (dx === 0 && dz === 0) break;
         await this.tap({ t: 'move', dx: Math.sign(dx), dz: Math.sign(dz) });
         this.onMove(s.index, a.id, a.pos.x, a.pos.z);
-        await sleep(30); // espera a TV mostrar o passo
+        await this.sleep(30); // espera a TV mostrar o passo
       }
       if (this.stop) return;
-      if (misplay === 2) await sleep(800 + this.rng.int(1200)); // soltou tarde
+      if (misplay === 2) await this.sleep(800 + this.rng.int(1200)); // soltou tarde
       const a = this.tv.active(s.index);
       if (a && a.id === active.id) await this.tap({ t: 'hard' });
     }
@@ -329,6 +368,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const skills = skillMix(o.seats);
     const goal = o.devGoalHeight ?? matchRules(o.mode, o.difficulty).goalHeight;
     const meter = new LatencyMeter(tv);
+    const clock = new SimClock();
     for (let i = 0; i < o.seats; i++) {
       const c = new Client(port);
       clients.push(c);
@@ -339,7 +379,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       c.send({ t: 'ready', on: true });
       await c.waitFor('room', (m) => m.state.seats.some((s) => s?.name === `sim ${i + 1}` && s.ready));
       const person = new Person(c, tv, new Rng(rng.int(2 ** 31)), PROFILES[skills[i]!], o.difficulty, goal, !!o.noCast,
-        (seat, id, x0, z0) => meter.sent(seat, id, x0, z0, performance.now()));
+        (seat, id, x0, z0) => meter.sent(seat, id, x0, z0, clock.now()), clock);
       c.onMsg = (m) => { if (m.t === 'error') errors[m.code] = (errors[m.code] ?? 0) + 1; if (m.t === 'self') person.onSelf(m.seat); };
       people.push(person);
     }
@@ -354,18 +394,17 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const lastAt = new Map<number, number>(); // vaga -> ultimo tick em que esteve em ultimo
     const hitsOnLeader: { tick: number; to: number }[] = [];
     const t0Tick = { v: -1 };
-    const done = new AbortController();
     const score = (s: MatchSnapshot['seats'][number]) => (o.mode === 'SURVIVAL' ? (s.lives ?? 0) * 1000 : 0) + s.height;
     arena.onMsg = (m) => {
       if (m.t === 'shapes') for (const sh of m.shapes as BodyShape[]) tv.shapes.set(sh.id, sh.cells);
-      if (m.t === 'results') { results = m; done.abort(); }
+      if (m.t === 'results') results = m;
       if (m.t !== 'snapshot') return;
       const snap = m.snap;
       const prev = tv.snap;
       tv.update(snap);
       snapshots++;
       if (t0Tick.v < 0) t0Tick.v = snap.tick;
-      meter.onSnapshot(performance.now());
+      meter.onSnapshot(clock.now());
       const span = prev ? snap.tick - prev.tick : 4;
       for (const e of snap.events) {
         if (e.type === 'cast') seatOf(e.from).cast++;
@@ -401,12 +440,27 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       }
     };
 
+    // Passo travado: pessoas agem -> comandos saem em ordem de vaga -> servidor da 1 passo -> tudo que ele
+    // mandou chega (ping/pong) antes do relogio andar. Cada socket so mexe no proprio estado (a TV so na arena),
+    // entao a ordem de chegada entre sockets nao decide nada. Nenhum relogio de parede decide nada.
+    for (const c of clients) c.lockstep = true;
+    let stepped: (() => void) | null = null;
+    srv.on('message', (m: { stepped?: boolean }) => { if (m?.stepped) stepped?.(); });
+    const step = () => new Promise<void>((ok) => { stepped = ok; srv.send({ step: 1 }); });
+    const sync = async () => { await Promise.all(clients.map((c) => c.ping())); };
     arena.send({ t: 'start' });
+    await arena.flush();
+    await sync();
     const plays = people.map((p) => p.play());
-    try { await sleep(maxSeconds * 1000, undefined, { signal: done.signal }); }
-    catch (e) { if (!done.signal.aborted) throw e; }
+    for (let k = 1; k <= maxSeconds * HZ && results === null; k++) {
+      await clock.advanceTo((k * 1000) / HZ);
+      for (const c of clients) await c.flush();
+      await step();
+      await sync();
+    }
     const st = await ask((m) => m.stats as { tickP99Ms: number; tickP50Ms: number; tickMaxMs: number; tickSamples: number } | undefined, 'stats');
     for (const p of people) p.stop = true;
+    await clock.drain();
     await Promise.all(plays);
 
     const res = results as Extract<ServerMsg, { t: 'results' }> | null;

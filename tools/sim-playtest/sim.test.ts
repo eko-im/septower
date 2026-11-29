@@ -22,6 +22,16 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     expect(verdict(r, 'tickP99Ms')).not.toBe('fail');
   }, 90_000);
 
+  it('mesma seed e mesma config, duas vezes: saida identica (#91)', async () => {
+    // So o custo do tick no servidor e de parede (consultivo); todo o resto sai do relogio do jogo.
+    const o = { mode: 'RACE', difficulty: 'INTERN', episode: 2, seats: 3, seed: 11, devGoalHeight: 6, maxSeconds: 60 } as const;
+    const game = ({ tickP99Ms: _a, tick: _b, ...rest }: SimResult) => rest;
+    const a = await runSim(o);
+    const b = await runSim(o);
+    expect(a.seats.reduce((n, s) => n + s.taps, 0)).toBeGreaterThan(20);
+    expect(game(b)).toEqual(game(a));
+  }, 90_000);
+
   it('quebra de proposito: ninguem lanca, casts vai a 0 e o KPI reprova', async () => {
     const r = await runSim({ mode: 'RACE', difficulty: 'INTERN', episode: 2, seats: 3, seed: 7, devGoalHeight: 3, maxSeconds: 45, noCast: true });
     expect(r.seats.every((s) => s.casts === 0)).toBe(true);
