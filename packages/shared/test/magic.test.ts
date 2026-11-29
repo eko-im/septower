@@ -40,8 +40,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
   it('1 carga a cada 8 pousos, maximo 1, recarga de 20 s sem contar pousos', () => {
     const m = make(['rogerio'], { mode: 'RACE' });
     // Meta alta: a torre agora fica de pe e chegaria aos 12 m antes de a recarga acabar.
-    // Economia base (a de SURVIVAL/PUZZLE): a RACE tem a propria, testada abaixo.
-    const { startCharges, chargePerLand, magicCooldownSeconds } = MODES.SURVIVAL;
+    // Economia base (a da PUZZLE): RACE e SURVIVAL tem a propria, testada abaixo.
+    const { startCharges, chargePerLand, magicCooldownSeconds } = MODES.PUZZLE;
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000, startCharges, chargePerLand, magicCooldownSeconds };
     const s = m.seats[0]!;
     s.charge = startCharges;
@@ -79,8 +79,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     nextPiece(m, 0);
     expect(s.charge).toBe(1);
     expect(R).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
-    expect([MODES.SURVIVAL, MODES.PUZZLE].map((x) => [x.startCharges, x.chargePerLand, x.magicCooldownSeconds]))
-      .toEqual([[0, 1, MAGIC.cooldownSeconds], [0, 1, MAGIC.cooldownSeconds]]);
+    expect(MODES.SURVIVAL).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
+    expect([MODES.PUZZLE.startCharges, MODES.PUZZLE.chargePerLand, MODES.PUZZLE.magicCooldownSeconds]).toEqual([0, 1, MAGIC.cooldownSeconds]);
     m.free();
   });
 
@@ -88,7 +88,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     const m = make(['suleiman', 'samuel', 'lauma']);
     const [a] = m.seats;
     const hits = () => m.snapshot().events.filter((e) => e.type === 'hit').length;
-    // sem carga
+    // sem carga (SURVIVAL comeca com MODES.SURVIVAL.startCharges)
+    a!.charge = 0;
     dark(m, 0, 1);
     expect(m.seats[1]!.forcedNext).toBeNull();
     // travado (429 / congelado): descarta e guarda a carga
