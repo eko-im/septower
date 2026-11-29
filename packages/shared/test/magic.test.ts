@@ -2,7 +2,7 @@
 // Cada supremo tem 1 teste numerico por metade; cada um falha se o efeito sair do sim.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, initPhysics, MAGIC, MODES, PHYSICS, SUPREME,
+  Match, initPhysics, matchRules, MAGIC, MODES, PHYSICS, SUPREME,
   type CharacterId, type Command, type MatchConfig,
 } from '../src/index.js';
 
@@ -40,8 +40,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
   it('1 carga a cada 8 pousos, maximo 1, recarga de 20 s sem contar pousos', () => {
     const m = make(['rogerio'], { mode: 'RACE' });
     // Meta alta: a torre agora fica de pe e chegaria aos 12 m antes de a recarga acabar.
-    // Economia base (a da PUZZLE): RACE e SURVIVAL tem a propria, testada abaixo.
-    const { startCharges, chargePerLand, magicCooldownSeconds } = MODES.PUZZLE;
+    // Economia base (docs/0002 secao 3): os modos tem a propria, testada abaixo.
+    const startCharges = 0, chargePerLand = 1, magicCooldownSeconds = MAGIC.cooldownSeconds;
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000, startCharges, chargePerLand, magicCooldownSeconds };
     const s = m.seats[0]!;
     s.charge = startCharges;
@@ -64,7 +64,7 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     m.free();
   });
 
-  it('RACE: comeca com 1 carga, enche em 4 pousos, recarga de 1 s (corrida de ~13 s, auditoria r4)', () => {
+  it('RACE, SURVIVAL e PUZZLE: comecam com 1 carga, enchem em 4 pousos, recarga de 1 s (rodadas de ~13-15 s, auditoria r4, R10)', () => {
     const R = MODES.RACE;
     const m = make(['rogerio'], { mode: 'RACE' });
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
@@ -80,7 +80,10 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     expect(s.charge).toBe(1);
     expect(R).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
     expect(MODES.SURVIVAL).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
-    expect([MODES.PUZZLE.startCharges, MODES.PUZZLE.chargePerLand, MODES.PUZZLE.magicCooldownSeconds]).toEqual([0, 1, MAGIC.cooldownSeconds]);
+    // R10 (#33): a PUZZLE tambem dura ~15 s; com a economia base dava 0,52 magia/jogador.
+    for (const d of ['INTERN', 'PLENO', 'STAFF', 'FRIDAY_18H'] as const) {
+      expect(matchRules('PUZZLE', d), d).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
+    }
     m.free();
   });
 
