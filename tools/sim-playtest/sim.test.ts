@@ -80,4 +80,24 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     await clock.advanceTo(250);
     expect(done).toBe(true);
   });
+  it('R12: na RACE a peca sem pensar olha o topo da torre e nao gira; fora da RACE segue a coluna sorteada', () => {
+    // INTERN (2.5D): 4 colunas em x (-1,5..1,5). Cubos pousados em -0,5, 0,5 e 1,5; a coluna -1,5 esta vazia.
+    const id = { x: 0, y: 0, z: 0, w: 1 };
+    const cube = (n: number, x: number) => ({ id: n, kind: 'O', pos: { x, y: 0.5, z: 0 }, rot: id });
+    const tv = {
+      snap: { seats: [{ bodies: [cube(1, -0.5), cube(2, 0.5), cube(3, 1.5), { id: 9, kind: 'I', pos: { x: 0, y: 8, z: 0 }, rot: id }, { id: 8, kind: 'O', pos: { x: 0, y: 8, z: 0 }, rot: id }] }] },
+      shapes: new Map<number, [number, number, number][]>([[1, [[0, 0, 0]]], [2, [[0, 0, 0]]], [3, [[0, 0, 0]]], [8, [[0, 0, 0]]], [9, [[0, -1, 0], [0, 0, 0], [0, 1, 0]]]]),
+    };
+    const person = (race: boolean) => new Person(null as never, tv as never, null as never, null as never, 'INTERN', 12, true, () => {}, new SimClock(), race, race);
+    const at = (n: number) => tv.snap.seats[0]!.bodies.find((b) => b.id === n)! as never;
+    // Cubo: vai para a coluna vazia, como gente que olha a torre.
+    const c = person(true).aimSloppy(0, at(8))!;
+    expect(c.x).toBe(-1.5);
+    expect(c.path).toEqual([]);
+    // Barra em pe: sem pensar a pessoa nao gira (o planejador inteiro deitaria a barra).
+    const bar = person(true).aimSloppy(0, at(9))!;
+    expect(bar.path).toEqual([]);
+    // SURVIVAL/PUZZLE: sem plano, a coluna sorteada de antes.
+    expect(person(false).aimSloppy(0, at(8))).toBeNull();
+  });
 });

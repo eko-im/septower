@@ -273,6 +273,8 @@ export class Person {
     private readonly clock: SimClock,
     /** R11: so a RACE espera a torre parar. shortcut: SURVIVAL/PUZZLE ficam como estavam (pedido da R11); ligar la numa rodada propria. */
     private readonly settle = false,
+    /** R12: so na RACE a peca "sem pensar" olha o topo da torre (aimSloppy). */
+    private readonly lookSloppy = false,
   ) {}
   private sleep(ms: number): Promise<void> { return this.clock.sleep(ms); }
 
@@ -316,16 +318,26 @@ export class Person {
     } else if (!darkOnly) void this.tap({ t: 'magic', side: 'light' });
   }
 
-  private plan(seatIdx: number, active: BodySnapshot) {
+  private plan(seatIdx: number, active: BodySnapshot, rotate = true) {
     const snap = this.tv.snap!;
     const bodies = snap.seats[seatIdx]!.bodies.filter((b) => b.id !== active.id);
     const cellsOf = (b: BodySnapshot) => this.tv.shapes.get(b.id) ?? [];
     const fakeMatch = {
-      difficulty: DIFFICULTIES[this.difficulty],
+      difficulty: rotate ? DIFFICULTIES[this.difficulty] : { ...DIFFICULTIES[this.difficulty], rotationAxes: [] },
       cellCenters: (b: BodySnapshot) => cellsOf(b).map(([x, y, z]) => { const p = qrot(b.rot, { x, y, z }); return { x: b.pos.x + p.x, y: b.pos.y + p.y, z: b.pos.z + p.z }; }),
     } as unknown as Match;
     const fakeSeat = { active: { cells: cellsOf(active) }, landed: bodies, originX: 0 } as unknown as SeatState;
     return bestPlacement(fakeMatch, fakeSeat);
+  }
+
+  /**
+   * R12 (#33): peca "sem pensar". Antes a pessoa soltava numa coluna sorteada, com giro sorteado, sem olhar a TV:
+   * na RACE Sexta isso dava 58% de perda ao novato (sem a peca sem pensar: 37%). Gente com pressa nao gira,
+   * mas ve o topo da torre e solta onde a peca assenta. shortcut: so na RACE (pedido da R12); SURVIVAL/PUZZLE
+   * seguem com a coluna sorteada (null), ligar la numa rodada propria.
+   */
+  aimSloppy(seatIdx: number, active: BodySnapshot) {
+    return this.lookSloppy ? this.plan(seatIdx, active, false) : null;
   }
 
   /** Espera a torre da vaga parar (SETTLE), olhando a TV. */
@@ -357,7 +369,7 @@ export class Person {
       if (this.rng.next() < this.p.idle) { this.idles++; await this.sleep(range(this.rng, this.p.idleMs)); }
       // Acima da meta: espera a torre firmar, como gente faz.
       if ((this.tv.snap?.seats[s.index]?.height ?? 0) >= this.goal) continue;
-      const plan = this.rng.next() < this.p.sloppy ? null : this.plan(s.index, active);
+      const plan = this.rng.next() < this.p.sloppy ? this.aimSloppy(s.index, active) : this.plan(s.index, active);
       const misplay = this.rng.next() < this.p.misplay ? this.rng.int(3) : -1;
       if (misplay >= 0) this.misplays++;
       const rot = plan ? [...plan.path] : Array.from({ length: this.rng.int(3) }, () => ({ t: 'rotate', axis: axes[this.rng.int(axes.length)]!, dir: 1 }));
@@ -433,7 +445,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       c.send({ t: 'ready', on: true });
       await c.waitFor('room', (m) => m.state.seats.some((s) => s?.name === `sim ${i + 1}` && s.ready));
       const person = new Person(c, tv, new Rng(rng.int(2 ** 31)), PROFILES[skills[i]!], o.difficulty, goal, !!o.noCast,
-        (seat, id, x0, z0) => meter.sent(seat, id, x0, z0, clock.now()), clock, o.mode === 'RACE');
+        (seat, id, x0, z0) => meter.sent(seat, id, x0, z0, clock.now()), clock, o.mode === 'RACE', o.mode === 'RACE');
       c.onMsg = (m) => { if (m.t === 'error') errors[m.code] = (errors[m.code] ?? 0) + 1; if (m.t === 'self') person.onSelf(m.seat); };
       people.push(person);
     }
