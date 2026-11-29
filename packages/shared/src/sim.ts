@@ -223,12 +223,6 @@ export class Match {
     return this.towerScan(seat).h;
   }
 
-  /** Corpos pousados ligados ao pedestal (a mesma busca da altura). */
-  towerBodies(seat: SeatState): RAPIER.RigidBody[] {
-    const { on } = this.towerScan(seat);
-    return seat.landed.filter((_, i) => on[i]);
-  }
-
   private towerScan(seat: SeatState): { h: number; on: boolean[] } {
     const bodies = seat.landed.map((b) => this.cellCenters(b));
     const roots = seat.bridge ? this.cellCenters(seat.bridge) : [];
@@ -944,9 +938,10 @@ export class Match {
         const target = { x: t.x, y: t.y - this.fallSpeed(seat) * dt, z: t.z };
         if (seat.fx.has('z-index')) {
           // Fernando light: a peca para no ar enquanto atravessa.
-        } else if (seat.atGoal) {
-          // Auditoria 2 F1: na meta a peca espera no alto. A queda (2,3-3,75 s) era menor ou igual
-          // aos 3 s de contagem e cada pouso zerava a conta: torre de 40 m sem vencer.
+        } else if (seat.atGoal && seat.finishTicks > 0) {
+          // Auditoria 2 F1: com a contagem correndo a peca espera no alto. A queda (2,3-3,75 s) era
+          // menor ou igual aos 3 s e cada pouso zerava a conta: torre de 40 m sem vencer. So durante a
+          // contagem: segurar sempre que a torre passa da meta derrubava a Rose a 0,25x no winrate.
         } else if (target.y < PHYSICS.killPlaneY) {
           this.removeBody(p.body);
           seat.active = null;
@@ -981,9 +976,12 @@ export class Match {
     let finishing: SeatState[] | null = null;
     for (const seat of this.seats) {
       if (seat.finished || seat.eliminated) continue;
-      seat.atGoal = this.towerHeight(seat) >= this.mode.goalHeight;
+      // Topo de tudo (barato) antes da busca da torre: a busca a cada tick deixou o CI 50% mais lento.
+      const scan = this.topOfLanded(seat) >= this.mode.goalHeight ? this.towerScan(seat) : null;
+      seat.atGoal = scan !== null && scan.h >= this.mode.goalHeight;
       // So os corpos ligados a torre: bloco ja caindo fora dela nao zera a conta (auditoria 2 F1).
-      const stable = seat.atGoal && this.towerBodies(seat).every((b) => {
+      const stable = seat.atGoal && seat.landed.every((b, i) => {
+        if (!scan!.on[i]) return true;
         const v = b.linvel();
         return Math.hypot(v.x, v.y, v.z) < 0.2;
       });
