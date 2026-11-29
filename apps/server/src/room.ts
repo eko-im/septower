@@ -84,6 +84,9 @@ interface Series {
  */
 export const SERIES_MAX_SECONDS = 180;
 
+/** Auditoria 2 G1: pecas seguidas sem nenhum toque ate a pessoa sair da partida (~15 s no INTERN). */
+export const AFK_PIECES = 4;
+
 export class Room {
   phase: Phase = 'lobby';
   config: RoomConfig = { ...DEFAULT_ROOM_CONFIG };
@@ -92,6 +95,8 @@ export class Room {
   readonly seats: (Seat | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   match: Match | null = null;
   private bots: Bot[] = [];
+  /** matchIndex da pessoa -> piecesSpawned no ultimo comando (G1, AFK). */
+  private lastInput = new Map<number, number>();
   private series: Series | null = null;
   private finalResults: string | null = null;
   private bySeatPeer = new Map<Peer, Seat>();
@@ -256,6 +261,7 @@ export class Room {
             return 'bad_target';
           }
           this.match.push(seat.matchIndex, cmd);
+          this.lastInput.set(seat.matchIndex, this.match.seats[seat.matchIndex]!.piecesSpawned);
         }
         return null;
       default:
@@ -305,6 +311,8 @@ export class Room {
       (match as { mode: ModeRules }).mode = { ...match.mode, goalHeight: dev };
     }
     this.match = match;
+    // Auditoria 2 G1: so pessoas contam como AFK; a peca 0 e a de antes da primeira.
+    this.lastInput = new Map(playing.filter((s) => !s.bot).map((s) => [s.matchIndex!, 0]));
     // CA-04: com humano na sala o bot solta no ritmo de gente; so bots mantem o ritmo dos playtests.
     const fast = this.opts.botEveryTicks;
     const pace = playing.some((s) => !s.bot) ? (this.opts.humanBotEveryTicks ?? fast) : fast;
@@ -338,11 +346,27 @@ export class Room {
     const physicsStart = performance.now();
     match.step();
     parts.physicsMs += performance.now() - physicsStart;
+    this.dropAfk(match);
     if (this.bots.length) parts.botMs += physicsStart - botStart;
     const over = match.winner !== null || match.seats.every((s) => s.finished || s.eliminated);
     if (over || match.tick % SNAPSHOT_EVERY_TICKS === 0) this.sendSnapshots(match);
     if (over) this.finish(match);
     return true;
+  }
+
+  /**
+   * Auditoria 2 G1: parado, a peca cai reto no meio e a torre sobe sozinha; na SURVIVAL 2.5D isso
+   * vencia o bot (5 de 6 seeds no INTERN), porque quem nao solta perde menos blocos. Pessoa que
+   * deixa AFK_PIECES pecas seguidas cair sem nenhum toque sai da partida. Partida de uma vaga so: nunca.
+   */
+  private dropAfk(match: Match): void {
+    if (match.seats.length < 2) return;
+    for (const [i, at] of this.lastInput) {
+      if (match.seats[i]!.piecesSpawned - at > AFK_PIECES) {
+        match.forfeit(i);
+        this.lastInput.delete(i);
+      }
+    }
   }
 
   private sendSnapshots(match: Match): void {

@@ -873,6 +873,13 @@ export class Match {
     seat.penaltyPiecesLeft = seat.mods.lostBlockPenaltyPieces;
   }
 
+  /** Vaga sai da partida por fora do jogo (AFK na sala). Sem efeito em vaga ja fora, que chegou, ou com partida decidida. */
+  forfeit(index: number): void {
+    const seat = this.seats[index];
+    if (!seat || seat.eliminated || seat.finished || this.winner !== null) return;
+    this.eliminate(seat);
+  }
+
   /** B1 (auditoria r5): vaga fora sai sem peca ativa (nada congelado no ar); o input dela o step descarta. */
   private eliminate(seat: SeatState): void {
     seat.eliminated = true;
