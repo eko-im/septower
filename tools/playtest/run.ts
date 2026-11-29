@@ -2,7 +2,7 @@
 // PLAYTEST_SECONDS limita cada RACE; PLAYTEST_JSON e PLAYTEST_REPORT são os caminhos dos artefatos.
 import { writeFileSync } from 'node:fs';
 import { availableParallelism, cpus, release, totalmem } from 'node:os';
-import { MODES } from '@septower/shared';
+import { matchRules } from '@septower/shared';
 import { makePlan, playtestFailures, STAFF_TICK_BUDGET_MS } from './acceptance.js';
 import { runPlaytest, type PlaytestResult } from './playtest.js';
 import { probeSpike, type SpikeProbe } from './spike.js';
@@ -54,7 +54,7 @@ for (const f of failures) md.push(`- **${f.label}**${f.seed === undefined ? '' :
 md.push('', '| partida | seed | meta | results | vencedor | arena/humanos/bots | ativos antes da vitória (mín–máx) | parede s | tick da arena | p99 bots / física / completo ms | amostras / ticks medidos | droppedTicks |');
 md.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const r of results) {
-  const goal = r.options.mode !== 'RACE' ? '-' : r.options.devGoalHeight === undefined ? `${MODES.RACE.goalHeight} m` : `${r.options.devGoalHeight} m (dev)`;
+  const goal = r.options.mode !== 'RACE' ? '-' : r.options.devGoalHeight === undefined ? `${matchRules('RACE', r.options.difficulty).goalHeight} m` : `${r.options.devGoalHeight} m (dev)`;
   const { arenas, humans, bots, minActiveSeats, peakActiveSeats } = r.load;
   md.push(`| ${r.label} | ${r.options.seed} | ${goal} | ${r.reachedResults ? 'sim' : 'NÃO'} | ${r.winner ?? '-'} | ${arenas}/${humans}/${bots} | ${minActiveSeats ?? 'n/d'}–${peakActiveSeats} | ${r.wallSeconds.toFixed(1)} | ${r.matchTicks} | ${ms(r.tick.botP99Ms)} / ${ms(r.tick.physicsP99Ms)} / ${r.tick.p99} | ${r.tick.window} / ${r.tick.count} | ${r.tick.droppedTicks} |`);
 }

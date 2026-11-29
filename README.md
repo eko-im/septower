@@ -41,7 +41,7 @@ npm run bench      # resumo do tick de servidor com 7 vagas (BENCH_SECONDS=30)
 
 Use **Actions → race-acceptance → Run workflow** para rodar a matriz no runner do GitHub. O runner abre um servidor de loopback próprio; a estação de trabalho não participa da partida. Os artefatos JSON e Markdown identificam o ambiente, as seeds, o vencedor de cada corrida, p99 de bots, física e tick completo, e os ticks descartados. O tick completo inclui a preparação e o envio síncrono dos snapshots, não a latência até o celular.
 
-Para reproduzir **em uma máquina liberada para hospedar o jogo**, `npm run playtest -- --race` joga com dois controles de script e cinco bots nos dois temas, em INTERN e STAFF, com a meta normal de 12 m. Uma corrida sem vencedor não passa; em STAFF o p99 do tick completo precisa caber em um passo de 120 Hz, sem multiplicador de CI.
+Para reproduzir **em uma máquina liberada para hospedar o jogo**, `npm run playtest -- --race` joga com dois controles de script e cinco bots nos dois temas, em INTERN e STAFF, com a meta normal (12 m no INTERN, 9 m no STAFF). Uma corrida sem vencedor não passa; em STAFF o p99 do tick completo precisa caber em um passo de 120 Hz, sem multiplicador de CI.
 
 Um porto so (padrao `8080`, mude com `PORT`):
 

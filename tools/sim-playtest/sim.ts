@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
 import {
-  DIFFICULTIES, MODES, PHYSICS, ROSTER, Rng, bestPlacement,
+  DIFFICULTIES, PHYSICS, ROSTER, Rng, bestPlacement, matchRules,
   type CharacterId, type DifficultyId, type EpisodeId, type Match, type ModeId, type SeatState, type ServerMsg,
 } from '@septower/shared';
 import type { BodyShape, BodySnapshot, Cell, MatchSnapshot, SelfSnapshot } from '@septower/shared';
@@ -327,7 +327,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     const off = o.seed % ROSTER.length;
     const chars = Array.from({ length: o.seats }, (_, i) => ROSTER[(off + i * 5) % ROSTER.length]!.id);
     const skills = skillMix(o.seats);
-    const goal = o.devGoalHeight ?? MODES[o.mode].goalHeight;
+    const goal = o.devGoalHeight ?? matchRules(o.mode, o.difficulty).goalHeight;
     const meter = new LatencyMeter(tv);
     for (let i = 0; i < o.seats; i++) {
       const c = new Client(port);

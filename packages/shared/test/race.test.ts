@@ -8,9 +8,9 @@ const S = PHYSICS.tickHz;
 
 /**
  * Limite de tempo: o encaixe perfeito precisa de 12 m x 4 colunas = 48 celulas = 12 pecas no
- * 2,5D e 12 camadas de 4x4 = 192 celulas = 48 pecas no 3D. No ritmo do bot do servidor (hard
- * drop 90 ticks = 0,75 s depois de nascer) mais os 3 s de contagem, isso da ~12 s e ~40 s
- * (medido: 12,4 s e 39,7 s). O limite e o dobro, para pegar regressao sem ser fragil.
+ * 2,5D e (meta do STAFF, 9 m) 9 camadas de 4x4 = 144 celulas = 36 pecas no 3D. No ritmo do bot do
+ * servidor (hard drop 90 ticks = 0,75 s depois de nascer) mais os 3 s de contagem, isso da ~12 s e
+ * ~30 s (medido: 12,4 s e 30,1 s; o 3D com 12 m dava 39,7 s). O limite e folgado, para pegar regressao sem ser fragil.
  */
 const CASES: { difficulty: DifficultyId; limitSeconds: number }[] = [
   { difficulty: 'INTERN', limitSeconds: 25 },
@@ -19,7 +19,7 @@ const CASES: { difficulty: DifficultyId; limitSeconds: number }[] = [
 
 describe('RACE vencivel (r3 race fix)', () => {
   for (const { difficulty, limitSeconds } of CASES) {
-    it(`${difficulty}, 7 vagas, vento do ep. 1: bot de encaixe chega a 12 m e vence em < ${limitSeconds} s, perda <= 25%`, () => {
+    it(`${difficulty}, 7 vagas, vento do ep. 1: bot de encaixe chega a meta e vence em < ${limitSeconds} s, perda <= 25%`, () => {
       const m = new Match({
         seed: 7, seats: Array.from({ length: 7 }, () => ({ character: null })),
         mode: 'RACE', difficulty, episode: 1, theme: 'arcane',

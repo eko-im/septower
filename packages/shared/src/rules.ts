@@ -13,6 +13,8 @@ export interface Difficulty {
   windMul: number;
   /** Economia de magia da RACE nesta dificuldade, por cima de MODES.RACE (corrida 3D dura ~40 s, nao ~13 s). */
   raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
+  /** Meta da RACE nesta dificuldade, por cima de MODES.RACE.goalHeight. */
+  raceGoalHeight?: number;
 }
 
 // 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
@@ -22,7 +24,9 @@ const RACE_MAGIC_3D = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds:
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5 },
   PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67 },
-  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_3D },
+  // R7 (#33): com 12 m a sessao RACE STAFF (ep. 1-4) dava 185-331 s, acima dos 60-180 s, e 1 rodada no teto de 180 s.
+  // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
+  STAFF: { id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 9 },
   FRIDAY_18H: { id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D },
 };
 
@@ -72,6 +76,14 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
   RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: 180 },
   // SURVIVAL dura ~10-25 s por rodada: com a economia base eram 0,33-1 magia/jogador e ate 67% sem magia (r8).
   SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: Infinity },
-  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds, timeLimitSeconds: Infinity },
+  // R7 (#33): com 1 vida a rodada acabava em ~6-10 s e a sessao (ep. 1-4) em 30-55 s, 2 de 9 na faixa 60-180 s.
+  // 2 vidas: 11 de 27 sessoes na faixa (3 seeds), perda 8,6% -> 14,5%; 3 vidas deu 10 de 27 e STAFF 7p > 180 s.
+  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 2, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds, timeLimitSeconds: Infinity },
 };
 
+/** Regras da partida: o modo mais o que a dificuldade troca na RACE. SSOT para sim, arena e playtests. */
+export function matchRules(mode: ModeId, difficulty: DifficultyId): ModeRules {
+  if (mode !== 'RACE') return MODES[mode];
+  const d = DIFFICULTIES[difficulty];
+  return { ...MODES.RACE, ...d.raceMagic, ...(d.raceGoalHeight === undefined ? {} : { goalHeight: d.raceGoalHeight }) };
+}
