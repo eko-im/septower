@@ -72,6 +72,31 @@ describe('LatencyMeter do playtest simulado', () => {
     expect(m.locked).toBe(0);
   });
 
+  it('sem efeito, tocar de novo antes do passo nao tira o toque lento do p99', () => {
+    const tv = new Tv();
+    const m = new LatencyMeter(tv);
+    tv.update(snap(0)); m.onSnapshot(0);
+    m.sent(0, 7, 0, 0, 0);
+    tv.update(snap(0)); m.onSnapshot(90);
+    m.sent(0, 7, 0, 0, 100); // pessoa impaciente toca de novo; nenhum efeito na TV
+    tv.update(snap(0.5)); m.onSnapshot(180);
+    expect([...m.samples].sort((a, b) => a - b)).toEqual([80, 180]);
+    expect(m.locked).toBe(0);
+  });
+
+  it('cors que chega depois do toque tambem tira o toque velho do p99 ao tocar de novo', () => {
+    const tv = new Tv();
+    const m = new LatencyMeter(tv);
+    tv.update(snap(0)); m.onSnapshot(0);
+    m.sent(0, 7, 0, 0, 0);
+    tv.update(snap(0, 0, ['cors'])); m.onSnapshot(100); // cors chegou; o toque sumiu
+    m.sent(0, 7, 0, 0, 150);
+    tv.update(snap(0)); m.onSnapshot(260);
+    tv.update(snap(-0.5)); m.onSnapshot(290);
+    expect(m.samples).toEqual([140]);
+    expect(m.locked).toBe(1);
+  });
+
   it('latencia real alta continua aparecendo (a regra nao esconde servidor lento)', () => {
     const tv = new Tv();
     const m = new LatencyMeter(tv);
