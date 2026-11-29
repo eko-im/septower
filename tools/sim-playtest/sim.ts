@@ -332,6 +332,8 @@ export class Person {
   async waitStill(seat: number, activeId: number): Promise<void> {
     const bodies = () => this.tv.snap?.seats[seat]?.bodies ?? [];
     for (let i = 0; i < SETTLE.maxPolls && !this.stop; i++) {
+      // A peca pousou sozinha e veio outra: para de esperar, o play() cuida da nova (Codex, PR #96).
+      if (this.tv.active(seat)?.id !== activeId) return;
       const a = bodies();
       await this.sleep(SETTLE.pollMs);
       if (towerShift(a, bodies(), activeId) < SETTLE.still) return;

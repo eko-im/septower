@@ -59,7 +59,11 @@ describe('playtest simulado (bots com jeito de gente)', () => {
   it('R11: waitStill espera de verdade ate a torre parar (revisao PR #96)', async () => {
     const clock = new SimClock();
     // A torre sobe 0,1 m a cada 100 ms ate 300 ms, depois fica parada.
-    const tv = { get snap() { return { seats: [{ bodies: [{ id: 1, pos: { x: 0, y: 1 + Math.min(clock.ms, 300) / 1000, z: 0 } }] }] }; } };
+    let activeId = 99;
+    const tv = {
+      get snap() { return { seats: [{ bodies: [{ id: 1, pos: { x: 0, y: 1 + Math.min(clock.ms, 300) / 1000, z: 0 } }] }] }; },
+      active: () => ({ id: activeId }),
+    };
     const p = new Person(null as never, tv as never, null as never, null as never, 'INTERN', 6, true, () => {}, clock, true);
     let done = false;
     void p.waitStill(0, 99).then(() => { done = true; });
@@ -68,5 +72,12 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     await clock.advanceTo(1000);
     expect(done).toBe(true);
     expect(p.settles).toBe(1);
+    // A peca pousou sozinha e veio outra (id 100): a espera acaba logo, mesmo com a torre mexendo (Codex, PR #96).
+    clock.ms = 0; done = false; activeId = 99;
+    void p.waitStill(0, 99).then(() => { done = true; });
+    await clock.advanceTo(100);
+    activeId = 100;
+    await clock.advanceTo(250);
+    expect(done).toBe(true);
   });
 });
