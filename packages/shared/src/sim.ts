@@ -758,7 +758,7 @@ export class Match {
         return;
       }
       case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
-      case 'aurelio': seat.gateLeft = SUPREME.aurelio.qualityGateBlocks; return;
+      case 'aurelio': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : undefined) ?? SUPREME.aurelio.qualityGateBlocks; return;
       case 'rafael': seat.rodeoTicks = this.ticks(SUPREME.rafael.rodeoSeconds); return;
       case 'rose': seat.shields = Math.min(seat.shields + 1, SUPREME.rose.maxShields); return;
     }
