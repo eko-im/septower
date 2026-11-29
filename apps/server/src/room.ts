@@ -355,8 +355,8 @@ export class Room {
   }
 
   /**
-   * Auditoria 2 G1: parado, a peca cai reto no meio e a torre sobe sozinha; na SURVIVAL 2.5D isso
-   * vencia o bot (5 de 6 seeds no INTERN), porque quem nao solta perde menos blocos. Pessoa que
+   * Auditoria 2 G1: parado, a peca cai reto no meio e a torre sobe sozinha. Contra 1 bot no ritmo de
+   * gente (INTERN ep. 1, seeds 1-6) a pessoa parada vencia 1 de 6 na SURVIVAL e 2 de 6 na RACE. Pessoa que
    * deixa AFK_PIECES pecas seguidas cair sem nenhum toque sai da partida. Partida de uma vaga so: nunca.
    */
   private dropAfk(match: Match): void {
