@@ -146,4 +146,18 @@ describe('serie de episodios (R10)', () => {
     expect(r.phase).toBe('results');
     expect(t.results).toHaveLength(2);
   }, 60_000);
+
+  it('R13: episodio longo depois do 1o fecha no teto da serie, nao no tempo-limite da RACE', () => {
+    // Meta inalcancavel: o ep. 1 acaba no Encerrar aos 40 s; a media (40 s) deixa o ep. 2 comecar.
+    // Sem o corte o ep. 2 ia ate os 180 s da RACE: 40 + 8 + 180 = 228 s (R12: Sexta 3p s2 deu 242 s).
+    const { r, t } = room(true, 1000);
+    for (let k = 0; k < 40 * PHYSICS.tickHz; k++) r.step(parts());
+    expect(r.handle(t.peer, { t: 'end' })).toBeNull();
+    until(r, 'playing', BREAK);
+    const ep2 = until(r, 'results', 200 * PHYSICS.tickHz);
+    expect(40 * PHYSICS.tickHz + BREAK + ep2).toBe(SERIES_MAX_SECONDS * PHYSICS.tickHz);
+    expect(r.state().series).toMatchObject({ index: 2, of: 2, done: true });
+    expect(t.results).toHaveLength(2);
+    expect(t.results[1]!.winner).not.toBeNull();
+  }, 60_000);
 });
