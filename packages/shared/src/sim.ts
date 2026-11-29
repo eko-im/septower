@@ -90,6 +90,8 @@ export interface SeatState {
   hard: boolean;
   penaltyPiecesLeft: number;
   finishTicks: number;
+  /** RACE: a torre ligada esta na meta; a peca ativa espera no alto (auditoria 2 F1). */
+  atGoal: boolean;
   finished: boolean;
   eliminated: boolean;
   /** Lauma: ticks restantes de amortecimento e de recarga. */
@@ -199,7 +201,7 @@ export class Match {
       piecesSpawned: 0, lostBlocks: 0,
       lives: this.mode.lives, cooldown: 0, lockedTicks: 0,
       soft: false, hard: false, penaltyPiecesLeft: 0,
-      finishTicks: 0, finished: false, eliminated: false,
+      finishTicks: 0, atGoal: false, finished: false, eliminated: false,
       tiltTicks: 0, tiltCooldown: 0, tremorTicks: 0,
       charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
@@ -218,6 +220,10 @@ export class Match {
    * e o spawn logo depois do pouso tem de ve-la.
    */
   towerHeight(seat: SeatState): number {
+    return this.towerScan(seat).h;
+  }
+
+  private towerScan(seat: SeatState): { h: number; on: boolean[] } {
     const bodies = seat.landed.map((b) => this.cellCenters(b));
     const roots = seat.bridge ? this.cellCenters(seat.bridge) : [];
     const touches = (a: Vec[], b: Vec[]) => a.some((c) => b.some((o) => touching(c, o)));
@@ -238,7 +244,7 @@ export class Match {
         }
       }
     }
-    return h;
+    return { h, on };
   }
 
   /** Topo de todo corpo pousado da vaga, apoiado ou no ar: a peca nova nasce acima de tudo. */
@@ -937,6 +943,10 @@ export class Match {
         const target = { x: t.x, y: t.y - this.fallSpeed(seat) * dt, z: t.z };
         if (seat.fx.has('z-index')) {
           // Fernando light: a peca para no ar enquanto atravessa.
+        } else if (seat.atGoal && seat.finishTicks > 0) {
+          // Auditoria 2 F1: com a contagem correndo a peca espera no alto. A queda (2,3-3,75 s) era
+          // menor ou igual aos 3 s e cada pouso zerava a conta: torre de 40 m sem vencer. So durante a
+          // contagem: segurar sempre que a torre passa da meta derrubava a Rose a 0,25x no winrate.
         } else if (target.y < PHYSICS.killPlaneY) {
           this.removeBody(p.body);
           seat.active = null;
@@ -971,11 +981,16 @@ export class Match {
     let finishing: SeatState[] | null = null;
     for (const seat of this.seats) {
       if (seat.finished || seat.eliminated) continue;
-      const stable = seat.landed.every((b) => {
+      // Topo de tudo (barato) antes da busca da torre: a busca a cada tick deixou o CI 50% mais lento.
+      const scan = this.topOfLanded(seat) >= this.mode.goalHeight ? this.towerScan(seat) : null;
+      seat.atGoal = scan !== null && scan.h >= this.mode.goalHeight;
+      // So os corpos ligados a torre: bloco ja caindo fora dela nao zera a conta (auditoria 2 F1).
+      const stable = seat.atGoal && seat.landed.every((b, i) => {
+        if (!scan!.on[i]) return true;
         const v = b.linvel();
         return Math.hypot(v.x, v.y, v.z) < 0.2;
       });
-      if (stable && this.towerHeight(seat) >= this.mode.goalHeight) seat.finishTicks++;
+      if (stable) seat.finishTicks++;
       else seat.finishTicks = 0;
       const need = (this.mode.finishHoldSeconds + seat.mods.finishHoldExtraSeconds) * PHYSICS.tickHz;
       if (seat.finishTicks >= need) {
@@ -984,6 +999,17 @@ export class Match {
       }
     }
     if (finishing) this.winner = this.raceTieBreak(finishing).index;
+    else if (this.tick >= this.mode.timeLimitSeconds * PHYSICS.tickHz) this.endNow();
+  }
+
+  /**
+   * Fim forcado (tempo-limite da RACE ou botao Encerrar da TV): vence a torre mais alta entre
+   * quem nao foi eliminado, com o mesmo desempate da chegada. Nao marca `finished`: ninguem chegou.
+   */
+  endNow(): void {
+    if (this.winner !== null) return;
+    const alive = this.seats.filter((s) => !s.eliminated);
+    this.winner = this.raceTieBreak(alive.length ? alive : [...this.seats]).index;
   }
 
   /**

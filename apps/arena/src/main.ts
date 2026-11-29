@@ -35,6 +35,12 @@ const lobby = new Lobby(handlers);
 const hud = new Hud();
 const resultsUi = new Results(handlers);
 const status = document.getElementById('status')!;
+// Auditoria 2 Q1: so a anfitria encerra; antes a unica saida era fechar a TV e reescanear o QR.
+const endBtn = document.createElement('button');
+endBtn.className = 'end-match';
+endBtn.textContent = 'Encerrar';
+endBtn.addEventListener('click', () => send({ t: 'end' }));
+hud.root.append(endBtn);
 document.getElementById('ui')!.append(hud.root, lobby.root, resultsUi.root);
 // Espectadora tambem destrava o som no primeiro toque.
 addEventListener('pointerdown', () => { void sfx.unlock(); }, { once: true });
@@ -103,6 +109,8 @@ function showPhase(): void {
   arena.setPlacementVisible(phase === 'playing' && results === null);
   lobby.root.hidden = phase !== 'lobby';
   hud.root.hidden = phase !== 'playing';
+  // shortcut: as cenas ?demo= (capturas de referencia do CI) nao tem servidor nem o botao; mostrar la pede --update das referencias.
+  endBtn.hidden = !host || demo !== null;
   stage(phase === 'lobby');
   resultsUi.root.hidden = phase !== 'results' || !results;
   if (room) lobby.render(room, host);

@@ -16,7 +16,7 @@ describe('net: parse na fronteira', () => {
 
   it('aceita cada mensagem valida', () => {
     const ok: unknown[] = [
-      { t: 'create' }, { t: 'start' }, { t: 'again' }, { t: 'watch', room: 'ABCD' },
+      { t: 'create' }, { t: 'start' }, { t: 'end' }, { t: 'again' }, { t: 'watch', room: 'ABCD' },
       { t: 'config', config: cfg },
       { t: 'join', room: 'WXYZ', name: 'Ana' },
       { t: 'resume', seatToken: 'a'.repeat(24) },

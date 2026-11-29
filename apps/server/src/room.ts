@@ -186,6 +186,13 @@ export class Room {
       case 'start':
         if (!isHost) return 'not_host';
         return this.start();
+      case 'end':
+        if (!isHost) return 'not_host';
+        if (this.phase !== 'playing' || !this.match) return 'wrong_phase';
+        this.match.endNow();
+        this.sendSnapshots(this.match);
+        this.finish(this.match);
+        return null;
       case 'again':
         if (!isHost) return 'not_host';
         if (this.phase !== 'results') return 'wrong_phase';
