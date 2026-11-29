@@ -301,10 +301,12 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(seat.placementHint?.cells.length).toBeGreaterThan(0);
 
     // O jogador pode ignorar a sugestão: comandos normais levam a peça para fora do pedestal.
+    // Desde o R10 a PUZZLE começa com 1 carga: o bot pode lançar magia dark (ex.: cors, 4 s sem mover)
+    // no meio do caminho, então há passos de sobra para esperar o efeito passar.
     const dropOff = async () => {
       const from = arena.mark();
       let tick = 0, x = 0;
-      for (let step = 0; step < 16; step++) {
+      for (let step = 0; step < 64; step++) {
         const { snap } = await arena.next('snapshot', ({ snap }) => snap.tick >= tick, 5000, from);
         x = snap.seats[0]!.bodies.at(-1)!.pos.x;
         if (x >= 5) break;
@@ -324,7 +326,7 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(winner).toBe(1);
     expect(rows.find((r) => r.matchIndex === 0)).toMatchObject({ eliminated: true, lostBlocks: 2 });
     expect((await arena.next('results')).winner).toBe(winner);
-  }, 20_000);
+  }, 40_000);
 
   it('arena espectadora recebe formas e snapshots; vira host se o host sai', async () => {
     const s = await boot();
