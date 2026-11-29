@@ -15,6 +15,8 @@ export interface Difficulty {
   raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
   /** Meta da RACE nesta dificuldade, por cima de MODES.RACE.goalHeight. */
   raceGoalHeight?: number;
+  /** Vidas da SURVIVAL e da PUZZLE nesta dificuldade, por cima de MODES[mode].lives. */
+  modeLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
 }
 
 // 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
@@ -22,7 +24,9 @@ export interface Difficulty {
 const RACE_MAGIC_3D = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds: 10 } as const;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
-  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5 },
+  // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
+  // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
+  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, modeLives: { PUZZLE: 3 } },
   PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67 },
   // R7 (#33): com 12 m a sessao RACE STAFF (ep. 1-4) dava 185-331 s, acima dos 60-180 s, e 1 rodada no teto de 180 s.
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
@@ -83,7 +87,10 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
 
 /** Regras da partida: o modo mais o que a dificuldade troca na RACE. SSOT para sim, arena e playtests. */
 export function matchRules(mode: ModeId, difficulty: DifficultyId): ModeRules {
-  if (mode !== 'RACE') return MODES[mode];
   const d = DIFFICULTIES[difficulty];
+  if (mode !== 'RACE') {
+    const lives = d.modeLives?.[mode];
+    return lives === undefined ? MODES[mode] : { ...MODES[mode], lives };
+  }
   return { ...MODES.RACE, ...d.raceMagic, ...(d.raceGoalHeight === undefined ? {} : { goalHeight: d.raceGoalHeight }) };
 }
