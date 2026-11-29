@@ -247,7 +247,8 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
     if (!s) { s = { landed: 0, cast: 0, light: 0, dark: 0, hit: 0, blocked: 0, alive: 0, locked: 0, enemyLocked: 0, enemyUntil: -1, samuelUntil: -1, maxHeight: 0, taken: 0 }; per.set(i, s); }
     return s;
   };
-  const samuelTicks = Math.round(SUPREME.samuel.freezeSeconds * 120);
+  // Mesma regra do dark do Samuel em sim.ts: 1 s no 3D (N3).
+  const samuelTicks = Math.round((DIFFICULTIES[o.difficulty].lockZ ? SUPREME.samuel.freezeSeconds : SUPREME.samuel.freezeSeconds3D) * 120);
   let results: Extract<Msg, { t: 'results' }> | null = null;
   const endScenario = new AbortController();
   arena.onMsg = (m, raw) => {
