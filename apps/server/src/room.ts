@@ -345,6 +345,10 @@ export class Room {
     for (const bot of this.bots) for (const cmd of botTurn(match, bot)) match.push(bot.matchIndex, cmd);
     const physicsStart = performance.now();
     match.step();
+    // R13 (#33): a media dos episodios ja jogados nao segura um episodio que sozinho vai a 180 s
+    // (RACE Sexta sem ninguem na meta, bot antigo e novo: 3-4 de 40). Do ep. 2 em diante, o teto da serie
+    // fecha o episodio como o Encerrar da TV. O ep. 1 nunca e cortado (a serie nunca fica sem episodio).
+    if (sr && sr.at > 0 && sr.playedTicks + sr.at * SERIES_BREAK_SECONDS * PHYSICS.tickHz + match.tick >= SERIES_MAX_SECONDS * PHYSICS.tickHz) match.endNow();
     parts.physicsMs += performance.now() - physicsStart;
     this.dropAfk(match);
     if (this.bots.length) parts.botMs += physicsStart - botStart;
