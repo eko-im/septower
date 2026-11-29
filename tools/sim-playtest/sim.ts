@@ -334,8 +334,8 @@ export class Person {
 
   /**
    * R12 (#33): peca "sem pensar". Antes a pessoa soltava numa coluna sorteada, com giro sorteado, sem olhar a TV:
-   * na RACE Sexta isso dava 58% de perda ao novato (sem a peca sem pensar: 37%). Gente com pressa nao gira,
-   * mas ve o topo da torre e solta onde a peca assenta. shortcut: so na RACE (pedido da R12); SURVIVAL/PUZZLE
+   * na RACE Sexta o novato perdia 55-56% (seeds 1-2). Gente com pressa nao gira, mas ve o topo da torre e solta
+   * onde a peca assenta: 32% (reports/septower-r12-race-novice.md). shortcut: so na RACE (pedido da R12); SURVIVAL/PUZZLE
    * seguem com a coluna sorteada (null), ligar la numa rodada propria.
    */
   aimSloppy(seatIdx: number, active: BodySnapshot) {
