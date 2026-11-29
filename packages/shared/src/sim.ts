@@ -6,7 +6,7 @@ import type { Command } from './protocol.js';
 import { Rng } from './rng.js';
 import { SUPREME, resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
 import {
-  DIFFICULTIES, EPISODES, MAGIC, MODES,
+  DIFFICULTIES, EPISODES, MAGIC, matchRules,
   type Difficulty, type DifficultyId, type Episode, type EpisodeId, type ModeId, type ModeRules, type ThemeId,
 } from './rules.js';
 import type { BodyShape, BodySnapshot, EffectFlag, EffectId, GameEvent, MatchSnapshot, PlacementHint, SeatSnapshot } from './view.js';
@@ -167,8 +167,7 @@ export class Match {
     }
     this.difficulty = DIFFICULTIES[config.difficulty];
     this.episode = EPISODES[config.episode];
-    const race = config.mode === 'RACE' ? this.difficulty.raceMagic : undefined;
-    this.mode = race ? { ...MODES[config.mode], ...race } : MODES[config.mode];
+    this.mode = matchRules(config.mode, config.difficulty);
     this.world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
     this.world.timestep = PHYSICS.dt;
     // 3D: 2 iteracoes do solver em vez de 4 (padrao do Rapier). Medido no STAFF com 7 torres de

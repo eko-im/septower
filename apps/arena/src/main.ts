@@ -5,7 +5,7 @@ import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
 import { CAST_B, FIXTURE, copilotoSample, demoResults, demoRoom, lobbyDemo, recast, shapesOf, towerize } from './demo.js';
 import { Arena, createEngine, type SeatScreen } from './scene.js';
-import { DIFFICULTIES, MODES, PHYSICS } from './shared.js';
+import { DIFFICULTIES, MODES, PHYSICS, matchRules } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
 import { FrameMeter } from './meter.js';
 
@@ -92,7 +92,7 @@ function applyRoom(next: RoomState): void {
   room = next;
   const c = next.config;
   if (arena.theme !== c.theme) arena.setTheme(c.theme);
-  const goal = MODES[c.mode].goalHeight;
+  const goal = matchRules(c.mode, c.difficulty).goalHeight;
   arena.setGoal(Number.isFinite(goal) ? goal : null);
   arena.setSeats(Math.max(1, arena.places.length), DIFFICULTIES[c.difficulty].lockZ);
   // No lobby o boneco aparece no pedestal assim que o jogador escolhe (na partida vem do snapshot).

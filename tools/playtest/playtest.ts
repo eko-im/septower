@@ -4,7 +4,7 @@ import { PerformanceObserver } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
 import {
-  DIFFICULTIES, MODES, Rng, SUPREME,
+  DIFFICULTIES, Rng, SUPREME, matchRules,
   type CharacterId, type DifficultyId, type ModeId, type ServerMsg, type ThemeId,
 } from '@septower/shared';
 import type { MatchSnapshot, SelfSnapshot } from '@septower/shared';
@@ -228,7 +228,7 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
     c.send({ t: 'pick', character });
     c.send({ t: 'ready', on: true });
     await c.waitFor('room', (m) => m.state.seats.some((s) => s.name === `humano ${i + 1}` && s.ready));
-    const h = new HumanBot(c, new Rng(rng.int(2 ** 31)), axes, character, o.devGoalHeight ?? MODES[o.mode].goalHeight);
+    const h = new HumanBot(c, new Rng(rng.int(2 ** 31)), axes, character, o.devGoalHeight ?? matchRules(o.mode, o.difficulty).goalHeight);
     const errCount = countErr(`human${i}`);
     c.onMsg = (m) => { errCount(m); if (m.t === 'self') h.onSelf(m.seat); };
     humans.push(h);

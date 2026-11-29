@@ -1,4 +1,4 @@
-import { MODES, ROSTER, type DifficultyId, type ModeId, type ThemeId } from '@septower/shared';
+import { ROSTER, matchRules, type DifficultyId, type ModeId, type ThemeId } from '@septower/shared';
 import type { PlaytestOptions, PlaytestResult, SeatReport } from './playtest.js';
 
 export const STAFF_TICK_BUDGET_MS = 1000 / 120;
@@ -32,7 +32,7 @@ export function playtestFailures(r: Evidence): string[] {
   const problems: string[] = [];
   if (!r.reachedResults) problems.push('sem results dentro do teto');
   else if (r.options.mode === 'RACE') {
-    const goal = r.options.devGoalHeight ?? MODES.RACE.goalHeight;
+    const goal = r.options.devGoalHeight ?? matchRules('RACE', r.options.difficulty).goalHeight;
     const row = r.seats.find((s) => s.matchIndex === r.winner);
     if (r.winner === null) problems.push('RACE sem vencedor');
     else if (!row) problems.push(`vencedor ${r.winner} sem linha final em results`);
