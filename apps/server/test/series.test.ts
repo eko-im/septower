@@ -160,4 +160,14 @@ describe('serie de episodios (R10)', () => {
     expect(t.results).toHaveLength(2);
     expect(t.results[1]!.winner).not.toBeNull();
   }, 60_000);
+
+  it('R13: o teto da serie nunca corta o ep. 1 (a serie nunca fica sem episodio)', () => {
+    // SURVIVAL/PUZZLE nao tem tempo-limite: um ep. 1 pode passar dos 180 s. Aqui a RACE sem tempo-limite faz esse papel.
+    const { r } = room(true, 1000);
+    const m = r.match! as { mode: { timeLimitSeconds: number } };
+    m.mode = { ...m.mode, timeLimitSeconds: Infinity };
+    for (let k = 0; k < (SERIES_MAX_SECONDS + 20) * PHYSICS.tickHz; k++) r.step(parts());
+    expect(r.phase).toBe('playing');
+    expect(r.state().series).toMatchObject({ index: 1 });
+  }, 60_000);
 });
