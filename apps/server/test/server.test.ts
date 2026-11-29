@@ -288,7 +288,8 @@ describe('servidor: limites e ciclo de vida', () => {
     const server = await boot(), arena = await client(server), phone = await client(server);
     arena.send({ t: 'create' });
     const { code } = (await arena.next('room')).state;
-    arena.send({ t: 'config', config: { mode: 'PUZZLE', difficulty: 'INTERN', episode: 2, theme: 'arcane', bots: 1 } });
+    // PLENO: PUZZLE com 2 vidas (INTERN tem 3 desde o R8, #33).
+    arena.send({ t: 'config', config: { mode: 'PUZZLE', difficulty: 'PLENO', episode: 2, theme: 'arcane', bots: 1 } });
     phone.send({ t: 'join', room: code, name: 'Copiloto' });
     await phone.next('seat');
     phone.send({ t: 'pick', character: 'emilson' });
