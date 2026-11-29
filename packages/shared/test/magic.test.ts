@@ -64,7 +64,7 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     m.free();
   });
 
-  it('RACE, SURVIVAL e PUZZLE: comecam com 1 carga, recarga de 1 s; RACE enche em 3 pousos (R13), as outras em 4 (auditoria r4, R10)', () => {
+  it('RACE, SURVIVAL e PUZZLE: comecam com 1 carga, recarga de 1 s; RACE enche em 3 pousos (R13), as outras em 4 (auditoria r4, R10), PUZZLE PLENO em 2 (R15)', () => {
     const R = MODES.RACE;
     const m = make(['rogerio'], { mode: 'RACE' });
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
@@ -85,9 +85,26 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     expect(matchRules('RACE', 'FRIDAY_18H')).toMatchObject({ startCharges: 1, chargePerLand: 1, magicCooldownSeconds: 10 });
     expect(MODES.SURVIVAL).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
     // R10 (#33): a PUZZLE tambem dura ~15 s; com a economia base dava 0,52 magia/jogador.
-    for (const d of ['INTERN', 'PLENO', 'STAFF', 'FRIDAY_18H'] as const) {
+    for (const d of ['INTERN', 'STAFF', 'FRIDAY_18H'] as const) {
       expect(matchRules('PUZZLE', d), d).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
     }
+    // R15 (#33): PUZZLE PLENO enche em 2 pousos (1,74 -> 2,36 magia/jogador); as vidas do INTERN seguem.
+    expect(matchRules('PUZZLE', 'PLENO')).toMatchObject({ startCharges: 1, chargePerLand: 4, magicCooldownSeconds: 1, lives: 2 });
+    expect(matchRules('PUZZLE', 'INTERN').lives).toBe(3);
+    expect(matchRules('SURVIVAL', 'PLENO')).toBe(MODES.SURVIVAL);
+    m.free();
+  });
+
+  it('PUZZLE PLENO: a carga enche em 2 pousos (R15, #33)', () => {
+    const m = make(['rogerio'], { mode: 'PUZZLE', difficulty: 'PLENO' });
+    const s = m.seats[0]!;
+    expect(s.charge).toBe(1);
+    light(m, 0);
+    until(m, () => s.magicCooldown === 0);
+    nextPiece(m, 0);
+    expect(s.charge).toBe(0);
+    nextPiece(m, 0);
+    expect(s.charge).toBe(1);
     m.free();
   });
 

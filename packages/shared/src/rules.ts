@@ -15,6 +15,8 @@ export interface Difficulty {
   raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
   /** Meta da RACE nesta dificuldade, por cima de MODES.RACE.goalHeight. */
   raceGoalHeight?: number;
+  /** Economia de magia da PUZZLE nesta dificuldade, por cima de MODES.PUZZLE. */
+  puzzleMagic?: Readonly<Partial<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>>;
   /** Vidas da SURVIVAL e da PUZZLE nesta dificuldade, por cima de MODES[mode].lives. */
   modeLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
 }
@@ -29,7 +31,9 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
   INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, modeLives: { PUZZLE: 3 } },
-  PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67 },
+  // R15 (#33): PUZZLE PLENO com 4 pousos por carga dava 1,74 magia/jogador (sim, ep. 1-4, seeds 1-6); 3 pousos: 2,02,
+  // e 1,91 nas seeds 7-12. 2 pousos: 2,36 (2,37 nas seeds 7-12), perda 16,7 -> 16,8% (reports/septower-r15-puzzle-magic.md).
+  PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67, puzzleMagic: { chargePerLand: 4 } },
   // R7 (#33): com 12 m a sessao RACE STAFF (ep. 1-4) dava 185-331 s, acima dos 60-180 s, e 1 rodada no teto de 180 s.
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
   // R14 (#33): com a recarga de 3 s (R13) a sessao RACE STAFF 3p s2 (ep. 1-4) dava 203 s. 8 m: 6/6 na faixa (109-141 s),
@@ -100,7 +104,9 @@ export function matchRules(mode: ModeId, difficulty: DifficultyId): ModeRules {
   const d = DIFFICULTIES[difficulty];
   if (mode !== 'RACE') {
     const lives = d.modeLives?.[mode];
-    return lives === undefined ? MODES[mode] : { ...MODES[mode], lives };
+    const magic = mode === 'PUZZLE' ? d.puzzleMagic : undefined;
+    if (lives === undefined && magic === undefined) return MODES[mode];
+    return { ...MODES[mode], ...magic, ...(lives === undefined ? {} : { lives }) };
   }
   return { ...MODES.RACE, ...d.raceMagic, ...(d.raceGoalHeight === undefined ? {} : { goalHeight: d.raceGoalHeight }) };
 }
