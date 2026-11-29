@@ -2,7 +2,7 @@
 // Falha se o harness quebrar (lobby, TV, planejador, latencia, KPIs). A rodada completa fica fora do CI.
 import { describe, expect, it } from 'vitest';
 import { runKpis } from './kpi.js';
-import { runSim, type SimResult } from './sim.js';
+import { Person, runSim, SimClock, towerShift, type SimResult } from './sim.js';
 
 const verdict = (r: SimResult, id: string) => runKpis(r).find((k) => k.id === id)!.verdict;
 
@@ -38,4 +38,46 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     expect(verdict(r, 'castsPerPlayer')).toBe('fail');
     expect(verdict(r, 'zeroCastPct')).toBe('fail');
   }, 90_000);
+
+  it('R11: na RACE a pessoa espera a torre parar antes de soltar; na SURVIVAL nao', async () => {
+    const o = { difficulty: 'INTERN', episode: 1, seats: 3, seed: 7, devGoalHeight: 6, maxSeconds: 60 } as const;
+    const race = await runSim({ ...o, mode: 'RACE' });
+    const surv = await runSim({ ...o, mode: 'SURVIVAL', maxSeconds: 20 });
+    expect(race.seats.reduce((n, s) => n + s.settles, 0)).toBeGreaterThan(0);
+    expect(surv.seats.map((s) => s.settles)).toEqual([0, 0, 0]);
+  }, 90_000);
+
+  it('R11: towerShift mede o maior passo da torre e ignora a peca ativa', () => {
+    const b = (id: number, x: number, y: number, z = 0) => ({ id, pos: { x, y, z } }) as never;
+    expect(towerShift([b(1, 0, 1), b(2, 1, 2)], [b(1, 0, 1), b(2, 1, 2)], 9)).toBe(0);
+    expect(towerShift([b(1, 0, 1), b(2, 1, 2)], [b(1, 0.03, 1), b(2, 1, 1.9)], 9)).toBeCloseTo(0.1);
+    expect(towerShift([b(1, 0, 1), b(9, 0, 5)], [b(1, 0, 1), b(9, 0, 4)], 9)).toBe(0);
+    // 3D (STAFF, Sexta): a torre tambem anda em z (Codex, PR #96).
+    expect(towerShift([b(1, 0, 1, 0)], [b(1, 0, 1, 0.1)], 9)).toBeCloseTo(0.1);
+  });
+
+  it('R11: waitStill espera de verdade ate a torre parar (revisao PR #96)', async () => {
+    const clock = new SimClock();
+    // A torre sobe 0,1 m a cada 100 ms ate 300 ms, depois fica parada.
+    let activeId = 99;
+    const tv = {
+      get snap() { return { seats: [{ bodies: [{ id: 1, pos: { x: 0, y: 1 + Math.min(clock.ms, 300) / 1000, z: 0 } }] }] }; },
+      active: () => ({ id: activeId }),
+    };
+    const p = new Person(null as never, tv as never, null as never, null as never, 'INTERN', 6, true, () => {}, clock, true);
+    let done = false;
+    void p.waitStill(0, 99).then(() => { done = true; });
+    await clock.advanceTo(250);
+    expect(done).toBe(false);
+    await clock.advanceTo(1000);
+    expect(done).toBe(true);
+    expect(p.settles).toBe(1);
+    // A peca pousou sozinha e veio outra (id 100): a espera acaba logo, mesmo com a torre mexendo (Codex, PR #96).
+    clock.ms = 0; done = false; activeId = 99;
+    void p.waitStill(0, 99).then(() => { done = true; });
+    await clock.advanceTo(100);
+    activeId = 100;
+    await clock.advanceTo(250);
+    expect(done).toBe(true);
+  });
 });

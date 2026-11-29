@@ -50,6 +50,8 @@ export interface SimSeat {
   taps: number;
   misplays: number;
   idles: number;
+  /** R11: pecas em que a pessoa esperou a torre parar antes de soltar (so RACE). */
+  settles: number;
 }
 
 export interface SimResult {
@@ -232,6 +234,25 @@ export class LatencyMeter {
 
 const range = (rng: Rng, [a, b]: [number, number]) => a + rng.int(b - a + 1);
 
+/**
+ * R11 (#33): gente olha a torre balancar e so solta quando ela para. O bot soltava em cima da torre
+ * ainda mexendo: na RACE, 91% dos blocos perdidos eram da torre (nao a peca nova), quase todos em
+ * avalanche logo depois de outro pouso. Esperar ate 4 s (passos de 100 ms, parada = nenhum bloco
+ * andou 5 mm) baixou a perda da RACE de 36-47% para 23-34% (6 seeds, reports/septower-r11-race-loss.md).
+ */
+export const SETTLE = { pollMs: 100, maxPolls: 40, still: 0.005 } as const;
+
+/** Maior deslocamento (x, y ou z, m) de um corpo da vaga entre dois snapshots; ignora `skip` (a peca ativa). */
+export function towerShift(a: readonly BodySnapshot[], b: readonly BodySnapshot[], skip: number): number {
+  const before = new Map(a.filter((x) => x.id !== skip).map((x) => [x.id, x.pos] as const));
+  let max = 0;
+  for (const x of b) {
+    const p = before.get(x.id);
+    if (p) max = Math.max(max, Math.abs(x.pos.x - p.x), Math.abs(x.pos.y - p.y), Math.abs(x.pos.z - p.z));
+  }
+  return max;
+}
+
 /** Gente mira no lider: o alvo valido mais alto que a TV mostra. null sem alvo. */
 export function darkTarget(targets: readonly number[], snap: MatchSnapshot | null): number | null {
   if (targets.length === 0) return null;
@@ -242,7 +263,7 @@ export function darkTarget(targets: readonly number[], snap: MatchSnapshot | nul
 export class Person {
   self: SelfSnapshot | null = null;
   stop = false;
-  taps = 0; misplays = 0; idles = 0;
+  taps = 0; misplays = 0; idles = 0; settles = 0;
   private lastTap = 0;
   private casting = false;
   constructor(
@@ -250,6 +271,8 @@ export class Person {
     private readonly difficulty: DifficultyId, private readonly goal: number, private readonly noCast: boolean,
     private readonly onMove: (seat: number, activeId: number, x0: number, z0: number) => void,
     private readonly clock: SimClock,
+    /** R11: so a RACE espera a torre parar. shortcut: SURVIVAL/PUZZLE ficam como estavam (pedido da R11); ligar la numa rodada propria. */
+    private readonly settle = false,
   ) {}
   private sleep(ms: number): Promise<void> { return this.clock.sleep(ms); }
 
@@ -305,6 +328,19 @@ export class Person {
     return bestPlacement(fakeMatch, fakeSeat);
   }
 
+  /** Espera a torre da vaga parar (SETTLE), olhando a TV. */
+  async waitStill(seat: number, activeId: number): Promise<void> {
+    const bodies = () => this.tv.snap?.seats[seat]?.bodies ?? [];
+    for (let i = 0; i < SETTLE.maxPolls && !this.stop; i++) {
+      // A peca pousou sozinha e veio outra: para de esperar, o play() cuida da nova (Codex, PR #96).
+      if (this.tv.active(seat)?.id !== activeId) return;
+      const a = bodies();
+      await this.sleep(SETTLE.pollMs);
+      if (towerShift(a, bodies(), activeId) < SETTLE.still) return;
+      if (i === 0) this.settles++;
+    }
+  }
+
   /** Ultima peca tratada; -1 de novo a cada partida (serie: os ids recomecam). */
   lastPiece = -1;
 
@@ -341,6 +377,7 @@ export class Person {
       }
       if (this.stop) return;
       if (misplay === 2) await this.sleep(800 + this.rng.int(1200)); // soltou tarde
+      if (this.settle) await this.waitStill(s.index, active.id);
       const a = this.tv.active(s.index);
       if (a && a.id === active.id) await this.tap({ t: 'hard' });
     }
@@ -396,7 +433,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       c.send({ t: 'ready', on: true });
       await c.waitFor('room', (m) => m.state.seats.some((s) => s?.name === `sim ${i + 1}` && s.ready));
       const person = new Person(c, tv, new Rng(rng.int(2 ** 31)), PROFILES[skills[i]!], o.difficulty, goal, !!o.noCast,
-        (seat, id, x0, z0) => meter.sent(seat, id, x0, z0, clock.now()), clock);
+        (seat, id, x0, z0) => meter.sent(seat, id, x0, z0, clock.now()), clock, o.mode === 'RACE');
       c.onMsg = (m) => { if (m.t === 'error') errors[m.code] = (errors[m.code] ?? 0) + 1; if (m.t === 'self') person.onSelf(m.seat); };
       people.push(person);
     }
@@ -509,7 +546,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
         finished: row?.finished ?? s.finished, eliminated: row?.eliminated ?? s.eliminated,
         eliminatedAtS: x.elimAt === null ? null : +x.elimAt.toFixed(1),
         casts: row?.magicCast ?? x.cast, hits: x.hit, lockedShare: x.alive ? +(x.locked / x.alive).toFixed(3) : 0,
-        taps: person.taps, misplays: person.misplays, idles: person.idles,
+        taps: person.taps, misplays: person.misplays, idles: person.idles, settles: person.settles,
       };
     });
     const winner = res?.winner ?? null;
