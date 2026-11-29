@@ -103,4 +103,28 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     // SURVIVAL/PUZZLE: sem plano, a coluna sorteada de antes.
     expect(person(false).aimSloppy(0, at(8))).toBeNull();
   });
+
+  it('R12: magia que teleporta a peca na espera do polegar nao vira base velha do passo', async () => {
+    // Medido em PUZZLE/INTERN/ep3/7p/s2188: o deficit do Fernando empurra a peca +0,5 m enquanto o bot
+    // espera a vez do toque; o passo levava a peca de volta ao x lido antes e o medidor via "nao andou".
+    const clock = new SimClock();
+    const piece = { id: 5, kind: 'O', pos: { x: 0, y: 8, z: 0 }, rot: { x: 0, y: 0, z: 0, w: 1 } };
+    const tv = { snap: { seats: [{ height: 0, bodies: [piece] }] }, shapes: new Map([[5, [[0, 0, 0]]]]), active: () => ({ ...piece, pos: { ...piece.pos } }) }; // como a TV: cada snapshot traz objetos novos
+    const rng = { next: () => 0.5, int: () => 0 };
+    const prof = { reactMs: [0, 0], idle: 0, idleMs: [0, 0], sloppy: 1, misplay: 0, tapsPerSec: 4 };
+    const sent: number[] = [];
+    const c = { send: () => { sent.push(clock.ms); } };
+    const bases: number[] = [];
+    const p = new Person(c as never, tv as never, rng as never, prof as never, 'INTERN', 12, true, (_s, _id, x0) => { bases.push(x0); }, clock);
+    p.self = { index: 0, finished: false, eliminated: false } as never;
+    void p.play();
+    await clock.advanceTo(100);
+    expect(sent).toEqual([]); // ainda na espera do polegar (250 ms)
+    piece.pos.x = 0.5; // magia teleporta a peca
+    await clock.advanceTo(260);
+    p.stop = true;
+    expect(sent).toHaveLength(1);
+    expect(bases).toEqual([0.5]);
+    await clock.drain();
+  });
 });
