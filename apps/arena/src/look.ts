@@ -74,12 +74,12 @@ export function effectVisual(base: EffectBase): EffectVisual {
   const v = (badge: string, tint: Tint | null = null, onBody = false): EffectVisual => ({ badge, tint, onBody });
   switch (base) {
     case 'json-terminal': return v('{ JSON }', 'gray');
-    case 'crisis': return v('Gestao de Crise');
+    case 'crisis': return v('Gestão de Crise');
     case 'pixel-tremor': return v('Pixel tremendo');
-    case 'adr-review': return v('ADR em revisao');
+    case 'adr-review': return v('ADR em revisão');
     case 'stress': return v('', null, true);
     case 'rotation-lock': return v('Giro travado');
-    case 'fake-preview': return v('Previa falsa');
+    case 'fake-preview': return v('Prévia falsa');
     case 'low-contrast': return v('Sem contraste', 'dim');
     case 'z-index': return v('z-index');
     case 'bridge': return v('Ponte');

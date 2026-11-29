@@ -25,6 +25,12 @@ export interface UiHandlers {
   onAgain(): void;
 }
 
+/**
+ * Iniciar so com gente na sala: 1+ jogador sentado ou 1+ bot pedido (bots sentam no `start`).
+ * Sala vazia e 0 bots: o servidor responderia `no_seats`, entao o botao fica desligado.
+ */
+export const canStart = (room: RoomState): boolean => room.seats.length > 0 || room.config.bots > 0;
+
 export class Lobby {
   readonly root = el('section', 'screen lobby');
   private readonly code = el('div', 'code');
@@ -37,10 +43,23 @@ export class Lobby {
   private host = false;
 
   constructor(private readonly h: UiHandlers) {
-    const head = el('div', 'head');
+    // Primeira tela: nome do jogo no topo, sala + QR e jogadores no meio, "como jogar" e o palco embaixo.
+    const brand = el('header', 'brand');
+    const stripe = el('div', 'stripe');
+    for (const c of ROSTER.slice(0, MAX_SEATS)) { const s = el('span'); s.style.background = CHARACTER_COLOR[c.id]; stripe.append(s); }
+    brand.append(el('h1', 'logo', 'SEPTOWER'), stripe, el('p', 'tagline', 'Sete torres, uma sala. Quem empilha mais alto vence.'));
+    const head = el('div', 'panel join');
     this.qr.alt = 'Escaneie com a câmera do celular no mesmo Wi-Fi para entrar nesta sala';
     this.qr.hidden = true;
-    head.append(el('div', 'label', 'Sala'), this.code, this.qr, el('div', 'label', 'No celular, abra:'), this.url);
+    const info = el('div', 'joininfo');
+    info.append(el('div', 'label', 'Sala'), this.code, el('div', 'label', 'No celular, abra:'), this.url);
+    head.append(this.qr, info);
+    const howto = el('ol', 'howto');
+    for (const [n, t] of [['1', 'Escaneie o QR com o celular'], ['2', 'Escolha seu personagem'], ['3', 'Empilhe até a META. Magia atrapalha os rivais!']] as const) {
+      const li = el('li');
+      li.append(el('span', 'step', n), el('span', undefined, t));
+      howto.append(li);
+    }
     const opts = (pairs: [string, string][]) => {
       const s = el('select');
       for (const [v, t] of pairs) {
@@ -59,16 +78,19 @@ export class Lobby {
       bots: opts(Array.from({ length: MAX_SEATS + 1 }, (_, i) => [String(i), `${i} bots`])),
     };
     const form = el('div', 'form');
-    const labels: Record<keyof RoomConfig, string> = { theme: 'Tema', episode: 'Episodio', mode: 'Modo', difficulty: 'Dificuldade', bots: 'Bots' };
+    const labels: Record<keyof RoomConfig, string> = { theme: 'Tema', episode: 'Episódio', mode: 'Modo', difficulty: 'Dificuldade', bots: 'Bots' };
     for (const k of Object.keys(this.selects) as (keyof RoomConfig)[]) {
       const l = el('label', undefined, labels[k]);
       l.append(this.selects[k]);
       form.append(l);
     }
     this.startBtn.addEventListener('click', () => this.h.onStart());
-    const side = el('div', 'side');
-    side.append(el('h2', undefined, 'Jogadores'), this.players, form, this.startBtn, this.note);
-    this.root.append(head, side);
+    const side = el('div', 'panel side');
+    const top = el('div', 'sidehead');
+    top.append(el('h2', undefined, 'Jogadores'), this.startBtn);
+    side.append(top, this.players, form, this.note);
+    // Palco: faixa vazia de proposito; os bonecos e a torre demo (3D, demo.ts lobbyDemo) aparecem por ela.
+    this.root.append(brand, head, side, howto, el('div', 'stage'));
   }
 
   private sendConfig(): void {
@@ -110,11 +132,14 @@ export class Lobby {
     this.players.replaceChildren(...room.seats.map((s) => {
       const li = el('li');
       li.style.setProperty('--c', colorOf(s.character));
-      li.append(el('span', 'pname', s.name), el('span', 'pchar', characterName(s.character)), el('span', 'pready', s.bot ? 'bot' : s.ready ? 'pronto' : s.connected ? 'escolhendo' : 'caiu'));
+      const st = s.bot ? 'bot' : s.ready ? 'pronto' : s.connected ? 'escolhendo' : 'caiu';
+      li.append(el('span', 'pname', s.name), el('span', 'pchar', characterName(s.character)), el('span', `pready ${st}`, st));
       return li;
     }));
-    if (!room.seats.length) this.players.append(el('li', 'empty', 'Ninguem entrou ainda'));
+    if (!room.seats.length) this.players.append(el('li', 'empty', 'Ninguém entrou ainda'));
     this.startBtn.hidden = !host;
+    this.startBtn.disabled = !canStart(room);
+    this.startBtn.title = this.startBtn.disabled ? 'Espere alguém entrar pelo QR (ou ligue bots)' : '';
     this.note.textContent = host ? '' : 'Esta tela assiste. Quem criou a sala comanda.';
   }
 
@@ -175,7 +200,7 @@ export class Hud {
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');
       const extra = finishHoldFor(s.character, 0);
-      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressao: +${secs(extra)}`] : [])];
+      const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressão: +${secs(extra)}`] : [])];
       const signal = this.feedback.paint(i, now);
       const magic = signal?.magic;
       const charged = s.magic.charge >= 1;
@@ -199,8 +224,9 @@ export class Hud {
     for (let i = n; i < this.boxes.length; i++) this.boxes[i]!.hidden = true;
     if (goal !== null && goalScreen?.visible) {
       this.goal.hidden = false;
+      // Fixo no alto, ao centro: preso a linha da meta ele caia em cima da torre e do HUD de uma vaga (match-7).
+      // A meta em si fica nas placas acesas de cada pedestal.
       this.goal.textContent = `META ${goal} m`;
-      this.goal.style.transform = `translate(${goalScreen.x.toFixed(0)}px, ${goalScreen.y.toFixed(0)}px) translate(0, -50%)`;
     } else this.goal.hidden = true;
   }
 }
@@ -226,7 +252,7 @@ export class Results {
     this.table.replaceChildren(head, ...sorted.map((r, i) => {
       const tr = el('tr', r.matchIndex === winner ? 'win' : undefined);
       tr.style.setProperty('--c', colorOf(r.character));
-      for (const t of [`${i + 1}.`, r.bot ? `${r.name} (bot)` : r.name, characterName(r.character), `${r.height.toFixed(1)} m`, String(r.lostBlocks), `${r.magicCast} lancadas, ${r.magicTaken} recebidas`, r.finished ? 'chegou' : r.eliminated ? 'eliminado' : '']) tr.append(el('td', undefined, t));
+      for (const t of [`${i + 1}.`, r.bot ? `${r.name} (bot)` : r.name, characterName(r.character), `${r.height.toFixed(1)} m`, String(r.lostBlocks), `${r.magicCast} lançadas, ${r.magicTaken} recebidas`, r.finished ? 'chegou' : r.eliminated ? 'eliminado' : '']) tr.append(el('td', undefined, t));
       return tr;
     }));
     this.again.hidden = !host;

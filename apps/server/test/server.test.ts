@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,8 +15,8 @@ class Client {
   readonly inbox: Msg[] = [];
   closed: { code: number } | null = null;
   private waiters: (() => void)[] = [];
-  constructor(port: number) {
-    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  constructor(port: number, headers?: Record<string, string>) {
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, headers ? { headers } : undefined);
     this.ws.on('message', (d) => { this.inbox.push(JSON.parse(d.toString())); this.wake(); });
     this.ws.on('close', (code) => { this.closed = { code }; this.wake(); });
   }
@@ -51,18 +51,18 @@ async function boot(extra: Partial<ServerOptions> = {}) {
   servers.push(s);
   return s;
 }
-async function client(s: SeptowerServer) {
-  const c = new Client(s.port);
+async function client(s: SeptowerServer, headers?: Record<string, string>) {
+  const c = new Client(s.port, headers);
   await c.open();
   return c;
 }
 afterAll(async () => { for (const s of servers) await s.close(); });
 
-const httpGet = (port: number, path: string) => new Promise<{ status: number; body: string }>((ok, ko) => {
+const httpGet = (port: number, path: string) => new Promise<{ status: number; body: string; robots?: string }>((ok, ko) => {
   get({ host: '127.0.0.1', port, path }, (res) => {
     let body = '';
     res.on('data', (d) => { body += d; });
-    res.on('end', () => ok({ status: res.statusCode ?? 0, body }));
+    res.on('end', () => ok({ status: res.statusCode ?? 0, body, robots: res.headers['x-robots-tag'] as string | undefined }));
   }).on('error', ko);
 });
 
@@ -337,8 +337,23 @@ describe('servidor: limites e ciclo de vida', () => {
 
   it('HTTP: /healthz responde 200 ok (checagem do host em producao)', async () => {
     const s = await boot();
-    expect(await httpGet(s.port, '/healthz')).toEqual({ status: 200, body: 'ok\n' });
+    expect(await httpGet(s.port, '/healthz')).toMatchObject({ status: 200, body: 'ok\n' });
     expect((await httpGet(s.port, '/healthz?x=1')).status).toBe(200);
+  });
+
+  it('HTTP: robots.txt bloqueia tudo e toda resposta leva X-Robots-Tag noindex (audit r5 P1)', async () => {
+    const s = await boot();
+    expect(await httpGet(s.port, '/robots.txt')).toEqual({ status: 200, body: 'User-agent: *\nDisallow: /\n', robots: 'noindex, nofollow' });
+    for (const p of ['/arena/', '/play/', '/', '/healthz', '/outra', '/arena/nada.js']) {
+      expect((await httpGet(s.port, p)).robots, p).toBe('noindex, nofollow');
+    }
+  });
+
+  it('HTML de arena e controle carrega <meta name="robots" content="noindex,nofollow">', () => {
+    for (const app of ['arena', 'controller']) {
+      const html = readFileSync(new URL(`../../${app}/index.html`, import.meta.url), 'utf8');
+      expect(html, app).toMatch(/<head>[\s\S]*<meta name="robots" content="noindex,nofollow" \/>[\s\S]*<\/head>/);
+    }
   });
 
   it('teto de salas: create alem de maxRooms recebe server_full (review #3: DoS de CPU)', async () => {
@@ -368,5 +383,47 @@ describe('servidor: limites e ciclo de vida', () => {
     const s = await boot({ staticDirs: { arena: dir, play: dir } });
     expect((await httpGet(s.port, '/arena/secret.js')).status).toBe(404);
     expect((await httpGet(s.port, '/arena/')).status).toBe(200);
+  });
+});
+
+describe('CA-02: salas nao travam o servidor (auditoria do conselho)', () => {
+  const create = async (s: SeptowerServer, headers?: Record<string, string>) => {
+    const c = await client(s, headers);
+    c.send({ t: 'create' });
+    return { c, m: await Promise.race([c.next('room').then((r) => r.state.code), c.next('error').then((e) => e.code)]) };
+  };
+
+  it('teto por IP: a 3a sala do mesmo IP recebe server_full; outro IP ainda cria', async () => {
+    const s = await boot({ maxRoomsPerIp: 2, clientIpHeader: 'x-test-ip' });
+    const a = { 'x-test-ip': '203.0.113.1' };
+    expect((await create(s, a)).m).toMatch(/^[A-Z]{4}$/);
+    expect((await create(s, a)).m).toMatch(/^[A-Z]{4}$/);
+    expect((await create(s, a)).m).toBe('server_full');
+    expect((await create(s, { 'x-test-ip': '203.0.113.2' })).m).toMatch(/^[A-Z]{4}$/);
+    expect(s.stats().rooms).toBe(3);
+  });
+
+  it('sem clientIpHeader o cabecalho e ignorado (nao da para burlar o teto trocando o cabecalho)', async () => {
+    const s = await boot({ maxRoomsPerIp: 1 });
+    expect((await create(s, { 'fly-client-ip': '1.1.1.1' })).m).toMatch(/^[A-Z]{4}$/);
+    expect((await create(s, { 'fly-client-ip': '2.2.2.2' })).m).toBe('server_full');
+  });
+
+  it('lobby sem celular expira mesmo com a TV aberta; a vaga do IP volta', async () => {
+    const s = await boot({ roomIdleMs: 100, maxRoomsPerIp: 1 });
+    const { c: tv } = await create(s);
+    expect(await tv.closedWith(3000)).toBe(4000);
+    expect(s.stats().rooms).toBe(0);
+    expect((await create(s)).m).toMatch(/^[A-Z]{4}$/);
+  });
+
+  it('lobby com celular ligado nao expira', async () => {
+    const s = await boot({ roomIdleMs: 100 });
+    const { m: code } = await create(s);
+    const p = await client(s);
+    p.send({ t: 'join', room: code, name: 'x' });
+    await p.next('seat');
+    await new Promise((ok) => setTimeout(ok, 500));
+    expect(s.stats().rooms).toBe(1);
   });
 });

@@ -33,7 +33,7 @@ mkdirSync(out, { recursive: true });
 const pw = process.env.PLAYWRIGHT ? await import(pathToFileURL(process.env.PLAYWRIGHT.endsWith('.js') || process.env.PLAYWRIGHT.endsWith('.mjs') ? process.env.PLAYWRIGHT : join(process.env.PLAYWRIGHT, 'index.mjs')).href) : await import('playwright');
 const { chromium } = pw.default ?? pw;
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/ref/')) {
@@ -115,8 +115,44 @@ async function scene(name, query) {
   return stats;
 }
 
+/**
+ * Primeira tela (#33, E1 da auditoria r5): o nome do jogo no topo e maior que o codigo da sala, e o palco livre:
+ * cada pedestal e cada boneco dentro da tela e fora dos paineis. Sem isso a pessoa que chega nao ve o que e o jogo.
+ */
+const landing = () => page.evaluate(() => {
+  const logo = document.querySelector('.lobby .logo');
+  const code = document.querySelector('.lobby .code');
+  const fs = (e) => (e ? parseFloat(getComputedStyle(e).fontSize) : 0);
+  const covers = [...document.querySelectorAll('.lobby .panel, .lobby .howto, .lobby .brand')].map((e) => e.getBoundingClientRect());
+  const r = logo?.getBoundingClientRect();
+  const title = !!logo && logo.textContent === 'SEPTOWER' && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight / 3 && fs(logo) > fs(code);
+  const pts = [];
+  // Boneco: 3,7 m a direita do pedestal (packages/avatars STAND), cabeca ~2,5 m acima do chao (y = -1).
+  for (let i = 0; i < 7; i++) for (const [x, y] of [[0, 0], [3.7, 1.5], [3.7, -0.5]]) { const p = window.__arena.project(i, x, y); if (p.visible) pts.push({ i, x, y, sx: p.x, sy: p.y }); }
+  const bad = pts.filter((p) => p.sx < 8 || p.sx > innerWidth - 8 || p.sy < 0 || p.sy > innerHeight - 4 || covers.some((c) => p.sx >= c.left && p.sx <= c.right && p.sy >= c.top && p.sy <= c.bottom));
+  return { title, logoPx: fs(logo), codePx: fs(code), points: pts.length, bad, cubes: window.__arena.stats().cubes };
+});
+/** Rotulo META fora de todo HUD de vaga. */
+const goalFree = () => page.evaluate(() => {
+  const g = document.querySelector('.hud .goal-label');
+  if (!g || g.hidden) return { shown: false, hits: [] };
+  const a = g.getBoundingClientRect();
+  const hits = [...document.querySelectorAll('.hud .seat:not([hidden])')].map((e, i) => ({ i, r: e.getBoundingClientRect() })).filter(({ r }) => r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top).map(({ i }) => i);
+  return { shown: true, hits };
+});
+const checkLanding = (tag, l) => {
+  if (!l.title) failures.push(`${tag}: titulo SEPTOWER ausente, fora do topo ou menor que o codigo da sala (${l.logoPx} px vs ${l.codePx} px)`);
+  if (l.points < 21) failures.push(`${tag}: palco com ${l.points} de 21 pontos projetados`);
+  if (l.bad.length) failures.push(`${tag}: palco cortado ou coberto em ${JSON.stringify(l.bad.slice(0, 4))}`);
+  if (l.cubes < 30) failures.push(`${tag}: torre demo com ${l.cubes} cubos (< 30)`);
+};
+
 await scene('lobby', 'demo=lobby');
+report.landing = { '1080p': await landing() };
+checkLanding('lobby', report.landing['1080p']);
 const match = await scene('match-7', 'demo=match');
+report.goalLabel = await goalFree();
+if (!report.goalLabel.shown || report.goalLabel.hits.length) failures.push(`match-7: rotulo META ausente ou em cima do HUD das vagas ${report.goalLabel.hits}`);
 if (match.cubes < 300) failures.push(`match-7: so ${match.cubes} cubos desenhados`);
 if (match.names !== 7) failures.push(`match-7: ${match.names} nomes no HUD, esperado 7`);
 // Sofa a 3 m (issue #33): cubo >= 24 px em 1080p. 720p (>= 16 px) e conferido abaixo.
@@ -143,6 +179,8 @@ const hd = await page.evaluate(() => {
 await page.goto(`${base}?engine=webgl&quality=low&freeze=1&demo=lobby`, { timeout: 120000 });
 await page.waitForFunction(() => window.__arena, null, { timeout: 120000 });
 await page.waitForTimeout(1000);
+report.landing['720p'] = await landing();
+checkLanding('lobby 720p', report.landing['720p']);
 hd.start = await page.evaluate(() => {
   const b = document.querySelector('.lobby button.big');
   if (!b || b.hidden) return null;
@@ -157,6 +195,30 @@ if (hd.cubePx < 16) failures.push(`match-7 720p: cubo com ${hd.cubePx.toFixed(1)
 if (hd.names !== 7) failures.push(`match-7 720p: ${hd.names} nomes no HUD, esperado 7`);
 if (hd.nameFontPx < 28) failures.push(`match-7 720p: nome com ${hd.nameFontPx} px (< 28)`);
 if (!hd.start?.inView) failures.push(`lobby 720p: Iniciar fora da tela (${JSON.stringify(hd.start)})`);
+// Favicon (#68): o link do index.html tem de responder 200; sem ele o navegador pede /favicon.ico (404).
+report.favicon = await page.evaluate(async () => { const l = document.querySelector('link[rel="icon"]'); return l ? (await fetch(l.href)).status : null; });
+if (report.favicon !== 200) failures.push(`favicon: link ausente ou ${report.favicon}`);
+
+// Celular em pe 390x844 (N5, #68): o Iniciar inteiro na tela SEM rolar, sem rolagem lateral, titulo maior que o codigo.
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(500);
+const phone = await page.evaluate(() => {
+  const lobby = document.querySelector('.lobby');
+  lobby.scrollTop = 0;
+  lobby.scrollLeft = 0;
+  const b = document.querySelector('.lobby button.big');
+  const r = b.getBoundingClientRect();
+  const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  const fs = (s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
+  return {
+    w: innerWidth, scrollW: lobby.scrollWidth, logoPx: fs('.lobby .logo'), codePx: fs('.lobby .code'),
+    start: { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inView: !b.hidden && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && !!hit && b.contains(hit) },
+  };
+});
+report.scenes['lobby-390x844'] = phone;
+if (!phone.start?.inView) failures.push(`lobby 390x844: Iniciar fora da tela sem rolar (${JSON.stringify(phone.start)})`);
+if (phone.scrollW > phone.w) failures.push(`lobby 390x844: rolagem lateral (${phone.scrollW} px > ${phone.w} px)`);
+if (!(phone.logoPx > phone.codePx)) failures.push(`lobby 390x844: titulo ${phone.logoPx} px nao e maior que o codigo ${phone.codePx} px`);
 
 // Prova diferencial sem golden novo: cena e camera identicas, so a presenca de placementHint varia.
 // Checa o quadro inteiro e as quatro celulas do T girado (coordenadas da fixture, nao do renderer).

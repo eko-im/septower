@@ -1,5 +1,5 @@
 // HTTP (arena e controle) + WebSocket /ws no mesmo porto. Unico lugar onde a fisica roda.
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -25,12 +25,23 @@ export interface ServerOptions {
   rateBurst?: number;
   ratePerSec?: number;
   botEveryTicks?: number;
+  /** Ritmo do bot em sala com humano (CA-04). Padrao 330 ticks = 2,75 s; so bots usam botEveryTicks. */
+  humanBotEveryTicks?: number;
   /** Replay local: fixa as pecas, o elenco e as decisoes dos bots; nunca vai pelo protocolo. */
   matchSeed?: number;
   /** So dev/E2E: meta de altura baixa para a partida acabar rapido. */
   devGoalHeight?: number;
   /** Teto de salas vivas: cada sala em jogo custa CPU no mesmo loop de 120 Hz. */
   maxRooms?: number;
+  /** Teto de salas vivas criadas pelo mesmo IP (CA-02): 8 abas de uma pessoa nao travam o servidor. */
+  maxRoomsPerIp?: number;
+  /**
+   * Cabecalho com o IP do cliente, posto pelo proxy (ex. fly-client-ip). So use atras de um proxy
+   * que sobrescreve o cabecalho: direto na internet ele e falsificavel. Sem isto: IP do socket.
+   */
+  clientIpHeader?: string;
+  /** Chave do time: paginas e /ws exigem ?k= ou o cookie. Sem ela o site fica aberto (dev, CI). */
+  accessKey?: string;
 }
 
 export interface Stats {
@@ -134,6 +145,25 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
 };
 
+export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
+
+export const ACCESS_COOKIE = 'septower_k';
+const ACCESS_MAX_AGE = 30 * 24 * 3600;
+/** Pagina neutra para quem chega sem a chave: nenhum nome, papel ou traco do time. */
+const DENIED_HTML = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Acesso restrito</title><p>Acesso restrito. Use o link ou o QR da sala.</p>\n';
+
+const keyHash = (s: string) => createHash('sha256').update(s).digest();
+function sameKey(given: string | null | undefined, want: Buffer): boolean {
+  return typeof given === 'string' && given.length > 0 && timingSafeEqual(keyHash(given), want);
+}
+function cookieValue(req: IncomingMessage, name: string): string | null {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponentSafe(part.slice(i + 1).trim());
+  }
+  return null;
+}
+
 export function lanUrl(port: number): string {
   for (const list of Object.values(networkInterfaces())) {
     for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) return `http://${a.address}:${port}`;
@@ -175,6 +205,7 @@ interface Conn {
   ws: WebSocket;
   peer: Peer;
   room: Room | null;
+  ip: string;
   tokens: number;
   last: number;
 }
@@ -185,19 +216,26 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   }
   await initPhysics();
   const maxRooms = o.maxRooms ?? 8;
+  const maxRoomsPerIp = o.maxRoomsPerIp ?? 2;
   const roomIdleMs = o.roomIdleMs ?? 10 * 60_000;
   const burst = o.rateBurst ?? 60;
   const perSec = o.ratePerSec ?? 40;
   const dirs = { arena: resolve(o.staticDirs.arena), play: resolve(o.staticDirs.play) };
 
   const rooms = new Map<string, Room>();
+  /** Codigo da sala -> IP de quem criou (teto por IP). */
+  const roomIp = new Map<string, string>();
   /** seatToken -> sala + vaga. O token so existe aqui e no celular dono dele. */
   const seatTokens = new Map<string, { room: Room; seat: number }>();
   const scheduler = new TickScheduler();
   const dropped = { bad: 0, rate: 0 };
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
+  const accessKeyRaw = o.accessKey || undefined;
+  const accessKey = accessKeyRaw ? keyHash(accessKeyRaw) : null;
 
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
+    // Site de time, nao produto publico: nenhum buscador indexa nem segue links (inclui 404/302/405).
+    res.setHeader('x-robots-tag', 'noindex, nofollow');
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405).end();
       return;
@@ -206,6 +244,31 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     if (path === null) { res.writeHead(400).end(); return; }
     // Checagem de saude do host (Fly, Docker HEALTHCHECK): so diz que o processo responde.
     if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('ok\n'); return; }
+    if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(ROBOTS_TXT); return; }
+    if (accessKey) {
+      const raw = req.url ?? '/';
+      const q = raw.indexOf('?');
+      const params = new URLSearchParams(q < 0 ? '' : raw.slice(q + 1));
+      if (sameKey(params.get('k'), accessKey)) {
+        // A chave do link vira cookie e sai da barra de endereco; o resto (ex. ?room=) fica.
+        params.delete('k');
+        const rest = params.toString();
+        // So caminho local: //host ou /\host viraria redirect para outro site.
+        const here = q < 0 ? raw : raw.slice(0, q);
+        const target = /^\/(?![/\\])/.test(here) ? here : '/';
+        const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+        res.writeHead(302, {
+          'set-cookie': `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`,
+          location: target + (rest ? `?${rest}` : ''),
+          'cache-control': 'no-store',
+        }).end();
+        return;
+      }
+      if (!sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
+        res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(DENIED_HTML);
+        return;
+      }
+    }
     if (path === '/' || path === '/arena') { res.writeHead(302, { location: '/arena/' }).end(); return; }
     if (path === '/play') { res.writeHead(302, { location: '/play/' + (req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') }).end(); return; }
     if (path.startsWith('/arena/')) return serveStatic(dirs.arena, path.slice('/arena'.length), res);
@@ -216,16 +279,26 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   http.on('upgrade', (req, socket, head) => {
     if ((req.url ?? '').split('?')[0] !== '/ws') { socket.destroy(); return; }
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws));
+    if (accessKey && !sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
+      socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req)));
   });
 
-  function onConnection(ws: WebSocket): void {
+  function clientIp(req: IncomingMessage): string {
+    const h = o.clientIpHeader ? req.headers[o.clientIpHeader.toLowerCase()] : undefined;
+    const v = Array.isArray(h) ? h[0] : h;
+    return v?.trim() || req.socket.remoteAddress || '?';
+  }
+
+  function onConnection(ws: WebSocket, ip: string): void {
     const peer: Peer = {
       send: (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
       sendRaw: (d: string) => { if (ws.readyState === ws.OPEN) ws.send(d); },
       close: (code, reason) => ws.close(code, reason),
     };
-    const conn: Conn = { ws, peer, room: null, tokens: burst, last: performance.now() };
+    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: performance.now() };
     ws.on('message', (data, isBinary) => {
       const now = performance.now();
       conn.tokens = Math.min(burst, conn.tokens + ((now - conn.last) / 1000) * perSec);
@@ -247,14 +320,20 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       case 'create': {
         if (conn.room) return 'wrong_phase';
         if (rooms.size >= maxRooms) return 'server_full';
+        let mine = 0;
+        for (const ip of roomIp.values()) if (ip === conn.ip) mine++;
+        if (mine >= maxRoomsPerIp) return 'server_full';
         const base = publicBase ?? lanUrl(port);
         const room = new Room(newRoomCode((c) => rooms.has(c)), {
-          joinUrl: `${base}/play/`,
+          // O QR leva a chave: o celular entra como hoje, quem nao tem o link nao ve nada.
+          joinUrl: `${base}/play/${accessKeyRaw ? `?k=${encodeURIComponent(accessKeyRaw)}` : ''}`,
           botEveryTicks: o.botEveryTicks ?? 90,
+          humanBotEveryTicks: o.humanBotEveryTicks ?? 330,
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
           ...(o.matchSeed !== undefined ? { matchSeed: o.matchSeed } : {}),
         });
         rooms.set(room.code, room);
+        roomIp.set(room.code, conn.ip);
         conn.room = room;
         room.addArena(peer);
         return null;
@@ -310,11 +389,14 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const [code, room] of rooms) {
-      if (room.connected > 0) { room.lastActive = now; continue; }
+      // CA-02: no lobby so celular conta; a TV aberta sozinha nao segura a sala para sempre.
+      const busy = room.phase === 'lobby' ? room.players > 0 : room.connected > 0;
+      if (busy) { room.lastActive = now; continue; }
       if (now - room.lastActive < roomIdleMs) continue;
       for (const t of room.tokens()) seatTokens.delete(t);
       room.dispose();
       rooms.delete(code);
+      roomIp.delete(code);
     }
   }, Math.min(30_000, Math.max(50, roomIdleMs / 4)));
 

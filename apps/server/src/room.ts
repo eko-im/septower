@@ -25,6 +25,11 @@ interface Seat {
 }
 
 export interface Bot extends PlacerBot {
+  /**
+   * So em sala com humano (CA-04): o bot solta devagar (paceTicks alto) e a magia sai neste tick da
+   * peca, sem esperar o hard drop. Sem isto o bot lento quase nunca chega ao hard e nao lanca magia.
+   */
+  castAfterTicks?: number;
   rng: Rng;
 }
 
@@ -36,9 +41,9 @@ export interface Bot extends PlacerBot {
  */
 export function botTurn(match: Match, bot: Bot): Command[] {
   const cmd = placerCommand(match, bot);
-  if (!cmd) return [];
-  const out: Command[] = [cmd];
-  if (cmd.t === 'hard' && match.seats[bot.matchIndex]!.charge > 0) {
+  const out: Command[] = cmd ? [cmd] : [];
+  const castTick = bot.castAfterTicks !== undefined && bot.bornTick !== undefined && match.tick - bot.bornTick === bot.castAfterTicks;
+  if ((cmd?.t === 'hard' || castTick) && match.seats[bot.matchIndex]!.charge > 0) {
     const targets = match.targetsOf(bot.matchIndex);
     const darkOnly = match.seats[bot.matchIndex]!.character === 'suleiman'; // Suleiman nao tem light
     const light = !darkOnly && (bot.rng.next() < 0.3 || targets.length === 0);
@@ -54,6 +59,8 @@ export interface RoomOptions {
   devGoalHeight?: number;
   /** Ticks minimos entre a peca do bot nascer e o hard drop (ritmo do bot). */
   botEveryTicks: number;
+  /** Ritmo do bot quando a partida tem pelo menos um humano (CA-04). Sem isto: botEveryTicks. */
+  humanBotEveryTicks?: number;
   matchSeed?: number;
 }
 
@@ -71,6 +78,11 @@ export class Room {
 
   constructor(readonly code: string, private readonly opts: RoomOptions) {}
 
+  /** Celulares ligados agora (vagas humanas com socket). */
+  get players(): number {
+    return this.bySeatPeer.size;
+  }
+
   get connected(): number {
     return this.arenas.size + this.bySeatPeer.size;
   }
@@ -84,7 +96,7 @@ export class Room {
         connected: s.peer !== null, bot: s.bot, matchIndex: s.matchIndex,
       });
     }
-    return { code: this.code, phase: this.phase, config: this.config, joinUrl: `${this.opts.joinUrl}?room=${this.code}`, seats };
+    return { code: this.code, phase: this.phase, config: this.config, joinUrl: `${this.opts.joinUrl}${this.opts.joinUrl.includes('?') ? '&' : '?'}room=${this.code}`, seats };
   }
 
   private everyone(): Peer[] {
@@ -243,9 +255,13 @@ export class Room {
       (match as { mode: ModeRules }).mode = { ...match.mode, goalHeight: dev };
     }
     this.match = match;
+    // CA-04: com humano na sala o bot solta no ritmo de gente; so bots mantem o ritmo dos playtests.
+    const fast = this.opts.botEveryTicks;
+    const pace = playing.some((s) => !s.bot) ? (this.opts.humanBotEveryTicks ?? fast) : fast;
     // Cada bot tem seu Rng derivado da seed da partida: replay identico, nunca Math.random.
     this.bots = playing.filter((s) => s.bot).map((s) => ({
-      matchIndex: s.matchIndex!, paceTicks: this.opts.botEveryTicks, rng: new Rng((seed ^ Math.imul(0x9e3779b9, s.index + 1)) >>> 0),
+      matchIndex: s.matchIndex!, paceTicks: pace, rng: new Rng((seed ^ Math.imul(0x9e3779b9, s.index + 1)) >>> 0),
+      ...(pace > fast ? { castAfterTicks: fast } : {}),
     }));
     this.phase = 'playing';
     this.broadcastState();
