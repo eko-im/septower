@@ -9,6 +9,7 @@
     "apps/*"
   ],
   "scripts": {
+    "start": "tsx apps/server/src/main.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint:theater": "node scripts/anti-theater.mjs",
@@ -19,10 +20,13 @@
   },
   "devDependencies": {
     "@types/node": "22.20.7",
+    "@types/ws": "8.18.2",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@dimforge/rapier3d-deterministic-compat": "0.21.0"
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+    "tsx": "4.23.15",
+    "ws": "8.23.1"
   }
 }
