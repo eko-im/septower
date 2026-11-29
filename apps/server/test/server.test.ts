@@ -301,10 +301,12 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(seat.placementHint?.cells.length).toBeGreaterThan(0);
 
     // O jogador pode ignorar a sugestão: comandos normais levam a peça para fora do pedestal.
+    // Desde o R10 a PUZZLE começa com 1 carga: o bot pode lançar magia dark (ex.: cors, 4 s sem mover)
+    // no meio do caminho, então há passos de sobra para esperar o efeito passar.
     const dropOff = async () => {
       const from = arena.mark();
       let tick = 0, x = 0;
-      for (let step = 0; step < 16; step++) {
+      for (let step = 0; step < 64; step++) {
         const { snap } = await arena.next('snapshot', ({ snap }) => snap.tick >= tick, 5000, from);
         x = snap.seats[0]!.bodies.at(-1)!.pos.x;
         if (x >= 5) break;
@@ -312,7 +314,14 @@ describe('servidor: limites e ciclo de vida', () => {
         tick = snap.tick + 12;
       }
       expect(x).toBeGreaterThanOrEqual(5);
-      phone.send({ t: 'cmd', cmd: { t: 'hard' } });
+      // cors descarta comando em tick par: repete o hard ate a vida cair.
+      const lives = (await phone.next('self', () => true, 5000, phone.mark() - 1)).seat.lives ?? 0;
+      for (let k = 0; k < 20; k++) {
+        const mark = phone.mark();
+        phone.send({ t: 'cmd', cmd: { t: 'hard' } });
+        try { await phone.next('self', ({ seat }) => (seat.lives ?? 0) < lives || seat.eliminated, 500, mark); return; } catch { /* outra vez */ }
+      }
+      throw new Error('a vida nao caiu depois de 20 hard');
     };
     await dropOff();
     const after1 = (await phone.next('self', ({ seat }) => seat.lives === 1)).seat;
@@ -324,7 +333,7 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(winner).toBe(1);
     expect(rows.find((r) => r.matchIndex === 0)).toMatchObject({ eliminated: true, lostBlocks: 2 });
     expect((await arena.next('results')).winner).toBe(winner);
-  }, 20_000);
+  }, 40_000);
 
   it('arena espectadora recebe formas e snapshots; vira host se o host sai', async () => {
     const s = await boot();

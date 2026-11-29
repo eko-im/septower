@@ -82,7 +82,10 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
   SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: Infinity },
   // R7 (#33): com 1 vida a rodada acabava em ~6-10 s e a sessao (ep. 1-4) em 30-55 s, 2 de 9 na faixa 60-180 s.
   // 2 vidas: 11 de 27 sessoes na faixa (3 seeds), perda 8,6% -> 14,5%; 3 vidas deu 10 de 27 e STAFF 7p > 180 s.
-  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 2, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds, timeLimitSeconds: Infinity },
+  // R10 (#33): com a economia base (0 carga, 8 pousos, recarga 20 s) a rodada de ~15 s dava 0,44-0,62 magia/jogador
+  // e 39-56% sem magia. So carga inicial ou so 4 pousos: ~1; e 4 pousos + recarga 5 s: 1,47. A economia da RACE e da
+  // SURVIVAL (1 carga, 4 pousos, 1 s): 1,80-2,69, perda igual (reports/septower-r10-rules.md, 6 seeds).
+  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 2, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: Infinity },
 };
 
 /** Regras da partida: o modo mais o que a dificuldade troca na RACE. SSOT para sim, arena e playtests. */
