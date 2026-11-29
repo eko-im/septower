@@ -738,7 +738,8 @@ export class Match {
       }
       case 'nelcael': {
         // shortcut: viga no topo, centrada no pedestal, em vez de "entre as 2 colunas mais altas"; medir colunas se o jogo pedir.
-        if (seat.bridge) this.removeBody(seat.bridge);
+        // R13 (#33): sem o null, towerHeight logo abaixo lia a viga ja removida (wasm 'unreachable').
+        if (seat.bridge) { this.removeBody(seat.bridge); seat.bridge = null; }
         const body = this.world.createRigidBody(
           RAPIER.RigidBodyDesc.fixed().setTranslation(seat.originX - 0.5, this.towerHeight(seat) + 0.5, 0),
         );
