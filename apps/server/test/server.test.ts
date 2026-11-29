@@ -321,6 +321,7 @@ describe('servidor: limites e ciclo de vida', () => {
         phone.send({ t: 'cmd', cmd: { t: 'hard' } });
         try { await phone.next('self', ({ seat }) => (seat.lives ?? 0) < lives || seat.eliminated, 500, mark); return; } catch { /* outra vez */ }
       }
+      throw new Error('a vida nao caiu depois de 20 hard');
     };
     await dropOff();
     const after1 = (await phone.next('self', ({ seat }) => seat.lives === 1)).seat;
