@@ -35,6 +35,8 @@ export type ArenaMsg =
   | { t: 'watch'; room: string }
   | { t: 'config'; config: RoomConfig }
   | { t: 'start' }
+  /** Anfitria encerra a partida em curso: vence a torre mais alta (auditoria 2 Q1). */
+  | { t: 'end' }
   | { t: 'again' };
 
 /** Mensagens do controle (celular). */
@@ -144,6 +146,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     case 'create': return { t: 'create' };
     case 'start': return { t: 'start' };
     case 'again': return { t: 'again' };
+    case 'end': return { t: 'end' };
     case 'watch': return isRoomCode(o.room) ? { t: 'watch', room: o.room } : null;
     case 'config': {
       const config = parseRoomConfig(o.config);

@@ -62,13 +62,16 @@ export interface ModeRules {
   chargePerLand: number;
   /** Recarga depois do uso, em s; pousos nao contam neste tempo. */
   magicCooldownSeconds: number;
+  /** Fim forcado da partida, em s: vence a torre mais alta. Infinity = sem limite. */
+  timeLimitSeconds: number;
 }
 
 export const MODES: Readonly<Record<ModeId, ModeRules>> = {
   // RACE dura ~13 s: com 20 s de recarga cada jogador lancava ~1 magia (auditoria r4).
-  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 },
+  // Vidas infinitas: sem limite a RACE de quem nao chega nunca acaba (auditoria 2 Q1: 0 de 48 em 120 s).
+  RACE: { id: 'RACE', goalHeight: 12, finishHoldSeconds: 3, lives: Infinity, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: 180 },
   // SURVIVAL dura ~10-25 s por rodada: com a economia base eram 0,33-1 magia/jogador e ate 67% sem magia (r8).
-  SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 },
-  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds },
+  SURVIVAL: { id: 'SURVIVAL', goalHeight: Infinity, finishHoldSeconds: 0, lives: 3, startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1, timeLimitSeconds: Infinity },
+  PUZZLE: { id: 'PUZZLE', goalHeight: Infinity, finishHoldSeconds: 0, lives: 1, startCharges: 0, chargePerLand: 1, magicCooldownSeconds: MAGIC.cooldownSeconds, timeLimitSeconds: Infinity },
 };
 

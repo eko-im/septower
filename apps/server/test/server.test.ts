@@ -259,6 +259,31 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(lobby.state.seats[0]).toMatchObject({ ready: false, matchIndex: null, character: 'suleiman' });
   }, 20000);
 
+  it('Encerrar (auditoria 2 Q1): so a anfitria encerra a partida; sai results com vencedor', async () => {
+    const s = await boot();
+    const arena = await client(s);
+    arena.send({ t: 'create' });
+    const code = (await arena.next('room')).state.code;
+    const p = await client(s);
+    p.send({ t: 'join', room: code, name: 'solo' });
+    await p.next('seat');
+    p.send({ t: 'pick', character: 'suleiman' });
+    p.send({ t: 'ready', on: true });
+    await arena.next('room', (r) => r.state.seats[0]?.ready === true);
+    arena.send({ t: 'end' });
+    expect((await arena.next('error')).code).toBe('wrong_phase'); // no lobby nao ha partida
+    arena.send({ t: 'start' });
+    await arena.next('room', (r) => r.state.phase === 'playing');
+    const mark = p.mark();
+    p.send({ t: 'end' });
+    expect((await p.next('error', undefined, 5000, mark)).code).toBe('not_host');
+    arena.send({ t: 'end' });
+    const res = await arena.next('results');
+    expect(res.winner).toBe(0);
+    expect(res.rows[0]!.finished).toBe(false);
+    expect((await arena.next('room', (r) => r.state.phase === 'results')).state.phase).toBe('results');
+  }, 20000);
+
   it('PUZZLE: o Copiloto chega ao controle; a primeira perda elimina o jogador e encerra a rodada', async () => {
     const server = await boot(), arena = await client(server), phone = await client(server);
     arena.send({ t: 'create' });
