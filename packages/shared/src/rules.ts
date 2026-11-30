@@ -27,6 +27,8 @@ export interface Difficulty {
   puzzleQualityGateBlocks?: number;
   /** Segundos da viga (light do Nelcael) na PUZZLE desta dificuldade, por cima de SUPREME.nelcael. */
   puzzleBridgeSeconds?: number;
+  /** false = a light do Emilson (corrige o bloco mais torto) nao faz nada na PUZZLE desta dificuldade. */
+  puzzleSwarmFix?: boolean;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -38,6 +40,14 @@ const PUZZLE_GATE = 1;
 // Sem lancar magia 0,80x/0,56x; so sem a viga 0,94x (STAFF, 120 partidas); sem CORS 0,10x (nao e a causa).
 // shortcut: viga de 0 s = some no tick seguinte; trocar por outra light se o jogo pedir. Ver reports/septower-r20b-puzzle-nelcael.md.
 const PUZZLE_BRIDGE_3D = 0;
+
+// R21 (#33): na PUZZLE Sexta 18h o Emilson vencia 0,09x a media (1920 partidas). Causa: a light, que leva o bloco
+// mais torto para z=0 e o endireita dentro da torre 3D. Sem magia 0,63x (480 partidas); sem o rate limit 429 e sem a
+// dark: iguais a main partida a partida. Sem a light: 0,76x, pior |ln| da Sexta 2,42 -> 1,95. No STAFF tambem tirava
+// o Emilson de 0,14x (0,70x), mas o Pablo caia de 0,19x para 0,12x (pior |ln| 1,97 -> 2,09): fica de fora.
+// Ver reports/septower-r21-puzzle-roster.md.
+// shortcut: light desligada na PUZZLE Sexta; trocar por um conserto que respeite o z se o jogo pedir.
+const PUZZLE_SWARM_FIX_SEXTA = false;
 
 // 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
 // 1 carga inicial + 8 pousos + recarga 10 s: 2,85 magias e perda 17,1% (STAFF ep. 1, 12 seeds).
@@ -68,7 +78,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10,
-    raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
+    raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
   },
 };
 

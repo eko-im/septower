@@ -687,6 +687,7 @@ export class Match {
     switch (id) {
       case 'lauma': return this.weld(seat.landed.slice(-SUPREME.lauma.weldCount));
       case 'emilson': {
+        if (this.config.mode === 'PUZZLE' && this.difficulty.puzzleSwarmFix === false) return;
         let worst: RAPIER.RigidBody | null = null;
         let max = -1;
         for (const b of seat.landed) {
