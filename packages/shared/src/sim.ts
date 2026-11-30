@@ -148,6 +148,8 @@ export class Match {
   readonly mode: ModeRules;
   tick = 0;
   winner: number | null = null;
+  /** SURVIVAL com 7 vagas: sobraram 2 torres (ver startDuel). */
+  private duel = false;
   private readonly pending: Command[][];
   /** Por handle do Rapier. Apagado no remove: o Rapier reusa handles. */
   private readonly meta = new Map<number, BodyShape>();
@@ -383,6 +385,7 @@ export class Match {
   fallSpeed(seat: SeatState): number {
     if (seat.hard) return PHYSICS.hardDropSpeed * seat.mods.hardDropMul;
     let v = PHYSICS.baseFallSpeed * this.difficulty.fallSpeedMul * seat.mods.fallSpeedMul;
+    if (this.duel) v *= this.difficulty.survivalDuel7p?.fallSpeedMul ?? 1;
     if (seat.active?.penalized) v *= seat.mods.lostBlockPenaltyFallMul;
     if (seat.soft) v *= PHYSICS.softDropMultiplier;
     return v;
@@ -887,10 +890,21 @@ export class Match {
   /** B1 (auditoria r5): vaga fora sai sem peca ativa (nada congelado no ar); o input dela o step descarta. */
   private eliminate(seat: SeatState): void {
     seat.eliminated = true;
+    this.startDuel();
     if (seat.active) {
       this.removeBody(seat.active.body);
       seat.active = null;
     }
+  }
+
+  /** SURVIVAL com 7 vagas: quando sobram 2 torres, vale `survivalDuel7p` da dificuldade. */
+  private startDuel(): void {
+    const duel = this.difficulty.survivalDuel7p;
+    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length !== 7) return;
+    const alive = this.seats.filter((s) => !s.eliminated);
+    if (alive.length !== 2) return;
+    this.duel = true;
+    if (duel.lives !== undefined) for (const s of alive) s.lives = Math.min(s.lives, duel.lives);
   }
 
   /**
