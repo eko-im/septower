@@ -61,7 +61,9 @@ const RACE_MAGIC_3D = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds:
 // R13 (#33): com recarga 10 s o STAFF dava 1,88 magia/jogador no sim playtest (6 seeds); 3 s: 2,47, perda 16,3 -> 19,2%.
 const RACE_MAGIC_STAFF = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds: 3 } as const;
 
-// R23 (#33): TBD
+// R23 (#33): sem a light e a viga (R22) a SURVIVAL Sexta 18h dava 3,15 magias/jogador (sim, ep. 1-4, seeds 1-12),
+// acima da meta 2-3; antes do R22, 2,99. Recarga de 2 s (era 1 s): 2,67, perda 15,7% igual; 3 s: 2,61.
+// Ver reports/septower-r23-survival-magic.md.
 const SURVIVAL_MAGIC_SEXTA = { magicCooldownSeconds: 2 } as const;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
