@@ -167,7 +167,7 @@ export class Match {
     }
     this.difficulty = DIFFICULTIES[config.difficulty];
     this.episode = EPISODES[config.episode];
-    this.mode = matchRules(config.mode, config.difficulty);
+    this.mode = matchRules(config.mode, config.difficulty, config.seats.length);
     this.world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
     this.world.timestep = PHYSICS.dt;
     // 3D: 2 iteracoes do solver em vez de 4 (padrao do Rapier). Medido no STAFF com 7 torres de
