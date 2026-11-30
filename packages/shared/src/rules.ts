@@ -27,6 +27,8 @@ export interface Difficulty {
   puzzleQualityGateBlocks?: number;
   /** Segundos da viga (light do Nelcael) na PUZZLE desta dificuldade, por cima de SUPREME.nelcael. */
   puzzleBridgeSeconds?: number;
+  /** false = a light do Emilson (corrige o bloco mais torto) nao faz nada na PUZZLE desta dificuldade. */
+  puzzleSwarmFix?: boolean;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -38,6 +40,12 @@ const PUZZLE_GATE = 1;
 // Sem lancar magia 0,80x/0,56x; so sem a viga 0,94x (STAFF, 120 partidas); sem CORS 0,10x (nao e a causa).
 // shortcut: viga de 0 s = some no tick seguinte; trocar por outra light se o jogo pedir. Ver reports/septower-r20b-puzzle-nelcael.md.
 const PUZZLE_BRIDGE_3D = 0;
+
+// R21 (#33): na PUZZLE 3D o Emilson vencia 0,14x (STAFF) e 0,09x (Sexta 18h) a media (1920 partidas). Causa: a light,
+// que leva o bloco mais torto para z=0 e o endireita dentro da torre 3D. Sem magia 0,60x (Sexta, 240 partidas);
+// sem o rate limit 429 e sem a dark: iguais a main partida a partida. Ver reports/septower-r21-puzzle-roster.md.
+// shortcut: light desligada na PUZZLE 3D; trocar por um conserto que respeite o z se o jogo pedir.
+const PUZZLE_SWARM_FIX_3D = false;
 
 // 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
 // 1 carga inicial + 8 pousos + recarga 10 s: 2,85 magias e perda 17,1% (STAFF ep. 1, 12 seeds).
@@ -61,6 +69,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   STAFF: {
     id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8,
     raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
+    puzzleSwarmFix: PUZZLE_SWARM_FIX_3D,
   },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
@@ -68,7 +77,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10,
-    raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
+    raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_3D,
   },
 };
 
