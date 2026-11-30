@@ -37,6 +37,8 @@ export interface Difficulty {
   survivalBridgeSeconds?: number;
   /** Vidas da SURVIVAL desta dificuldade com 7 vagas, por cima de modeLives e MODES.SURVIVAL.lives. */
   survivalLives7p?: number;
+  /** Duelo final da SURVIVAL desta dificuldade com 7 vagas (sobram 2 torres): vidas no maximo e queda mais rapida. */
+  survivalDuel7p?: Readonly<{ lives?: number; fallSpeedMul?: number }>;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -66,6 +68,11 @@ const RACE_MAGIC_STAFF = { startCharges: 1, chargePerLand: 1, magicCooldownSecon
 // R24 (#33): SURVIVAL Sexta 18h dava 3,15 magias/jogador (meta 2-3). Carga a cada 6 pousos (1,5), nao 4 (2).
 // Ver reports/septower-r24-survival-charge.md.
 const SURVIVAL_MAGIC_SEXTA = { chargePerLand: 1.5 } as const;
+
+// R26 (#33): com 2 vidas (R25) a sessao SURVIVAL Sexta 7p ainda passava de 180 s em 10 de 80 seeds. A cauda e o
+// duelo final (sobram 2 torres): mediana 8 s, ate 122 s. No duelo, no maximo 1 vida e queda 1,5x mais rapida.
+// Ver reports/septower-r26-survival-sexta-7p.md.
+const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
@@ -100,6 +107,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
     // 3 e 5 vagas: 0 de 44. Rodada 7p mais longa (mediana 30-42 s, cauda 129 s). 2 vidas so com 7 vagas: 5 de 44,
     // magia 7p 2,85 -> 2,46, pior |ln| 2,09 -> 1,91 (1920). Ver reports/septower-r25-survival-sexta-length.md.
     survivalLives7p: 2,
+    survivalDuel7p: SURVIVAL_DUEL_7P_SEXTA,
   },
 };
 
