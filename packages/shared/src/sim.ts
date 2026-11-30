@@ -6,7 +6,7 @@ import type { Command } from './protocol.js';
 import { Rng } from './rng.js';
 import { SUPREME, resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
 import {
-  DIFFICULTIES, EPISODES, MAGIC, matchRules,
+  DIFFICULTIES, EPISODES, MAGIC, SURVIVAL_LONG_ROOM_SEATS, matchRules,
   type Difficulty, type DifficultyId, type Episode, type EpisodeId, type ModeId, type ModeRules, type ThemeId,
 } from './rules.js';
 import type { BodyShape, BodySnapshot, EffectFlag, EffectId, GameEvent, MatchSnapshot, PlacementHint, SeatSnapshot } from './view.js';
@@ -897,10 +897,10 @@ export class Match {
     }
   }
 
-  /** SURVIVAL com 7 vagas: quando sobram 2 torres, vale `survivalDuel7p` da dificuldade. */
+  /** SURVIVAL com SURVIVAL_LONG_ROOM_SEATS vagas ou mais: quando sobram 2 torres, vale `survivalDuel7p` da dificuldade. */
   private startDuel(): void {
     const duel = this.difficulty.survivalDuel7p;
-    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length !== 7) return;
+    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length < SURVIVAL_LONG_ROOM_SEATS) return;
     const alive = this.seats.filter((s) => !s.eliminated);
     if (alive.length !== 2) return;
     this.duel = true;

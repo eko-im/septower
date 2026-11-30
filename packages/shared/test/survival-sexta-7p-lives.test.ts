@@ -1,3 +1,4 @@
+// R27: tambem 6 vagas (seats >= 6); ver survival-sexta-6p.test.ts.
 // R25 (issue #33): SURVIVAL Sexta 18h com 7 vagas. A sessao (ep. 1-4) passava de 180 s em 12 de 44 seeds
 // (sim playtest, main 09dee64); com 3 e 5 vagas, 0 de 44. Aqui a SURVIVAL Sexta com 7 vagas tem 2 vidas, nao 3.
 // Ver reports/septower-r25-survival-sexta-length.md.
@@ -20,7 +21,7 @@ describe('SURVIVAL Sexta 18h com 7 vagas: 2 vidas (R25)', () => {
     for (const d of Object.keys(DIFFICULTIES) as DifficultyId[]) {
       for (const mode of MODE_IDS) {
         for (let seats = 1; seats <= 7; seats++) {
-          const want = mode === 'SURVIVAL' && d === 'FRIDAY_18H' && seats === 7 ? 2 : BEFORE[mode][d];
+          const want = mode === 'SURVIVAL' && d === 'FRIDAY_18H' && seats >= 6 ? 2 : BEFORE[mode][d];
           expect(matchRules(mode, d, seats).lives, `${mode}/${d}/${seats}p`).toBe(want);
           const m = new Match({ seed: 42, seats: Array.from({ length: seats }, () => ({ character: null })), mode, difficulty: d, episode: 1, theme: 'vek' });
           expect(m.mode.lives, `Match ${mode}/${d}/${seats}p`).toBe(want);

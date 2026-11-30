@@ -35,9 +35,9 @@ export interface Difficulty {
   survivalSwarmFix?: boolean;
   /** Segundos da viga (light do Nelcael) na SURVIVAL desta dificuldade, por cima de SUPREME.nelcael. */
   survivalBridgeSeconds?: number;
-  /** Vidas da SURVIVAL desta dificuldade com 7 vagas, por cima de modeLives e MODES.SURVIVAL.lives. */
+  /** Vidas da SURVIVAL desta dificuldade com SURVIVAL_LONG_ROOM_SEATS vagas ou mais, por cima de modeLives e MODES.SURVIVAL.lives. */
   survivalLives7p?: number;
-  /** Duelo final da SURVIVAL desta dificuldade com 7 vagas (sobram 2 torres): vidas no maximo e queda mais rapida. */
+  /** Duelo final da SURVIVAL desta dificuldade com SURVIVAL_LONG_ROOM_SEATS vagas ou mais (sobram 2 torres): vidas no maximo e queda mais rapida. */
   survivalDuel7p?: Readonly<{ lives?: number; fallSpeedMul?: number }>;
 }
 
@@ -73,6 +73,12 @@ const SURVIVAL_MAGIC_SEXTA = { chargePerLand: 1.5 } as const;
 // duelo final (sobram 2 torres): mediana 8 s, ate 122 s. No duelo, no maximo 1 vida e queda 1,5x mais rapida.
 // Ver reports/septower-r26-survival-sexta-7p.md.
 const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
+
+// R27 (#33): com 6 vagas a SURVIVAL Sexta seguia com 3 vidas e sem duelo: sessao (ep. 1-4) > 180 s em 14 de 60 seeds
+// (ate 265 s), magia 2,95 (main 15c3574); 3/5/7p: 0 de 26. As regras de 7p (2 vidas + duelo) tambem com 6 vagas:
+// 1 de 60, magia 2,30, perda 13,5% -> 10,4%. Ver reports/septower-r27-survival-sexta-6p.md.
+// shortcut: os nomes survivalLives7p / survivalDuel7p ficam; valem a partir desta vaga.
+export const SURVIVAL_LONG_ROOM_SEATS = 6;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
@@ -170,7 +176,7 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
 export function matchRules(mode: ModeId, difficulty: DifficultyId, seats?: number): ModeRules {
   const d = DIFFICULTIES[difficulty];
   if (mode !== 'RACE') {
-    const lives = mode === 'SURVIVAL' && seats === 7 && d.survivalLives7p !== undefined ? d.survivalLives7p : d.modeLives?.[mode];
+    const lives = mode === 'SURVIVAL' && seats !== undefined && seats >= SURVIVAL_LONG_ROOM_SEATS && d.survivalLives7p !== undefined ? d.survivalLives7p : d.modeLives?.[mode];
     const magic = mode === 'PUZZLE' ? d.puzzleMagic : d.survivalMagic;
     if (lives === undefined && magic === undefined) return MODES[mode];
     return { ...MODES[mode], ...magic, ...(lives === undefined ? {} : { lives }) };
