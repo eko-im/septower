@@ -25,12 +25,19 @@ export interface Difficulty {
   modeLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
   /** Blocos perdidos que o Quality Gate do Aurelio perdoa na PUZZLE desta dificuldade, por cima de SUPREME.aurelio. */
   puzzleQualityGateBlocks?: number;
+  /** Segundos da viga (light do Nelcael) na PUZZLE desta dificuldade, por cima de SUPREME.nelcael. */
+  puzzleBridgeSeconds?: number;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
 // 1,90x (PLENO) e 1,97x (STAFF) a media (1920 partidas, 7 bots do servidor). Sem o gate 0,74x; com 1 bloco 1,14x
 // (PLENO, 960 partidas). Ver reports/septower-r19-puzzle-roster.md.
 const PUZZLE_GATE = 1;
+
+// R20b (#33): na PUZZLE 3D o Nelcael vencia 0,09x (STAFF) e 0,04x (Sexta 18h) a media (1920 partidas). Causa: a viga.
+// Sem lancar magia 0,80x/0,56x; so sem a viga 0,94x (STAFF, 120 partidas); sem CORS 0,10x (nao e a causa).
+// shortcut: viga de 0 s = some no tick seguinte; trocar por outra light se o jogo pedir. Ver reports/septower-r20b-puzzle-nelcael.md.
+const PUZZLE_BRIDGE_3D = 0;
 
 // 3D: com a economia de 13 s da RACE o STAFF lancava 9 magias/jogador e perdia 38,9% dos blocos.
 // 1 carga inicial + 8 pousos + recarga 10 s: 2,85 magias e perda 17,1% (STAFF ep. 1, 12 seeds).
@@ -53,7 +60,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // na meta de 8 m; sem ela 0,95x. Aqui a MEGA6 dele vem a cada 18 pecas (0,98x): ver reports/septower-r18-3d-roster.md.
   STAFF: {
     id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8,
-    raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE,
+    raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
   },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
@@ -61,7 +68,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10,
-    raceCharacterMods: { rose: { hardDropMul: 0.85 } },
+    raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
   },
 };
 
