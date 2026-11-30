@@ -35,6 +35,8 @@ export interface Difficulty {
   survivalSwarmFix?: boolean;
   /** Segundos da viga (light do Nelcael) na SURVIVAL desta dificuldade, por cima de SUPREME.nelcael. */
   survivalBridgeSeconds?: number;
+  /** Vidas da SURVIVAL desta dificuldade com 7 vagas, por cima de modeLives e MODES.SURVIVAL.lives. */
+  survivalLives7p?: number;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -94,6 +96,10 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
     // pior |ln| 3,70 -> 2,09 (1920). Ver reports/septower-r22-survival-emilson.md.
     // shortcut: light e viga sem efeito na SURVIVAL Sexta; trocar por versoes que respeitem a torre 3D se o jogo pedir.
     survivalSwarmFix: false, survivalBridgeSeconds: 0, survivalMagic: SURVIVAL_MAGIC_SEXTA,
+    // R25 (#33): na SURVIVAL Sexta com 7 vagas a sessao (ep. 1-4) passava de 180 s em 14 de 44 seeds (ate 281 s);
+    // 3 e 5 vagas: 0 de 44. Rodada 7p mais longa (mediana 32-38 s, cauda 142 s). 2 vidas so com 7 vagas.
+    // Ver reports/septower-r25-survival-sexta-length.md.
+    survivalLives7p: 2,
   },
 };
 
@@ -153,10 +159,10 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
 };
 
 /** Regras da partida: o modo mais o que a dificuldade troca na RACE. SSOT para sim, arena e playtests. */
-export function matchRules(mode: ModeId, difficulty: DifficultyId): ModeRules {
+export function matchRules(mode: ModeId, difficulty: DifficultyId, seats?: number): ModeRules {
   const d = DIFFICULTIES[difficulty];
   if (mode !== 'RACE') {
-    const lives = d.modeLives?.[mode];
+    const lives = mode === 'SURVIVAL' && seats === 7 && d.survivalLives7p !== undefined ? d.survivalLives7p : d.modeLives?.[mode];
     const magic = mode === 'PUZZLE' ? d.puzzleMagic : d.survivalMagic;
     if (lives === undefined && magic === undefined) return MODES[mode];
     return { ...MODES[mode], ...magic, ...(lives === undefined ? {} : { lives }) };
