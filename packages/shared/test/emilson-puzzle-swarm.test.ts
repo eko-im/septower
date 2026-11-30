@@ -1,6 +1,6 @@
-// R21 (issue #33): Emilson na PUZZLE 3D. A light (Orquestracao Swarm) leva o bloco mais torto para z=0 e o
-// endireita dentro da torre 3D: ele vencia 0,14x (STAFF) e 0,09x (Sexta 18h) a media (1920 partidas, 7 bots do
-// servidor, seeds 5000-6919). Na PUZZLE STAFF e Sexta 18h a light nao faz nada; o resto segue igual.
+// R21 (issue #33): Emilson na PUZZLE Sexta 18h. A light (Orquestracao Swarm) leva o bloco mais torto para z=0 e o
+// endireita dentro da torre 3D: ele vencia 0,09x a media (1920 partidas, 7 bots do servidor, seeds 5000-6919).
+// Na PUZZLE Sexta 18h a light nao faz nada; o resto (STAFF incluso) segue igual.
 // Ver reports/septower-r21-puzzle-roster.md.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -10,7 +10,7 @@ import {
 
 beforeAll(async () => { await initPhysics(); });
 
-const NO_SWARM: readonly DifficultyId[] = ['STAFF', 'FRIDAY_18H'];
+const NO_SWARM: readonly DifficultyId[] = ['FRIDAY_18H'];
 
 /** Pousa 1 peca, inclina o bloco pousado, lanca a light e diz se o bloco voltou a ficar reto. */
 const lightFixes = (mode: ModeId, difficulty: DifficultyId, character: CharacterId) => {
@@ -29,8 +29,8 @@ const lightFixes = (mode: ModeId, difficulty: DifficultyId, character: Character
   return Math.abs(r.x) < 1e-3 && Math.abs(r.z) < 1e-3;
 };
 
-describe('Emilson: light na PUZZLE 3D (R21)', () => {
-  it('PUZZLE STAFF/Sexta 18h: a light nao mexe; todo outro modo e dificuldade: endireita o bloco', () => {
+describe('Emilson: light na PUZZLE Sexta 18h (R21)', () => {
+  it('PUZZLE Sexta 18h: a light nao mexe; todo outro modo e dificuldade: endireita o bloco', () => {
     for (const d of Object.keys(DIFFICULTIES) as DifficultyId[]) {
       for (const mode of Object.keys(MODES) as ModeId[]) {
         const fixed = lightFixes(mode, d, 'emilson');
@@ -39,7 +39,7 @@ describe('Emilson: light na PUZZLE 3D (R21)', () => {
     }
   });
 
-  it('PUZZLE STAFF/Sexta 18h: a light dos outros segue igual (laser do Rogerio)', () => {
+  it('PUZZLE Sexta 18h: a light dos outros segue igual (laser do Rogerio)', () => {
     for (const d of NO_SWARM) {
       const m = new Match({ seed: 42, seats: [{ character: 'rogerio' }, { character: null }], mode: 'PUZZLE', difficulty: d, episode: 1, theme: 'vek' });
       m.push(0, { t: 'magic', side: 'light' });
