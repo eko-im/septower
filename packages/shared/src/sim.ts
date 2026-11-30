@@ -810,6 +810,8 @@ export class Match {
       case 'aurelio': t.jellyNext = true; return;
       case 'rafael': {
         // Laco: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
+        // R20 (#33): na PUZZLE 3D (STAFF, Sexta 18h) o laco nao faz nada; ver puzzleRafaelDark em rules.ts.
+        if (this.config.mode === 'PUZZLE' && this.difficulty.puzzleRafaelDark === false) return;
         const p = t.active;
         if (!p) return;
         const pos = p.body.translation();
