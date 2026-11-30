@@ -21,6 +21,8 @@ export interface Difficulty {
   raceCharacterMods?: Readonly<Partial<Record<CharacterId, Readonly<Partial<Modifiers>>>>>;
   /** Economia de magia da PUZZLE nesta dificuldade, por cima de MODES.PUZZLE. */
   puzzleMagic?: Readonly<Partial<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>>;
+  /** Economia de magia da SURVIVAL nesta dificuldade, por cima de MODES.SURVIVAL. */
+  survivalMagic?: Readonly<Partial<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>>;
   /** Vidas da SURVIVAL e da PUZZLE nesta dificuldade, por cima de MODES[mode].lives. */
   modeLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
   /** Blocos perdidos que o Quality Gate do Aurelio perdoa na PUZZLE desta dificuldade, por cima de SUPREME.aurelio. */
@@ -59,6 +61,9 @@ const RACE_MAGIC_3D = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds:
 // R13 (#33): com recarga 10 s o STAFF dava 1,88 magia/jogador no sim playtest (6 seeds); 3 s: 2,47, perda 16,3 -> 19,2%.
 const RACE_MAGIC_STAFF = { startCharges: 1, chargePerLand: 1, magicCooldownSeconds: 3 } as const;
 
+// R23 (#33): TBD
+const SURVIVAL_MAGIC_SEXTA = { magicCooldownSeconds: 2 } as const;
+
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
@@ -87,7 +92,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
     // do Emilson e a viga do Nelcael, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,
     // pior |ln| 3,70 -> 2,09 (1920). Ver reports/septower-r22-survival-emilson.md.
     // shortcut: light e viga sem efeito na SURVIVAL Sexta; trocar por versoes que respeitem a torre 3D se o jogo pedir.
-    survivalSwarmFix: false, survivalBridgeSeconds: 0,
+    survivalSwarmFix: false, survivalBridgeSeconds: 0, survivalMagic: SURVIVAL_MAGIC_SEXTA,
   },
 };
 
@@ -151,7 +156,7 @@ export function matchRules(mode: ModeId, difficulty: DifficultyId): ModeRules {
   const d = DIFFICULTIES[difficulty];
   if (mode !== 'RACE') {
     const lives = d.modeLives?.[mode];
-    const magic = mode === 'PUZZLE' ? d.puzzleMagic : undefined;
+    const magic = mode === 'PUZZLE' ? d.puzzleMagic : d.survivalMagic;
     if (lives === undefined && magic === undefined) return MODES[mode];
     return { ...MODES[mode], ...magic, ...(lives === undefined ? {} : { lives }) };
   }
