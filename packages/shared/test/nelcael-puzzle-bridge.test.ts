@@ -28,6 +28,7 @@ describe('Nelcael: viga na PUZZLE 3D (R20b)', () => {
     expect(SUPREME.nelcael.bridgeSeconds).toBe(4);
     for (const d of Object.keys(DIFFICULTIES) as DifficultyId[]) {
       for (const mode of Object.keys(MODES) as ModeId[]) {
+        if (mode === 'SURVIVAL' && d === 'FRIDAY_18H') continue; // R22: ver survival-sexta-swarm-bridge.test.ts
         const v = fxAfterLight(mode, d, 'nelcael', 'bridge');
         if (mode === 'PUZZLE' && NO_BRIDGE.includes(d)) expect(v, `${mode}/${d}`).toBe(0);
         else expect(v, `${mode}/${d}`).toBeGreaterThan(full - 3);

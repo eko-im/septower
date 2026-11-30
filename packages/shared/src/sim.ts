@@ -688,6 +688,7 @@ export class Match {
       case 'lauma': return this.weld(seat.landed.slice(-SUPREME.lauma.weldCount));
       case 'emilson': {
         if (this.config.mode === 'PUZZLE' && this.difficulty.puzzleSwarmFix === false) return;
+        if (this.config.mode === 'SURVIVAL' && this.difficulty.survivalSwarmFix === false) return;
         let worst: RAPIER.RigidBody | null = null;
         let max = -1;
         for (const b of seat.landed) {
@@ -755,7 +756,7 @@ export class Match {
         this.meta.set(body.handle, shape);
         this.shapeEvents.push(shape);
         seat.bridge = body;
-        seat.fx.set('bridge', this.ticks((this.config.mode === 'PUZZLE' ? this.difficulty.puzzleBridgeSeconds : undefined) ?? SUPREME.nelcael.bridgeSeconds));
+        seat.fx.set('bridge', this.ticks((this.config.mode === 'PUZZLE' ? this.difficulty.puzzleBridgeSeconds : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalBridgeSeconds : undefined) ?? SUPREME.nelcael.bridgeSeconds));
         return;
       }
       case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;

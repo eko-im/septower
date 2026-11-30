@@ -33,6 +33,7 @@ describe('Emilson: light na PUZZLE Sexta 18h (R21)', () => {
   it('PUZZLE Sexta 18h: a light nao mexe; todo outro modo e dificuldade: endireita o bloco', () => {
     for (const d of Object.keys(DIFFICULTIES) as DifficultyId[]) {
       for (const mode of Object.keys(MODES) as ModeId[]) {
+        if (mode === 'SURVIVAL' && d === 'FRIDAY_18H') continue; // R22: ver survival-sexta-swarm-bridge.test.ts
         const fixed = lightFixes(mode, d, 'emilson');
         expect(fixed, `${mode}/${d}`).toBe(!(mode === 'PUZZLE' && NO_SWARM.includes(d)));
       }

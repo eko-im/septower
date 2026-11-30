@@ -29,6 +29,10 @@ export interface Difficulty {
   puzzleBridgeSeconds?: number;
   /** false = a light do Emilson (corrige o bloco mais torto) nao faz nada na PUZZLE desta dificuldade. */
   puzzleSwarmFix?: boolean;
+  /** false = a light do Emilson nao faz nada na SURVIVAL desta dificuldade. */
+  survivalSwarmFix?: boolean;
+  /** Segundos da viga (light do Nelcael) na SURVIVAL desta dificuldade, por cima de SUPREME.nelcael. */
+  survivalBridgeSeconds?: number;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -79,6 +83,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10,
     raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
+    survivalSwarmFix: false, survivalBridgeSeconds: 0,
   },
 };
 
