@@ -754,7 +754,7 @@ export class Match {
         this.meta.set(body.handle, shape);
         this.shapeEvents.push(shape);
         seat.bridge = body;
-        seat.fx.set('bridge', this.ticks(SUPREME.nelcael.bridgeSeconds));
+        seat.fx.set('bridge', this.ticks((this.config.mode === 'PUZZLE' ? this.difficulty.puzzleBridgeSeconds : undefined) ?? SUPREME.nelcael.bridgeSeconds));
         return;
       }
       case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
