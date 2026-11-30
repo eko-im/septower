@@ -1,4 +1,4 @@
-// R25 (issue #33): SURVIVAL Sexta 18h com 7 vagas. A sessao (ep. 1-4) passava de 180 s em 14 de 44 seeds
+// R25 (issue #33): SURVIVAL Sexta 18h com 7 vagas. A sessao (ep. 1-4) passava de 180 s em 12 de 44 seeds
 // (sim playtest, main 09dee64); com 3 e 5 vagas, 0 de 44. Aqui a SURVIVAL Sexta com 7 vagas tem 2 vidas, nao 3.
 // Ver reports/septower-r25-survival-sexta-length.md.
 import { beforeAll, describe, expect, it } from 'vitest';

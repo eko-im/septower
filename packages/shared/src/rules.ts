@@ -96,9 +96,9 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
     // pior |ln| 3,70 -> 2,09 (1920). Ver reports/septower-r22-survival-emilson.md.
     // shortcut: light e viga sem efeito na SURVIVAL Sexta; trocar por versoes que respeitem a torre 3D se o jogo pedir.
     survivalSwarmFix: false, survivalBridgeSeconds: 0, survivalMagic: SURVIVAL_MAGIC_SEXTA,
-    // R25 (#33): na SURVIVAL Sexta com 7 vagas a sessao (ep. 1-4) passava de 180 s em 14 de 44 seeds (ate 281 s);
-    // 3 e 5 vagas: 0 de 44. Rodada 7p mais longa (mediana 32-38 s, cauda 142 s). 2 vidas so com 7 vagas.
-    // Ver reports/septower-r25-survival-sexta-length.md.
+    // R25 (#33): na SURVIVAL Sexta com 7 vagas a sessao (ep. 1-4) passava de 180 s em 12 de 44 seeds (ate 232 s);
+    // 3 e 5 vagas: 0 de 44. Rodada 7p mais longa (mediana 30-42 s, cauda 129 s). 2 vidas so com 7 vagas: 5 de 44,
+    // magia 7p 2,85 -> 2,46, pior |ln| 2,09 -> 1,91 (1920). Ver reports/septower-r25-survival-sexta-length.md.
     survivalLives7p: 2,
   },
 };
