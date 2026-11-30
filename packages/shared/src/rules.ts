@@ -29,6 +29,10 @@ export interface Difficulty {
   puzzleBridgeSeconds?: number;
   /** false = a light do Emilson (corrige o bloco mais torto) nao faz nada na PUZZLE desta dificuldade. */
   puzzleSwarmFix?: boolean;
+  /** false = a light do Emilson nao faz nada na SURVIVAL desta dificuldade. */
+  survivalSwarmFix?: boolean;
+  /** Segundos da viga (light do Nelcael) na SURVIVAL desta dificuldade, por cima de SUPREME.nelcael. */
+  survivalBridgeSeconds?: number;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -79,6 +83,11 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10,
     raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
+    // R22 (#33): na SURVIVAL Sexta o Emilson vencia 0,09x e o Nelcael 0,02x a media (1920 partidas). Causa: a light
+    // do Emilson e a viga do Nelcael, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,
+    // pior |ln| 3,70 -> 2,09 (1920). Ver reports/septower-r22-survival-emilson.md.
+    // shortcut: light e viga sem efeito na SURVIVAL Sexta; trocar por versoes que respeitem a torre 3D se o jogo pedir.
+    survivalSwarmFix: false, survivalBridgeSeconds: 0,
   },
 };
 
