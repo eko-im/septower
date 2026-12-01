@@ -39,6 +39,8 @@ export interface Difficulty {
   survivalLives7p?: number;
   /** Duelo final da SURVIVAL desta dificuldade com 6 ou 7 vagas (sobram 2 torres): vidas no maximo e queda mais rapida. */
   survivalDuel7p?: Readonly<{ lives?: number; fallSpeedMul?: number }>;
+  /** Numeros de personagem trocados so na SURVIVAL desta dificuldade com 6 vagas, por cima de roster.ts. */
+  survivalCharacterMods6p?: Readonly<Partial<Record<CharacterId, Readonly<Partial<Modifiers>>>>>;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -74,6 +76,14 @@ const SURVIVAL_MAGIC_SEXTA = { chargePerLand: 1.5 } as const;
 // Ver reports/septower-r26-survival-sexta-7p.md.
 const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
 
+// R30 (#33): na SURVIVAL Sexta com 6 vagas o Pablo vencia 0,17x a media (1920 partidas, 6 bots do servidor). Causa: o
+// tremor de 2 s do encaixe torto. Sem o tremor 0,74x (480); sem magia 0,12x; sem o snap inteiro 0,37x.
+// Ver reports/septower-r30-survival-sexta-6p-spread.md.
+// shortcut: tremor desligado so na SURVIVAL Sexta 6p; trocar por um encaixe 3D mais justo se o jogo pedir.
+const SURVIVAL_6P_SEXTA_MODS = {
+  pablo: { gridSnap: { tolerance: 0.05, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
+} as const;
+
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
@@ -108,6 +118,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
     // magia 7p 2,85 -> 2,46, pior |ln| 2,09 -> 1,91 (1920). Ver reports/septower-r25-survival-sexta-length.md.
     survivalLives7p: 2,
     survivalDuel7p: SURVIVAL_DUEL_7P_SEXTA,
+    survivalCharacterMods6p: SURVIVAL_6P_SEXTA_MODS,
   },
 };
 
