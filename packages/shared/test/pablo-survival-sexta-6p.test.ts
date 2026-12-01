@@ -19,10 +19,12 @@ const mods = (mode: ModeId, difficulty: DifficultyId, seats: number, character: 
 };
 
 describe('Pablo: tremor na SURVIVAL Sexta 6 vagas (R30)', () => {
-  it('SURVIVAL Sexta 6 vagas: tremor 0 s, resto do snap igual ao roster', () => {
+  // R32: ali a folga do encaixe e 0,1 m (roster 0,05); 0,44x -> 0,60x (480 partidas).
+  it('SURVIVAL Sexta 6 vagas: tremor 0 s, folga 0,1 m, resto do snap igual ao roster', () => {
     const g = mods('SURVIVAL', 'FRIDAY_18H', 6).gridSnap!;
     expect(g.tremorSeconds).toBe(0);
-    expect({ ...g, tremorSeconds: 2 }).toEqual(resolveModifiers('pablo').gridSnap);
+    expect(g.tolerance).toBe(0.1);
+    expect({ ...g, tremorSeconds: 2, tolerance: 0.05 }).toEqual(resolveModifiers('pablo').gridSnap);
   });
 
   it('outras vagas, modos e dificuldades: tremor do roster (2 s)', () => {
