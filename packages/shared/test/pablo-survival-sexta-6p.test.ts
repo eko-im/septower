@@ -38,7 +38,7 @@ describe('Pablo: tremor na SURVIVAL Sexta 6 vagas (R30)', () => {
 
   it('SURVIVAL Sexta 6 vagas: os outros personagens seguem com o roster', () => {
     for (const c of ROSTER) {
-      if (c.id === 'pablo') continue;
+      if (c.id === 'pablo' || c.id === 'fernando') continue; // Fernando: R31, ver fernando-survival-sexta-6p.test.ts
       expect(mods('SURVIVAL', 'FRIDAY_18H', 6, c.id), c.id).toEqual(resolveModifiers(c.id));
     }
   });

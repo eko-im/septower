@@ -80,8 +80,13 @@ const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
 // tremor de 2 s do encaixe torto. Sem o tremor 0,74x (480); sem magia 0,12x; sem o snap inteiro 0,37x.
 // Ver reports/septower-r30-survival-sexta-6p-spread.md.
 // shortcut: tremor desligado so na SURVIVAL Sexta 6p; trocar por um encaixe 3D mais justo se o jogo pedir.
+// R31 (#33): ali o Fernando vencia 0,19x (1920). Causa: o pulo de meio bloco ao levar magia (layoutShift).
+// Sem o pulo 1,02x (480); sem toque rapido 0,23x; sem light 0,20x; sem magia 0,03x.
+// Ver reports/septower-r31-survival-sexta-6p-fernando.md.
+// shortcut: pulo desligado so na SURVIVAL Sexta 6p; rever se a magia dark mudar.
 const SURVIVAL_6P_SEXTA_MODS = {
   pablo: { gridSnap: { tolerance: 0.05, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
+  fernando: { layoutShift: 0 },
 } as const;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
