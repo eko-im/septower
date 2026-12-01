@@ -63,9 +63,9 @@ describe('Rafael: dark (laco) na SURVIVAL Sexta 6 vagas (R33)', () => {
     }
   });
 
-  it('SURVIVAL Sexta 6 vagas: so Pablo, Fernando e Rafael mudam', () => {
+  it('SURVIVAL Sexta 6 vagas: so Pablo, Fernando, Rafael e Rose mudam', () => {
     for (const c of ROSTER) {
-      if (c.id === 'rafael' || c.id === 'fernando' || c.id === 'pablo') continue;
+      if (c.id === 'rafael' || c.id === 'fernando' || c.id === 'pablo' || c.id === 'rose') continue; // Rose: R34
       expect(mods('SURVIVAL', 'FRIDAY_18H', 6, c.id), c.id).toEqual(resolveModifiers(c.id));
     }
   });

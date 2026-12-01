@@ -38,7 +38,7 @@ describe('Fernando: pulo ao levar magia na SURVIVAL Sexta 6 vagas (R31)', () => 
 
   it('SURVIVAL Sexta 6 vagas: so Pablo, Fernando e Rafael mudam', () => {
     for (const c of ROSTER) {
-      if (c.id === 'fernando' || c.id === 'pablo' || c.id === 'rafael') continue; // Rafael: R33
+      if (c.id === 'fernando' || c.id === 'pablo' || c.id === 'rafael' || c.id === 'rose') continue; // Rafael: R33, Rose: R34
       expect(mods('SURVIVAL', 'FRIDAY_18H', 6, c.id), c.id).toEqual(resolveModifiers(c.id));
     }
   });
