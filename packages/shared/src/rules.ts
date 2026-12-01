@@ -84,8 +84,11 @@ const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
 // Sem o pulo 1,02x (480); sem toque rapido 0,23x; sem light 0,20x; sem magia 0,03x.
 // Ver reports/septower-r31-survival-sexta-6p-fernando.md.
 // shortcut: pulo desligado so na SURVIVAL Sexta 6p; rever se a magia dark mudar.
+// R32 (#33): sem tremor o Pablo ainda vencia 0,44x ali (1920). Nao sobra deficiencia: sem snap 0,53x, sem magia 0,38x
+// (480). Folga do encaixe 0,05 -> 0,1 m: 0,60x (480); atrito 1,8x deu 0,28x. Ver reports/septower-r32-survival-sexta-6p-spread.md.
+// shortcut: folga maior so na SURVIVAL Sexta 6p; rever junto com o tremor.
 const SURVIVAL_6P_SEXTA_MODS = {
-  pablo: { gridSnap: { tolerance: 0.05, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
+  pablo: { gridSnap: { tolerance: 0.1, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
   fernando: { layoutShift: 0 },
 } as const;
 
