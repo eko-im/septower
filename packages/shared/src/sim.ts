@@ -148,7 +148,7 @@ export class Match {
   readonly mode: ModeRules;
   tick = 0;
   winner: number | null = null;
-  /** SURVIVAL com 7 vagas: sobraram 2 torres (ver startDuel). */
+  /** SURVIVAL com 6 ou 7 vagas: sobraram 2 torres (ver startDuel). */
   private duel = false;
   private readonly pending: Command[][];
   /** Por handle do Rapier. Apagado no remove: o Rapier reusa handles. */
@@ -897,10 +897,14 @@ export class Match {
     }
   }
 
-  /** SURVIVAL com 7 vagas: quando sobram 2 torres, vale `survivalDuel7p` da dificuldade. */
+  /**
+   * SURVIVAL com 6 ou 7 vagas: quando sobram 2 torres, vale `survivalDuel7p` da dificuldade.
+   * R28 (#33): com 6 vagas a SURVIVAL Sexta passava de 180 s em 14 de 60 seeds; so o duelo (vidas iguais): 4 de 60.
+   * Ver reports/septower-r28-survival-sexta-6p-duel.md. shortcut: o nome survivalDuel7p fica; vale com 6 e 7 vagas.
+   */
   private startDuel(): void {
     const duel = this.difficulty.survivalDuel7p;
-    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length !== 7) return;
+    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length < 6) return;
     const alive = this.seats.filter((s) => !s.eliminated);
     if (alive.length !== 2) return;
     this.duel = true;

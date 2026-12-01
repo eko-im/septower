@@ -1,3 +1,4 @@
+// R28: o duelo vale tambem com 6 vagas (seats >= 6); ver survival-sexta-6p-duel.test.ts.
 // R26 (issue #33): SURVIVAL Sexta 18h com 7 vagas. Com 2 vidas (R25) a sessao (ep. 1-4) ainda passava de 180 s
 // em 10 de 80 seeds (sim playtest, main e1ca9d5); com 3 e 5 vagas, 0 de 80. A cauda era o duelo final (sobram 2
 // torres): mediana 8 s, ate 122 s. Aqui, quando sobram 2 torres, cada uma fica com no maximo 1 vida e a peca cai
@@ -28,7 +29,7 @@ describe('SURVIVAL Sexta 18h com 7 vagas: duelo final (R26)', () => {
             expect(m.fallSpeed(m.seats[0]!), `3 de pe ${mode}/${d}/${seats}p`).toBe(fall);
             m.forfeit(2);
           }
-          const duel = mode === 'SURVIVAL' && d === 'FRIDAY_18H' && seats === 7;
+          const duel = mode === 'SURVIVAL' && d === 'FRIDAY_18H' && seats >= 6;
           for (const s of [m.seats[0]!, m.seats[1]!]) {
             expect(s.lives, `vidas ${mode}/${d}/${seats}p`).toBe(duel ? 1 : lives);
             expect(m.fallSpeed(s), `queda ${mode}/${d}/${seats}p`).toBeCloseTo(duel ? fall * 1.5 : fall, 9);

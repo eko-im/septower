@@ -37,7 +37,7 @@ export interface Difficulty {
   survivalBridgeSeconds?: number;
   /** Vidas da SURVIVAL desta dificuldade com 7 vagas, por cima de modeLives e MODES.SURVIVAL.lives. */
   survivalLives7p?: number;
-  /** Duelo final da SURVIVAL desta dificuldade com 7 vagas (sobram 2 torres): vidas no maximo e queda mais rapida. */
+  /** Duelo final da SURVIVAL desta dificuldade com 6 ou 7 vagas (sobram 2 torres): vidas no maximo e queda mais rapida. */
   survivalDuel7p?: Readonly<{ lives?: number; fallSpeedMul?: number }>;
 }
 
