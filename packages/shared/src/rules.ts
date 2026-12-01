@@ -90,6 +90,7 @@ const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
 const SURVIVAL_6P_SEXTA_MODS = {
   pablo: { gridSnap: { tolerance: 0.1, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
   fernando: { layoutShift: 0 },
+  rafael: { rivalLasso: false },
 } as const;
 
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
