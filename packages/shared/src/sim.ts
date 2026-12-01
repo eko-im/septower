@@ -193,7 +193,9 @@ export class Match {
       ped,
     );
     const raceMods = character && this.config.mode === 'RACE' ? this.difficulty.raceCharacterMods?.[character] : undefined;
-    const mods = { ...resolveModifiers(character), ...raceMods };
+    const survival6p = character && this.config.mode === 'SURVIVAL' && this.config.seats.length === 6
+      ? this.difficulty.survivalCharacterMods6p?.[character] : undefined;
+    const mods = { ...resolveModifiers(character), ...raceMods, ...survival6p };
     // Mesma seed para todas as vagas: todos recebem a mesma sequencia de pecas.
     const bag = new PieceBag(new Rng(this.config.seed));
     const seat: SeatState = {
