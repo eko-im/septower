@@ -30,9 +30,11 @@ jobs:
         run: |
           set -u
           fail=""
-          body=$(curl -sS --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors "$BASE/healthz" || true)
+          # Uma linha so: corpo HTML de erro com quebra quebraria o GITHUB_OUTPUT.
+          body=$(curl -sS --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors "$BASE/healthz" 2>/dev/null | tr -d '\r\n' || true)
           [ "$body" = "ok" ] || fail="healthz devolveu '${body:0:80}'"
-          code=$(curl -sS -o /dev/null --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code}' "$BASE/" || echo 000)
+          code=$(curl -sS -o /dev/null --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code}' "$BASE/" 2>/dev/null || true)
+          code=${code:-000}
           [ "$code" = "401" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 401 do portao)"
           echo "fail=$fail" >> "$GITHUB_OUTPUT"
           if [ -n "$fail" ]; then echo "::error::$fail"; else echo "ok: healthz=ok raiz=401"; fi
@@ -41,10 +43,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FAIL: ${{ steps.probe.outputs.fail }}
+          PROBE: ${{ steps.probe.outcome }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -u
-          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=uptime&state=open&per_page=1" --jq '.[0].number // empty')
+          # Sonda que quebrou sem dizer por que conta como queda, nunca como "voltou".
+          if [ "$PROBE" != success ] && [ -z "$FAIL" ]; then FAIL="sonda terminou com $PROBE"; fi
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name=uptime -f color=d73a4a >/dev/null 2>&1 || true
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=uptime&state=open&per_page=50" \
+            --jq 'map(select(.pull_request == null))[0].number // empty')
           if [ -n "$FAIL" ]; then
             if [ -n "$open" ]; then
               gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Ainda fora: $FAIL ($RUN)" >/dev/null
