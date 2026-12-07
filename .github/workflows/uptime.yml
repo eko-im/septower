@@ -22,7 +22,8 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Pior caso das retentativas ~265 s; sobra tempo para o passo da issue rodar.
+    timeout-minutes: 10
     env:
       BASE: https://septower.fly.dev
     steps:
