@@ -1,0 +1,70 @@
+name: uptime
+
+# Monitor externo de producao (septower.fly.dev). Distingue "no ar com portao" de "fora":
+#  - /healthz precisa responder 200 "ok" (processo vivo; tolera partida a frio do auto_stop do Fly);
+#  - / precisa responder 401 (o proprio servidor atende; erro do proxy do Fly vem como 5xx).
+# Falhou: abre (ou comenta) uma issue com o rotulo `uptime`. Voltou: comenta e fecha.
+# /** [decision] a cada 2 h, so na main · @context repo privado, minutos de Actions contam
+#  · @reason ~360 min/mes cabem na franquia; para mais rapido, troque o cron · @impact queda vista em ate 2 h */
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    # Pior caso das retentativas ~265 s; sobra tempo para o passo da issue rodar.
+    timeout-minutes: 10
+    env:
+      BASE: https://septower.fly.dev
+    steps:
+      - id: probe
+        run: |
+          set -u
+          fail=""
+          # Corpo em arquivo: com -o o curl zera a saida a cada retentativa (num pipe, os corpos se somam).
+          hz=$(mktemp)
+          hcode=$(curl -sS -o "$hz" --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors -w '%{http_code}' "$BASE/healthz" 2>/dev/null || true)
+          # Uma linha so: corpo HTML de erro com quebra quebraria o GITHUB_OUTPUT.
+          body=$(head -c 200 "$hz" | tr -d '\r\n')
+          [ "${hcode:-000}" = 200 ] && [ "$body" = "ok" ] || fail="healthz HTTP ${hcode:-000} '${body:0:80}'"
+          code=$(curl -sS -o /dev/null --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code}' "$BASE/" 2>/dev/null || true)
+          code=${code:-000}
+          [ "$code" = "401" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 401 do portao)"
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+          if [ -n "$fail" ]; then echo "::error::$fail"; else echo "ok: healthz=ok raiz=401"; fi
+      - name: issue de queda
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAIL: ${{ steps.probe.outputs.fail }}
+          PROBE: ${{ steps.probe.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -u
+          # Sonda que quebrou sem dizer por que conta como queda, nunca como "voltou".
+          if [ "$PROBE" != success ] && [ -z "$FAIL" ]; then FAIL="sonda terminou com $PROBE"; fi
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name=uptime -f color=d73a4a >/dev/null 2>&1 || true
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=uptime&state=open&per_page=50" \
+            --jq 'map(select(.pull_request == null))[0].number // empty')
+          if [ -n "$FAIL" ]; then
+            if [ -n "$open" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Ainda fora: $FAIL ($RUN)" >/dev/null
+            else
+              gh api "repos/$GITHUB_REPOSITORY/issues" -f title="uptime: septower.fly.dev fora do ar" \
+                -f body="Monitor: $FAIL ($RUN)" -f 'labels[]=uptime' >/dev/null
+            fi
+            exit 1
+          elif [ -n "$open" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Voltou: healthz=ok, raiz=401 ($RUN)" >/dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f state=closed >/dev/null
+          fi
