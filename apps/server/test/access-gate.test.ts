@@ -50,7 +50,7 @@ describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
       expect(r.status, p).toBe(401);
       expect(r.body).not.toMatch(/Emilson|Fernando/);
       // Quem chega sem chave precisa ler que o site responde, nao que caiu.
-      if (r.headers['content-type']?.toString().startsWith('text/html')) expect(r.body, p).toMatch(/está no ar/);
+      expect(r.body, p).toMatch(/está no ar/);
       expect(r.headers['x-robots-tag']).toBe('noindex, nofollow');
     }
     expect((await get(s.port, '/arena/?k=errada')).status).toBe(401);
