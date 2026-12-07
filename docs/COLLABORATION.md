@@ -92,14 +92,14 @@ do comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
 
 Sem bots, CI ou ferramentas novas. Tudo aqui usa issue, PR, branch,
 `gh pr checks` e o barramento AI-WAN, que já existem. O código do
-barramento vive em `ekson73/eko-engram` (`bus/`); mudança nele é PR lá, não
+barramento vive em `eko-im/eko-engram` (`bus/`); mudança nele é PR lá, não
 aqui.
 
 ## 10. Barramento
 
 O barramento AI-WAN é uma caixa de correio MCP (HTTP) só na tailnet. Ele
 atesta o remetente pelo token de cada harness e dá lease com dono único por
-chave. Spec: `bus/SPEC.md` §17 em `ekson73/eko-engram`.
+chave. Spec: `bus/SPEC.md` §17 em `eko-im/eko-engram`.
 
 **Para que serve aqui.** CLAIM, renovação, YIELD (handoff), DONE, ACK e
 perguntas (ASK/RESULT) entre harnesses vão pelo barramento. #33 continua
