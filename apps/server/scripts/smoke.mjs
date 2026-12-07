@@ -1,5 +1,7 @@
 // Fumaca de producao: /healthz 200, WebSocket /ws cria sala, entra 1 controle, inicia e recebe snapshot.
 // Uso: node apps/server/scripts/smoke.mjs http://127.0.0.1:8080  (ou https://app.fly.dev)
+// Com portao de chave (SEPTOWER_ACCESS_KEY no servidor), passe a mesma chave em SMOKE_ACCESS_KEY:
+// o /ws sem o cookie responde 401.
 import WebSocket from 'ws';
 
 const base = (process.argv[2] ?? 'http://127.0.0.1:8080').replace(/\/+$/, '');
@@ -12,7 +14,9 @@ if (h.status !== 200) fail(`healthz status ${h.status}`);
 console.log('healthz 200');
 
 const wsUrl = `${base.replace(/^http/, 'ws')}/ws`;
-const open = (url) => new Promise((ok, ko) => { const w = new WebSocket(url); w.once('open', () => ok(w)); w.once('error', ko); });
+const key = process.env.SMOKE_ACCESS_KEY;
+const wsOpts = key ? { headers: { cookie: `septower_k=${encodeURIComponent(key)}` } } : {};
+const open = (url) => new Promise((ok, ko) => { const w = new WebSocket(url, wsOpts); w.once('open', () => ok(w)); w.once('error', ko); });
 const arena = await open(wsUrl).catch((e) => fail(`ws: ${e.message}`));
 const phone = await open(wsUrl).catch((e) => fail(`ws (controle): ${e.message}`));
 const send = (w, m) => w.send(JSON.stringify(m));
