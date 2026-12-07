@@ -25,7 +25,9 @@ arena.on('message', (d) => {
   const m = JSON.parse(d.toString());
   if (m.t === 'room' && m.state.phase === 'lobby' && !phone.joined) {
     phone.joined = true;
-    console.log(`sala ${m.state.code} joinUrl ${m.state.joinUrl ?? ''}`.trim());
+    // O joinUrl leva a chave (?k=) quando o portao esta ligado: nunca no log.
+    const join = (m.state.joinUrl ?? '').replace(/([?&]k=)[^&#]*/g, '$1<redacted>');
+    console.log(`sala ${m.state.code} joinUrl ${join}`.trim());
     send(phone, { t: 'join', room: m.state.code, name: 'smoke' });
   }
   if (m.t === 'room' && m.state.seats?.[0]?.ready && !arena.started) { arena.started = true; send(arena, { t: 'start' }); }

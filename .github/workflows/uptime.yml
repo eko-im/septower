@@ -31,9 +31,12 @@ jobs:
         run: |
           set -u
           fail=""
+          # Corpo em arquivo: com -o o curl zera a saida a cada retentativa (num pipe, os corpos se somam).
+          hz=$(mktemp)
+          hcode=$(curl -sS -o "$hz" --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors -w '%{http_code}' "$BASE/healthz" 2>/dev/null || true)
           # Uma linha so: corpo HTML de erro com quebra quebraria o GITHUB_OUTPUT.
-          body=$(curl -sS --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors "$BASE/healthz" 2>/dev/null | tr -d '\r\n' || true)
-          [ "$body" = "ok" ] || fail="healthz devolveu '${body:0:80}'"
+          body=$(head -c 200 "$hz" | tr -d '\r\n')
+          [ "${hcode:-000}" = 200 ] && [ "$body" = "ok" ] || fail="healthz HTTP ${hcode:-000} '${body:0:80}'"
           code=$(curl -sS -o /dev/null --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code}' "$BASE/" 2>/dev/null || true)
           code=${code:-000}
           [ "$code" = "401" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 401 do portao)"
