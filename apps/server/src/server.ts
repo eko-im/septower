@@ -156,8 +156,16 @@ export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 
 export const ACCESS_COOKIE = 'septower_k';
 const ACCESS_MAX_AGE = 30 * 24 * 3600;
-/** Pagina neutra para quem chega sem a chave: nenhum nome, papel ou traco do time. */
-const DENIED_HTML = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Acesso restrito</title><p>Acesso restrito. Use o link ou o QR da sala.</p>\n';
+/**
+ * Pagina neutra para quem chega sem a chave: nenhum nome, papel ou traco do time.
+ * Diz que o site esta no ar: "Acesso restrito" sozinho foi lido como queda (2026-12-07).
+ */
+// /** [decision] texto explica que o servico responde e como entrar · @context relato de "site fora" com /healthz ok e raiz em 401
+//  · @reason a pagina so dizia "Acesso restrito", lida como queda · @impact segue 401, sem nomes; so o texto muda */
+const DENIED_HTML = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
+  + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title>'
+  + '<p>O site está no ar, mas só abre com o link de convite.</p>'
+  + '<p>Abra o link ou escaneie o QR da sala. Se já entrou antes neste aparelho, abra o link original de novo.</p>\n';
 
 const keyHash = (s: string) => createHash('sha256').update(s).digest();
 function sameKey(given: string | null | undefined, want: Buffer): boolean {
