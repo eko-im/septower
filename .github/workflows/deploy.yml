@@ -2,9 +2,20 @@ name: deploy
 
 # image: constroi a imagem de producao e roda a fumaca (/healthz + /ws ate um snapshot).
 # fly: na main, publica no Fly.io (gru, 1 maquina). Sem o secret FLY_API_TOKEN, pula sem falhar.
+# Push que so mexe em docs, testes, tools ou .github nao publica (paths-ignore abaixo); para publicar mesmo assim, workflow_dispatch.
 on:
   push:
     branches: [main]
+    # /** [decision] so publica quando muda o que entra na imagem
+    #  · @context todo push na main publicava (36 deploys em 24 h, #77) e um merge so de docs reiniciava a maquina e derrubava as salas
+    #  · @reason docs, testes, tools e workflows nao chegam a imagem final (.dockerignore tira docs, tests e .github; tools nao e workspace nem e importado; o runtime so copia dist); paths-ignore so pula quando TODOS os arquivos do push casam, entao qualquer arquivo novo ou fora da lista continua publicando
+    #  · @impact merges so de docs/CI nao publicam nem derrubam salas; mudanca so no deploy.yml tambem nao publica (use workflow_dispatch) */
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'tests/**'
+      - 'tools/**'
+      - '.github/**'
   pull_request:
     paths:
       - Dockerfile
