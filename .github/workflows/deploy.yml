@@ -8,7 +8,7 @@ on:
     branches: [main]
     # /** [decision] so publica quando muda o que entra na imagem
     #  · @context todo push na main publicava (36 deploys em 24 h, #77) e um merge so de docs reiniciava a maquina e derrubava as salas
-    #  · @reason docs, testes, tools e workflows nao entram na imagem (.dockerignore, Dockerfile); paths-ignore so pula quando TODOS os arquivos do push casam, entao qualquer arquivo novo ou fora da lista continua publicando
+    #  · @reason docs, testes, tools e workflows nao chegam a imagem final (.dockerignore tira docs, tests e .github; tools nao e workspace nem e importado; o runtime so copia dist); paths-ignore so pula quando TODOS os arquivos do push casam, entao qualquer arquivo novo ou fora da lista continua publicando
     #  · @impact merges so de docs/CI nao publicam nem derrubam salas; mudanca so no deploy.yml tambem nao publica (use workflow_dispatch) */
     paths-ignore:
       - 'docs/**'
