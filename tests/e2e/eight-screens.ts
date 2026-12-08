@@ -35,6 +35,8 @@ const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 360_000);
 const TICK_HZ = 120;
 /** Queda acima disto so com SOLTAR (hardDropSpeed 30 m/s; a mais rapida sem ele: 2 x 1,15 x 1,25 x 3 soft = 8,6). */
 const HARD_MIN_MS = 15;
+/** Peca "nova" para a prova do SOLTAR: mais de 3 m acima da torre (nasce a spawnClearance = 6 m). A 30 m/s sao ~12 ticks de queda. */
+const FRESH_M = 3;
 // Quem lanca o que: Rogerio light (linha-guia na propria torre), Nelcael dark (CORS no alvo).
 const LIGHT: CharacterId = 'rogerio';
 const DARK: CharacterId = 'nelcael';
@@ -405,13 +407,25 @@ try {
       } else {
         // Os lançadores continuam conquistando a carga por pousos; o antigo holdBack os parava
         // já a 6 m. Depois da prova de magia, todos voltam a disputar a meta real no ritmo normal.
-        if (!needsCharge) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
+        // A primeira soltura sai sem o ritmo de 2 s: e ela que prova o SOLTAR deste celular (#64).
+        if (!needsCharge && drops > 0) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
         if (over()) break;
         const mv = moves[drops % moves.length]!;
         if (drops % 2 === 1 && !(await press('#pad-act button[data-action="rotZn"]'))) break;
         let moved = true;
         for (let k = 0; k < Math.abs(mv) && moved; k++) moved = await press(`#pad-move button[data-action="${mv < 0 ? 'left' : 'right'}"]`);
         if (!moved) break;
+      }
+      if (drops === 0) {
+        // Prova do SOLTAR (fastestActive): a primeira soltura vai numa peca que a arena ja mostra alta, longe
+        // da torre. Antes, com 240 ticks de espera, a peca ja vinha baixa ou ja tinha pousado sozinha, e em
+        // partida de 24 s a Lauma nunca foi vista a mais de 1,6 m/s (c71cd72, c6d4961).
+        await until(arena, `peca nova de ${p.name}`, () => {
+          const s = lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === me);
+          const b = activeBody(s);
+          return over() || (!!b && !!s && b.pos.y - s.height > FRESH_M);
+        }, WAIT_MS).catch((e) => { if (!over()) throw e; });
+        if (over()) break;
       }
       const mark = arena.msgs.length;
       if (!(await press('#pad-act button[data-action="hard"]'))) break;
