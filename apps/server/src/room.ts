@@ -91,6 +91,8 @@ export class Room {
   phase: Phase = 'lobby';
   config: RoomConfig = { ...DEFAULT_ROOM_CONFIG };
   host: Peer | null = null;
+  /** A primeira arena (a do `create`) e o unico host da sala; ninguem herda o papel (#78). */
+  private hostTaken = false;
   readonly arenas = new Set<Peer>();
   readonly seats: (Seat | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   match: Match | null = null;
@@ -154,7 +156,8 @@ export class Room {
 
   addArena(peer: Peer): void {
     this.arenas.add(peer);
-    this.host ??= peer;
+    // #78: `watch` com codigo adivinhado nunca vira host, nem com a TV fora. So a conexao do create e host.
+    if (!this.hostTaken) { this.host = peer; this.hostTaken = true; }
     peer.send({ t: 'role', role: this.host === peer ? 'host' : 'spectator' });
     peer.send({ t: 'room', state: this.state() });
     this.replayResults(peer);
@@ -193,10 +196,7 @@ export class Room {
   /** Socket caiu: arena sai; vaga humana fica guardada para o resume. */
   drop(peer: Peer): void {
     if (this.arenas.delete(peer)) {
-      if (this.host === peer) {
-        this.host = this.arenas.values().next().value ?? null;
-        this.host?.send({ t: 'role', role: 'host' });
-      }
+      if (this.host === peer) this.host = null; // #78: sem heranca; a sala segue, sem host
       return;
     }
     const seat = this.bySeatPeer.get(peer);

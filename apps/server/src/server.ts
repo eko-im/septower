@@ -37,6 +37,13 @@ export interface ServerOptions {
   maxRooms?: number;
   /** Teto de salas vivas criadas pelo mesmo IP (CA-02): 8 abas de uma pessoa nao travam o servidor. */
   maxRoomsPerIp?: number;
+  /** #78: `watch`/`join` com sala inexistente que um socket pode errar antes de ser fechado (4029). */
+  guessFailsPerSocket?: number;
+  /** #78: erros de `watch`/`join` por IP na janela antes do bloqueio; o bloqueio dobra a cada reincidencia. */
+  guessFailsPerIp?: number;
+  guessWindowMs?: number;
+  /** #78: sockets abertos ao mesmo tempo por IP (o escritorio inteiro sai num IP so: folga grande). */
+  maxSocketsPerIp?: number;
   /**
    * Cabecalho com o IP do cliente, posto pelo proxy (ex. fly-client-ip). So use atras de um proxy
    * que sobrescreve o cabecalho: direto na internet ele e falsificavel. Sem isto: IP do socket.
@@ -238,6 +245,8 @@ interface Conn {
   ip: string;
   tokens: number;
   last: number;
+  /** #78: watch/join com sala inexistente neste socket. */
+  guessFails: number;
 }
 
 export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
@@ -247,6 +256,10 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   await initPhysics();
   const maxRooms = o.maxRooms ?? 8;
   const maxRoomsPerIp = o.maxRoomsPerIp ?? 2;
+  const guessFailsPerSocket = o.guessFailsPerSocket ?? 5;
+  const guessFailsPerIp = o.guessFailsPerIp ?? 10;
+  const guessWindowMs = o.guessWindowMs ?? 60_000;
+  const maxSocketsPerIp = o.maxSocketsPerIp ?? 64;
   const roomIdleMs = o.roomIdleMs ?? 10 * 60_000;
   const burst = o.rateBurst ?? 60;
   const perSec = o.ratePerSec ?? 40;
@@ -259,6 +272,27 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const seatTokens = new Map<string, { room: Room; seat: number }>();
   const scheduler = new TickScheduler();
   const dropped = { bad: 0, rate: 0 };
+  // #78: codigo de 4 letras se acha por forca bruta (1.801 palpites/s medidos com 50 sockets). Erros de
+  // watch/join contam por IP; passou do teto, o IP fica bloqueado (1 janela, depois 2, 4... ate 1 h) e
+  // todo watch/join dele responde no_room sem olhar a sala, para o palpite nao dar informacao.
+  const guesses = new Map<string, { fails: number; since: number; until: number; strikes: number }>();
+  const socketsPerIp = new Map<string, number>();
+  const guessLocked = (ip: string) => { const g = guesses.get(ip); return !!g && Date.now() < g.until; };
+  function guessFailed(ip: string): void {
+    const now = Date.now();
+    let g = guesses.get(ip);
+    if (!g || now - g.since >= guessWindowMs) {
+      // Janela limpa depois do bloqueio: a reincidencia some so apos uma janela inteira sem bloqueio.
+      const strikes = g && now - Math.max(g.until, g.since) < guessWindowMs * 2 ? g.strikes : 0;
+      g = { fails: 0, since: now, until: g?.until ?? 0, strikes };
+      guesses.set(ip, g);
+    }
+    if (++g.fails < guessFailsPerIp) return;
+    g.until = now + Math.min(3600_000, guessWindowMs * 2 ** g.strikes);
+    g.strikes++;
+    g.fails = 0;
+    g.since = now;
+  }
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
   const accessKeyRaw = o.accessKey || undefined;
   const accessKey = accessKeyRaw ? keyHash(accessKeyRaw) : null;
@@ -386,7 +420,12 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req), full ? null : new Set(tokens), google ? req : null));
+    const ip = clientIp(req);
+    if ((socketsPerIp.get(ip) ?? 0) >= maxSocketsPerIp) {
+      socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, ip, full ? null : new Set(tokens), google ? req : null));
   });
 
   function closeRoom(code: string): boolean {
@@ -450,9 +489,14 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       sendRaw: (d: string) => { if (ws.readyState === ws.OPEN) ws.send(d); },
       close: (code, reason) => ws.close(code, reason),
     };
-    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock(), scope, req, revoked: false };
+    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock(), scope, req, revoked: false, guessFails: 0 };
     conns.set(ws, conn);
-    ws.on('close', () => conns.delete(ws));
+    socketsPerIp.set(ip, (socketsPerIp.get(ip) ?? 0) + 1);
+    ws.on('close', () => {
+      conns.delete(ws);
+      const n = (socketsPerIp.get(ip) ?? 1) - 1;
+      if (n > 0) socketsPerIp.set(ip, n); else socketsPerIp.delete(ip);
+    });
     ws.on('message', (data, isBinary) => {
       if (conn.revoked) return;
       const now = clock();
@@ -462,8 +506,13 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       conn.tokens--;
       const msg = isBinary ? null : parseClientMsg(data.toString());
       if (!msg) { dropped.bad++; peer.send({ t: 'error', code: 'bad_message' }); return; }
-      const err = route(conn, msg);
+      const guess = msg.t === 'watch' || msg.t === 'join';
+      const err = guess && !conn.room && guessLocked(conn.ip) ? 'no_room' : route(conn, msg);
       if (err) peer.send({ t: 'error', code: err });
+      if (err === 'no_room' && guess) {
+        guessFailed(conn.ip);
+        if (++conn.guessFails >= guessFailsPerSocket) { conn.revoked = true; ws.close(4029, 'too many guesses'); }
+      }
     });
     ws.on('close', () => conn.room?.drop(peer));
     ws.on('error', () => ws.terminate());
@@ -550,6 +599,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
 
   const sweep = setInterval(() => {
     const now = Date.now();
+    for (const [ip, g] of guesses) if (now >= g.until && now - g.since >= guessWindowMs * 2) guesses.delete(ip);
     if (google) for (const [ws, c] of conns) if (!c.revoked && !stillAllowed(c)) revoke(ws);
     for (const [code, room] of rooms) {
       // CA-02: no lobby so celular conta; a TV aberta sozinha nao segura a sala para sempre.
