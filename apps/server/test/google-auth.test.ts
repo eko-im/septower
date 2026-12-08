@@ -66,7 +66,7 @@ const setCookies = (r: Res) => (r.headers['set-cookie'] as string[] | undefined)
 
 /** Comeca o login e devolve state, nonce e o cookie de estado, como o navegador guardaria. */
 async function start(port: number, next = '/play/?room=ABCD') {
-  const r = await get(port, `/auth/google?next=${encodeURIComponent(next)}`);
+  const r = await get(port, `/auth/google?next=${encodeURIComponent(next)}`, { host: 'sala.example' });
   expect(r.status).toBe(302);
   const loc = new URL(String(r.headers.location));
   const stateCookie = setCookies(r)[0]!.split(';')[0]!;
@@ -176,17 +176,26 @@ describe('entrar com Google', () => {
     expect((await get(down.port, `/auth/google/callback?code=abc&state=${b.state}`, { cookie: b.stateCookie })).status).toBe(502);
   });
 
-  it('usuario cancelou no Google (sem code): 403', async () => {
+  it('usuario cancelou no Google (sem code): 403, e tentar de novo leva de volta a sala', async () => {
     const s = await boot();
     const { state, stateCookie } = await start(s.port);
     const r = await get(s.port, `/auth/google/callback?error=access_denied&state=${state}`, { cookie: stateCookie });
     expect(r.status).toBe(403);
+    expect(r.body).toContain('/auth/google?next=%2Fplay%2F%3Froom%3DABCD');
+  });
+
+  it('login comecado fora do host de PUBLIC_URL vai para ele antes do Google', async () => {
+    const s = await boot();
+    const r = await get(s.port, '/auth/google?next=%2Fplay%2F%3Froom%3DABCD');
+    expect(r.status).toBe(302);
+    expect(r.headers.location).toBe('https://sala.example/auth/google?next=%2Fplay%2F%3Froom%3DABCD');
+    expect(setCookies(r)).toEqual([]);
   });
 
   it('atras de HTTPS os dois cookies saem Secure; HEAD nao gasta o codigo', async () => {
     const s = await boot();
     const https = { 'x-forwarded-proto': 'https' };
-    const r0 = await get(s.port, '/auth/google', https);
+    const r0 = await get(s.port, '/auth/google', { ...https, host: 'sala.example' });
     expect(setCookies(r0)[0]).toMatch(/; Secure/);
     const loc = new URL(String(r0.headers.location));
     const stateCookie = setCookies(r0)[0]!.split(';')[0]!;

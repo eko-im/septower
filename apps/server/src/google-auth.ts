@@ -69,9 +69,9 @@ function stateCookie(value: string, maxAge: number, secure: string): string {
 }
 
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const FAIL_HTML = (msg: string) => '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
+const FAIL_HTML = (msg: string, next: string) => '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title>'
-  + `<p>${escHtml(msg)}</p><p><a href="${GOOGLE_START}">Tentar de novo</a> ou abra o link de convite.</p>\n`;
+  + `<p>${escHtml(msg)}</p><p><a href="${GOOGLE_START}?next=${encodeURIComponent(next)}">Tentar de novo</a> ou abra o link de convite.</p>\n`;
 
 /**
  * Atende /auth/google e /auth/google/callback. Devolve false se o caminho nao e dele.
@@ -81,14 +81,15 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
   const domains = o.domains.map((d) => d.trim().toLowerCase()).filter(Boolean);
   if (domains.length === 0) throw new Error('login Google sem dominio permitido (SEPTOWER_GOOGLE_DOMAINS)');
   const redirectUri = `${base}${GOOGLE_CALLBACK}`;
+  const baseHost = new URL(base).host;
   const authUrl = o.authUrl ?? 'https://accounts.google.com/o/oauth2/v2/auth';
   const tokenUrl = o.tokenUrl ?? 'https://oauth2.googleapis.com/token';
 
-  function fail(res: ServerResponse, status: number, msg: string, secure: string): void {
+  function fail(res: ServerResponse, status: number, msg: string, secure: string, next = '/'): void {
     res.writeHead(status, {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
       'set-cookie': stateCookie('', 0, secure),
-    }).end(FAIL_HTML(msg));
+    }).end(FAIL_HTML(msg, next));
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string, params: URLSearchParams): Promise<boolean> {
@@ -97,6 +98,11 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
     if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }).end(); return true; }
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     if (path === GOOGLE_START) {
+      // O cookie de estado so volta no callback se o login comecar no mesmo host de PUBLIC_URL (localhost, IP da LAN).
+      if (req.headers.host !== baseHost) {
+        res.writeHead(302, { location: `${base}${GOOGLE_START}?next=${encodeURIComponent(safeNext(params.get('next')))}`, 'cache-control': 'no-store' }).end();
+        return true;
+      }
       const state = randomBytes(18).toString('base64url');
       const nonce = randomBytes(18).toString('base64url');
       const next = Buffer.from(safeNext(params.get('next'))).toString('base64url');
@@ -116,13 +122,14 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
     // state, nonce e next vao em base64url (sem '.'), entao '.' separa os tres sem ambiguidade.
     const saved = cookie(req, STATE_COOKIE)?.split('.') ?? [];
     const [state, nonce, nextB64] = saved;
+    const next = safeNext(Buffer.from(nextB64 ?? '', 'base64url').toString('utf8'));
     const code = params.get('code');
     if (saved.length !== 3 || !state || !nonce || !sameText(params.get('state') ?? '', state)) {
       fail(res, 400, 'O login expirou ou veio de outra aba.', secure);
       return true;
     }
     if (!code) {
-      fail(res, 403, 'Login com Google cancelado.', secure);
+      fail(res, 403, 'Login com Google cancelado.', secure, next);
       return true;
     }
     let claims: Record<string, unknown> | null = null;
@@ -141,17 +148,16 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
       claims = null;
     }
     if (!claims) {
-      fail(res, 502, 'Não consegui confirmar o login com o Google.', secure);
+      fail(res, 502, 'Não consegui confirmar o login com o Google.', secure, next);
       return true;
     }
     const v = checkClaims(claims, { clientId: o.clientId, nonce, domains, nowSec: Math.floor(Date.now() / 1000) });
     if (!v.ok) {
       console.log(`septower: login Google recusado (${v.why})`);
-      fail(res, 403, 'Esta conta Google não tem acesso. Use a conta do trabalho ou o link de convite.', secure);
+      fail(res, 403, 'Esta conta Google não tem acesso. Use a conta do trabalho ou o link de convite.', secure, next);
       return true;
     }
     console.log(`septower: login Google ok ${v.email}`);
-    const next = safeNext(Buffer.from(nextB64 ?? '', 'base64url').toString('utf8'));
     res.writeHead(302, {
       'set-cookie': [grant(secure), stateCookie('', 0, secure)],
       location: next,
