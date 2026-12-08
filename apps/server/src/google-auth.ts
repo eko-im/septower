@@ -214,9 +214,9 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
     if (req.method !== want) { res.writeHead(405, { allow: want }).end(); return true; }
     if (path === GOOGLE_LOGOUT) {
       const form = await readForm(req);
-      const s = session(req);
-      if (!s || form === null || !csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return true; }
-      audit('logout', { email: s.email });
+      // Sessao vencida tambem sai: o token anti-CSRF e preso ao cookie, nao a validade dele.
+      if (!cookie(req, sessionName) || form === null || !csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return true; }
+      audit('logout', { email: session(req)?.email ?? null });
       // Sai de tudo: sessao e chave do link. Roubo de sessao: trocar SEPTOWER_SESSION_SECRET derruba todas.
       res.writeHead(302, {
         'set-cookie': [`${sessionName}=; ${cookieAttrs('/', 0, secure)}`, `${accessCookieName}=; ${cookieAttrs('/', 0, secure)}`],

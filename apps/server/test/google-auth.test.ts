@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { checkClaims, safeNext, SESSION_COOKIE, type GoogleAuthOptions } from '../src/google-auth.js';
-import { ACCESS_COOKIE, startServer, type SeptowerServer, type ServerOptions } from '../src/server.js';
+import { ACCESS_COOKIE, JOIN_COOKIE, startServer, type SeptowerServer, type ServerOptions } from '../src/server.js';
 
 const KEY = 'chave-de-teste-123';
 const CLIENT = 'cliente-teste.apps.googleusercontent.com';
@@ -413,6 +413,62 @@ describe('/admin/', () => {
     const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
     await new Promise<void>((ok) => ws.on('open', () => ok()));
     expect(await new Promise<number>((ok) => ws.on('close', (c) => ok(c)))).toBe(4003);
+  });
+
+  it('QR da sala leva convite so daquela sala, nunca a chave; convite morre com a sala', async () => {
+    const s = await boot();
+    const sess = cookieNamed(await login(s.port), SESSION_COOKIE)!;
+    const arena = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
+    const msgs: Array<Record<string, any>> = [];
+    arena.on('message', (d) => msgs.push(JSON.parse(d.toString())));
+    await new Promise<void>((ok) => arena.on('open', () => ok()));
+    arena.send(JSON.stringify({ t: 'create' }));
+    for (let i = 0; i < 50 && !msgs.some((m) => m.t === 'room'); i++) await new Promise((ok) => setTimeout(ok, 20));
+    const state = msgs.find((m) => m.t === 'room')!.state;
+    const join = new URL(state.joinUrl);
+    expect(state.joinUrl).not.toContain(KEY);
+    const jt = join.searchParams.get('j')!;
+    expect(jt).toMatch(/^[\w-]{24}$/);
+    // Celular sem nada: o convite vira cookie e abre so o controle.
+    const r = await get(s.port, `/play/?j=${jt}&room=${state.code}`);
+    expect(r.status).toBe(302);
+    expect(r.headers.location).toBe(`/play/?room=${state.code}`);
+    const jc = cookieNamed(r, JOIN_COOKIE)!;
+    expect((await get(s.port, `/play/?room=${state.code}`, { cookie: jc })).status).toBe(200);
+    expect((await get(s.port, '/arena/', { cookie: jc })).status).toBe(401);
+    // No ws: so a propria sala; nao cria sala.
+    const phone = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: jc } });
+    const got: Array<Record<string, any>> = [];
+    phone.on('message', (d) => got.push(JSON.parse(d.toString())));
+    await new Promise<void>((ok) => phone.on('open', () => ok()));
+    phone.send(JSON.stringify({ t: 'create' }));
+    phone.send(JSON.stringify({ t: 'watch', room: 'ZZZZ' }));
+    phone.send(JSON.stringify({ t: 'join', room: state.code, name: 'Ana' }));
+    for (let i = 0; i < 50 && !got.some((m) => m.t === 'seat'); i++) await new Promise((ok) => setTimeout(ok, 20));
+    expect(got.filter((m) => m.t === 'error').map((m) => m.code)).toEqual(['no_room', 'no_room']);
+    expect(got.some((m) => m.t === 'seat')).toBe(true);
+    // Admin fecha a sala: o convite deixa de abrir o controle.
+    const admin = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
+    const page = await get(s.port, '/admin/', { cookie: admin });
+    const csrf = /name="csrf" value="([^"]+)"/.exec(page.body)![1]!;
+    const closed = await http(s.port, `/admin/rooms/${state.code}/close`, { cookie: admin, 'content-type': 'application/x-www-form-urlencoded' }, 'POST', `csrf=${csrf}&confirm=yes`);
+    expect(closed.status).toBe(303);
+    expect((await get(s.port, '/play/', { cookie: jc })).status).toBe(401);
+    expect(await wsTry(s.port, jc)).toBe(401);
+    arena.terminate();
+    phone.terminate();
+  });
+
+  it('sair funciona com a sessao ja vencida', async () => {
+    const s = await boot({ google: googleOpts({ sessionMaxAgeSec: 1 }) });
+    const sess = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
+    const csrf = /name="csrf" value="([^"]+)"/.exec((await get(s.port, '/admin/', { cookie: sess })).body)![1]!;
+    await new Promise((ok) => setTimeout(ok, 1100));
+    expect((await get(s.port, '/admin/', { cookie: sess })).status).toBe(302);
+    const form = { cookie: sess, 'content-type': 'application/x-www-form-urlencoded' };
+    const out = await http(s.port, '/auth/logout', form, 'POST', `csrf=${csrf}`);
+    expect(out.status).toBe(302);
+    expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE]);
   });
 
   it('membro do dominio nao fecha sala', async () => {
