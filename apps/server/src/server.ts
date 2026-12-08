@@ -10,6 +10,8 @@ import {
   initPhysics, parseClientMsg, PHYSICS, MAX_MESSAGE_BYTES, ROOM_CODE_LENGTH, ROOM_CODE_LETTERS,
   type ClientMsg, type ServerMsg,
 } from '@septower/shared';
+import { adminHtml } from './admin.js';
+import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_START, PAGE_HEADERS, readForm, type GoogleAuthOptions } from './google-auth.js';
 import { Room, type Peer } from './room.js';
 
 export interface ServerOptions {
@@ -42,6 +44,8 @@ export interface ServerOptions {
   clientIpHeader?: string;
   /** Chave do time: paginas e /ws exigem ?k= ou o cookie. Sem ela o site fica aberto (dev, CI). */
   accessKey?: string;
+  /** Entrar com Google (dominios Workspace e admins) e pagina /admin/; exige accessKey e publicUrl. */
+  google?: GoogleAuthOptions;
   /**
    * So o playtest simulado: sem loop de parede; o tempo do jogo so anda por `step()`.
    * Mesma seed + mesmos comandos = mesma partida (#91). Jogo real nunca liga isto.
@@ -155,6 +159,8 @@ const MIME: Record<string, string> = {
 export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 
 export const ACCESS_COOKIE = 'septower_k';
+/** Convite de uma sala so (login Google ligado). */
+export const JOIN_COOKIE = 'septower_j';
 const ACCESS_MAX_AGE = 30 * 24 * 3600;
 /**
  * Pagina neutra para quem chega sem a chave: nenhum nome, papel ou traco do time.
@@ -162,10 +168,13 @@ const ACCESS_MAX_AGE = 30 * 24 * 3600;
  */
 // /** [decision] texto explica que o servico responde e como entrar · @context relato de "site fora" com /healthz ok e raiz em 401
 //  · @reason a pagina so dizia "Acesso restrito", lida como queda · @impact segue 401, sem nomes; so o texto muda */
-const DENIED_HTML = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
+const DENIED_HTML = (googleNext?: string) => '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title>'
   + '<p>O site está no ar, mas só abre com o link de convite.</p>'
-  + '<p>Abra o link ou escaneie o QR da sala. Se já entrou antes neste aparelho, abra o link original de novo.</p>\n';
+  + '<p>Abra o link ou escaneie o QR da sala. Se já entrou antes neste aparelho, abra o link original de novo.</p>'
+  // Sem nome de dominio na pagina: ela segue sem traco do time; quem decide quem entra e o servidor.
+  + (googleNext === undefined ? '' : `<p><a href="${GOOGLE_START}?next=${encodeURIComponent(googleNext)}">Entrar com Google</a> (conta do trabalho)</p>`)
+  + '\n';
 
 const keyHash = (s: string) => createHash('sha256').update(s).digest();
 function sameKey(given: string | null | undefined, want: Buffer): boolean {
@@ -217,6 +226,12 @@ function serveStatic(root: string, rel: string, res: ServerResponse): void {
 }
 
 interface Conn {
+  /** Convites de sala (?j=) que este socket tem; null = acesso pleno (chave ou sessao). Com convite: so entra ou retoma nessas salas. */
+  scope: Set<string> | null;
+  /** Pedido do upgrade, para reconferir o acesso na varredura. */
+  req: IncomingMessage | null;
+  /** Acesso revogado pela varredura: nenhuma mensagem e atendida ate o socket fechar. */
+  revoked: boolean;
   ws: WebSocket;
   peer: Peer;
   room: Room | null;
@@ -247,6 +262,23 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
   const accessKeyRaw = o.accessKey || undefined;
   const accessKey = accessKeyRaw ? keyHash(accessKeyRaw) : null;
+  const accessCookie = (secure: string) =>
+    `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`;
+  if (o.google && (!accessKey || !publicBase)) throw new Error('login Google exige accessKey e publicUrl');
+  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase, [ACCESS_COOKIE, JOIN_COOKIE]) : null;
+  /** Chave do link ou sessao Google valida: os dois abrem as paginas e o /ws. */
+  const allowed = (req: IncomingMessage) => !accessKey || sameKey(cookieValue(req, ACCESS_COOKIE), accessKey) || !!google?.session(req);
+  // Convite por sala: com login Google ligado o QR leva um token so daquela sala, nunca a chave global.
+  // /** [decision] QR com token por sala quando o login Google esta ligado
+  //  · @context revisores (Codex P1, Devin): o QR levava a chave global a quem entrou so pelo Google, e ela vale 30 dias
+  //  · @reason tirar o dominio ou vencer a sessao tem de cortar o acesso; o token morre com a sala
+  //  · @impact sem login Google nada muda (QR com ?k=); com ele, o QR abre so /play/ e o /ws daquela sala */
+  const joinTokens = new Map<string, string>();
+  const roomJoinToken = new Map<string, string>();
+  /** Convites validos no cookie (ate 4, o mais novo primeiro): trocar de sala nao perde a vaga da anterior. */
+  const joinTokensOf = (req: IncomingMessage): string[] =>
+    (cookieValue(req, JOIN_COOKIE) ?? '').split('.').filter((t) => joinTokens.has(t));
+  const scopeHasRoom = (scope: Set<string>, code: string) => { const t = roomJoinToken.get(code); return t !== undefined && scope.has(t); };
   // Relogio do balde de mensagens: parede no jogo real; tempo do jogo com manualClock (senao o sim, mais rapido que a parede, perde toques).
   let manualMs = 0;
   const clock = o.manualClock ? () => manualMs : () => performance.now();
@@ -254,12 +286,15 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
     // Site de time, nao produto publico: nenhum buscador indexa nem segue links (inclui 404/302/405).
     res.setHeader('x-robots-tag', 'noindex, nofollow');
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
+    // HTTPS so: o navegador nunca mais tenta http:// neste host (Fly ja redireciona; isto fecha o primeiro pedido).
+    if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('strict-transport-security', 'max-age=31536000');
+    const path = decodeURIComponentSafe((req.url ?? '/').split('?')[0]!);
+    if (path === null) { res.writeHead(400).end(); return; }
+    // So as acoes do admin e o sair aceitam POST.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && google && (path.startsWith('/admin/') || path === GOOGLE_LOGOUT))) {
       res.writeHead(405).end();
       return;
     }
-    const path = decodeURIComponentSafe((req.url ?? '/').split('?')[0]!);
-    if (path === null) { res.writeHead(400).end(); return; }
     // Checagem de saude do host (Fly, Docker HEALTHCHECK): so diz que o processo responde.
     if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('ok\n'); return; }
     if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(ROBOTS_TXT); return; }
@@ -276,14 +311,37 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         const target = /^\/(?![/\\])/.test(here) ? here : '/';
         const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
         res.writeHead(302, {
-          'set-cookie': `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`,
+          'set-cookie': accessCookie(secure),
           location: target + (rest ? `?${rest}` : ''),
           'cache-control': 'no-store',
         }).end();
         return;
       }
-      if (!sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
-        res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(DENIED_HTML);
+      const j = params.get('j');
+      if (google && j && joinTokens.has(j)) {
+        params.delete('j');
+        const keep = [j, ...joinTokensOf(req).filter((t) => t !== j)].slice(0, 4).join('.');
+        const rest = params.toString();
+        const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+        res.writeHead(302, {
+          'set-cookie': `${JOIN_COOKIE}=${keep}; Path=/; Max-Age=${12 * 3600}; HttpOnly; SameSite=Lax${secure}`,
+          location: '/play/' + (rest ? `?${rest}` : ''),
+          'cache-control': 'no-store',
+        }).end();
+        return;
+      }
+      if (google && (path.startsWith(GOOGLE_START) || path === GOOGLE_LOGOUT)) {
+        google.handle(req, res, path, params).then((mine) => { if (!mine) res.writeHead(404).end(); }, () => {
+          if (res.headersSent) res.destroy(); else res.writeHead(500).end();
+        });
+        return;
+      }
+      if (google && (path === '/admin' || path.startsWith('/admin/'))) {
+        adminRoute(req, res, path, google);
+        return;
+      }
+      if (!allowed(req) && !((path === '/play' || path.startsWith('/play/')) && joinTokensOf(req).length > 0)) {
+        res.writeHead(401, PAGE_HEADERS).end(DENIED_HTML(google ? raw : undefined));
         return;
       }
     }
@@ -295,14 +353,90 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+  /**
+   * Reconferencia do acesso de um socket (varredura e fechamento de sala). Sessao que venceu com convite valido
+   * da sala em que a pessoa esta: o socket segue, rebaixado a esse convite. Sem nada que cubra: false.
+   */
+  function stillAllowed(c: Conn): boolean {
+    if (!c.req) return true;
+    if (c.scope === null) {
+      if (allowed(c.req)) return true;
+      const t = c.room ? roomJoinToken.get(c.room.code) : undefined;
+      // So vaga de jogador rebaixa ao convite; TV/host da sala nao vira convidado (o convite nao da papel de TV).
+      if (!t || c.room!.arenas.has(c.peer) || !joinTokensOf(c.req).includes(t)) return false;
+      c.scope = new Set([t]);
+      return true;
+    }
+    for (const t of c.scope) if (!joinTokens.has(t)) c.scope.delete(t);
+    return c.scope.size > 0 && (!c.room || scopeHasRoom(c.scope, c.room.code));
+  }
+  const conns = new Map<WebSocket, Conn>();
+  /** Corta o socket: para de atender ja (o close do ws ainda deixa mensagens chegarem ate 30 s) e derruba logo depois. */
+  function revoke(ws: WebSocket): void {
+    const c = conns.get(ws);
+    if (c) c.revoked = true;
+    ws.close(4003, 'access revoked');
+    setTimeout(() => ws.terminate(), 2000).unref();
+  }
   http.on('upgrade', (req, socket, head) => {
     if ((req.url ?? '').split('?')[0] !== '/ws') { socket.destroy(); return; }
-    if (accessKey && !sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
+    const full = allowed(req);
+    const tokens = full ? [] : joinTokensOf(req);
+    if (!full && tokens.length === 0) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req)));
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req), full ? null : new Set(tokens), google ? req : null));
   });
+
+  function closeRoom(code: string): boolean {
+    const room = rooms.get(code);
+    if (!room) return false;
+    for (const t of room.tokens()) seatTokens.delete(t);
+    const jt = roomJoinToken.get(code);
+    if (jt) {
+      joinTokens.delete(jt);
+      roomJoinToken.delete(code);
+      for (const [ws, c] of conns) if (c.scope?.has(jt) && !stillAllowed(c)) revoke(ws);
+    }
+    room.dispose();
+    rooms.delete(code);
+    roomIp.delete(code);
+    return true;
+  }
+
+  function adminRoute(req: IncomingMessage, res: ServerResponse, path: string, g: NonNullable<typeof google>): void {
+    const s = g.session(req);
+    const html = PAGE_HEADERS;
+    if (!s) {
+      if (req.method === 'POST') { res.writeHead(401).end(); return; }
+      res.writeHead(302, { location: `${GOOGLE_START}?next=${encodeURIComponent('/admin/')}`, 'cache-control': 'no-store' }).end();
+      return;
+    }
+    if (!s.admin) { res.writeHead(403, html).end('<!doctype html><meta charset="utf-8"><p>Esta conta não é admin.</p>\n'); return; }
+    if (req.method !== 'POST') {
+      if (path !== '/admin' && path !== '/admin/') { res.writeHead(404).end(); return; }
+      const now = Date.now();
+      res.writeHead(200, html).end(adminHtml({
+        email: s.email, base: publicBase!, accessKey: accessKeyRaw, csrf: g.csrf(req),
+        rooms: [...rooms.values()].map((r) => ({
+          code: r.code, phase: r.phase, players: r.players, connected: r.connected, idleSec: Math.round((now - r.lastActive) / 1000),
+        })),
+      }));
+      return;
+    }
+    const m = /^\/admin\/rooms\/([A-Z]{1,8})\/close$/.exec(path);
+    // Origin do proprio site: um formulario de outro site nao fecha sala nem com o cookie junto.
+    const origin = req.headers.origin;
+    if (!m || (origin !== undefined && origin !== new URL(publicBase!).origin)) { res.writeHead(403).end(); return; }
+    void readForm(req).then((form) => {
+      if (!form || !g.csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return; }
+      if (form.get('confirm') !== 'yes') { res.writeHead(303, { location: '/admin/', 'cache-control': 'no-store' }).end(); return; }
+      const closed = closeRoom(m[1]!);
+      audit('admin_close_room', { email: s.email, room: m[1], closed });
+      res.writeHead(303, { location: '/admin/', 'cache-control': 'no-store' }).end();
+    });
+  }
 
   function clientIp(req: IncomingMessage): string {
     const h = o.clientIpHeader ? req.headers[o.clientIpHeader.toLowerCase()] : undefined;
@@ -310,14 +444,17 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     return v?.trim() || req.socket.remoteAddress || '?';
   }
 
-  function onConnection(ws: WebSocket, ip: string): void {
+  function onConnection(ws: WebSocket, ip: string, scope: Set<string> | null = null, req: IncomingMessage | null = null): void {
     const peer: Peer = {
       send: (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
       sendRaw: (d: string) => { if (ws.readyState === ws.OPEN) ws.send(d); },
       close: (code, reason) => ws.close(code, reason),
     };
-    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock() };
+    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock(), scope, req, revoked: false };
+    conns.set(ws, conn);
+    ws.on('close', () => conns.delete(ws));
     ws.on('message', (data, isBinary) => {
+      if (conn.revoked) return;
       const now = clock();
       conn.tokens = Math.min(burst, conn.tokens + ((now - conn.last) / 1000) * perSec);
       conn.last = now;
@@ -337,14 +474,18 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     switch (msg.t) {
       case 'create': {
         if (conn.room) return 'wrong_phase';
+        if (conn.scope) return 'no_room';
         if (rooms.size >= maxRooms) return 'server_full';
         let mine = 0;
         for (const ip of roomIp.values()) if (ip === conn.ip) mine++;
         if (mine >= maxRoomsPerIp) return 'server_full';
         const base = publicBase ?? lanUrl(port);
-        const room = new Room(newRoomCode((c) => rooms.has(c)), {
-          // O QR leva a chave: o celular entra como hoje, quem nao tem o link nao ve nada.
-          joinUrl: `${base}/play/${accessKeyRaw ? `?k=${encodeURIComponent(accessKeyRaw)}` : ''}`,
+        const code = newRoomCode((c) => rooms.has(c));
+        const jt = google ? randomBytes(18).toString('base64url') : null;
+        if (jt) { joinTokens.set(jt, code); roomJoinToken.set(code, jt); }
+        const room = new Room(code, {
+          // O QR leva a chave (ou, com login Google, o convite so desta sala): o celular entra sem mais nada.
+          joinUrl: jt ? `${base}/play/?j=${jt}` : `${base}/play/${accessKeyRaw ? `?k=${encodeURIComponent(accessKeyRaw)}` : ''}`,
           botEveryTicks: o.botEveryTicks ?? 90,
           humanBotEveryTicks: o.humanBotEveryTicks ?? 330,
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
@@ -358,6 +499,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       }
       case 'watch': {
         if (conn.room) return 'wrong_phase';
+        // Convite de sala e de celular: nao vira TV nem host da sala.
+        if (conn.scope) return 'no_room';
         const room = rooms.get(msg.room);
         if (!room) return 'no_room';
         conn.room = room;
@@ -366,6 +509,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       }
       case 'join': {
         if (conn.room) return 'wrong_phase';
+        if (conn.scope && !scopeHasRoom(conn.scope, msg.room)) return 'no_room';
         const room = rooms.get(msg.room);
         if (!room) return 'no_room';
         const token = randomBytes(18).toString('base64url');
@@ -380,7 +524,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       case 'resume': {
         if (conn.room) return 'wrong_phase';
         const hit = seatTokens.get(msg.seatToken);
-        if (!hit || !rooms.has(hit.room.code)) return 'bad_token';
+        if (!hit || !rooms.has(hit.room.code) || (conn.scope && !scopeHasRoom(conn.scope, hit.room.code))) return 'bad_token';
         const seat = hit.room.resume(peer, hit.seat);
         if (!seat) return 'bad_token';
         conn.room = hit.room;
@@ -406,15 +550,13 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
 
   const sweep = setInterval(() => {
     const now = Date.now();
+    if (google) for (const [ws, c] of conns) if (!c.revoked && !stillAllowed(c)) revoke(ws);
     for (const [code, room] of rooms) {
       // CA-02: no lobby so celular conta; a TV aberta sozinha nao segura a sala para sempre.
       const busy = room.phase === 'lobby' ? room.players > 0 : room.connected > 0;
       if (busy) { room.lastActive = now; continue; }
       if (now - room.lastActive < roomIdleMs) continue;
-      for (const t of room.tokens()) seatTokens.delete(t);
-      room.dispose();
-      rooms.delete(code);
-      roomIp.delete(code);
+      closeRoom(code);
     }
   }, Math.min(30_000, Math.max(50, roomIdleMs / 4)));
 

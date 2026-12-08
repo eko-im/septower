@@ -72,6 +72,13 @@ function connect(): void {
       $('join-msg').textContent = 'Vaga aberta em outra aba. Recarregue para retomar aqui.';
       return;
     }
+    // 4003: acesso revogado (sessao venceu ou a sala do convite fechou). Tentar de novo so daria 401.
+    if (event.code === 4003) {
+      $('net').textContent = 'desconectado';
+      $('join').hidden = true;
+      $('join-msg').textContent = 'Seu acesso terminou. Entre de novo ou escaneie o QR da sala.';
+      return;
+    }
     setTimeout(connect, retryMs);
     retryMs = Math.min(retryMs * 2, 5000);
   });

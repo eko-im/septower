@@ -136,7 +136,11 @@ function connect(): void {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   const watch = q.get('room');
   ws.addEventListener('open', () => { status.textContent = ''; send(isRoomCode(watch) ? { t: 'watch', room: watch } : { t: 'create' }); });
-  ws.addEventListener('close', () => { arena.setPlacementVisible(false); status.textContent = 'desconectado do servidor'; });
+  ws.addEventListener('close', (e) => {
+    arena.setPlacementVisible(false);
+    // 4003: acesso revogado (sessao Google venceu ou o email saiu da lista); recarregar leva ao login.
+    status.textContent = e.code === 4003 ? 'acesso encerrado: recarregue a página para entrar de novo' : 'desconectado do servidor';
+  });
   ws.addEventListener('message', (e) => {
     const m = parseServerMsg(String(e.data));
     if (!m) return;

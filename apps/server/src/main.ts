@@ -14,6 +14,17 @@ const server = await startServer({
   ...(process.env.HOST ? { host: process.env.HOST } : {}),
   ...(process.env.PUBLIC_URL ? { publicUrl: process.env.PUBLIC_URL } : {}),
   ...(process.env.SEPTOWER_ACCESS_KEY ? { accessKey: process.env.SEPTOWER_ACCESS_KEY } : {}),
+  // Entrar com Google: liga com client id + secret + segredo de sessao + (dominios ou admins). Listas separadas por virgula.
+  ...(process.env.SEPTOWER_GOOGLE_CLIENT_ID && process.env.SEPTOWER_GOOGLE_CLIENT_SECRET && process.env.SEPTOWER_SESSION_SECRET
+    && (process.env.SEPTOWER_GOOGLE_DOMAINS || process.env.SEPTOWER_ADMIN_EMAILS)
+    ? { google: {
+      clientId: process.env.SEPTOWER_GOOGLE_CLIENT_ID,
+      clientSecret: process.env.SEPTOWER_GOOGLE_CLIENT_SECRET,
+      sessionSecret: process.env.SEPTOWER_SESSION_SECRET,
+      domains: (process.env.SEPTOWER_GOOGLE_DOMAINS ?? '').split(','),
+      adminEmails: (process.env.SEPTOWER_ADMIN_EMAILS ?? '').split(','),
+    } }
+    : {}),
   ...(dev ? { devGoalHeight: Number(dev) } : {}),
   ...(seed === undefined ? {} : { matchSeed: Number(seed) }),
   // No Fly todo pedido passa pelo proxy, que poe o IP real em Fly-Client-IP (FLY_APP_NAME so existe la).
