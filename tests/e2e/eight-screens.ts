@@ -35,6 +35,10 @@ const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 360_000);
 const TICK_HZ = 120;
 /** Queda acima disto so com SOLTAR (hardDropSpeed 30 m/s; a mais rapida sem ele: 2 x 1,15 x 1,25 x 3 soft = 8,6). */
 const HARD_MIN_MS = 15;
+/** Vaga com menos solturas que isto pode nao ter par de snapshots em queda rapida (eko-backlog#376 item 6). */
+const SOLTAR_MIN_DROPS = 4;
+/** Celulares que precisam provar o SOLTAR pela velocidade (de 7). */
+const SOLTAR_MIN_SEATS = 5;
 // Quem lanca o que: Rogerio light (linha-guia na propria torre), Nelcael dark (CORS no alvo).
 const LIGHT: CharacterId = 'rogerio';
 const DARK: CharacterId = 'nelcael';
@@ -428,10 +432,22 @@ try {
   ]);
   const matchMs = Date.now() - startAt;
   // Prova de que o SOLTAR de cada celular chegou ao jogo: sem ele as pecas caem sozinhas e a partida acaba igual.
-  for (const p of phones) {
+  // /** [decision] so cobra a velocidade de quem soltou pelo menos SOLTAR_MIN_DROPS pecas
+  //  · @context eko-backlog#376 item 6: em feda6d5 (so docs) a vaga alvo da trava soltou 2 pecas em 55 s e nenhum par de
+  //    snapshots (30 Hz) pegou a peca em queda rapida; no re-run soltou 14 e passou. A asserção mede amostragem, nao o SOLTAR
+  //  · @reason todo celular usa o mesmo codigo de SOLTAR; com poucas solturas a falta de amostra nao prova defeito
+  //  · @impact vaga com menos solturas so loga; o teste exige pelo menos SOLTAR_MIN_SEATS vagas provadas, e todas as provadas acima de HARD_MIN_MS */
+  let proven = 0;
+  phones.forEach((p, i) => {
     const v = fastestActive(arena, matchOf.get(p.character)!);
+    if (drops[i]! < SOLTAR_MIN_DROPS && v <= HARD_MIN_MS) {
+      log(`${p.name}: so ${drops[i]} soltura(s), nenhuma amostrada em queda rapida (${v.toFixed(1)} m/s); sem prova nesta vaga`);
+      return;
+    }
     check(v > HARD_MIN_MS, `${p.name}: SOLTAR chegou ao jogo (peca ativa a ${v.toFixed(1)} m/s > ${HARD_MIN_MS})`);
-  }
+    if (v > HARD_MIN_MS) proven++;
+  });
+  check(proven >= SOLTAR_MIN_SEATS, `SOLTAR provado em ${proven} de ${phones.length} celulares (minimo ${SOLTAR_MIN_SEATS})`);
   log(`partida acabou em ${(matchMs / 1000).toFixed(1)} s; solturas por celular: ${drops.join(',')}`);
 
   // 6) Magia vista na arena (evento e HUD) e no celular alvo.
