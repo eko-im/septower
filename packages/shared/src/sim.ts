@@ -676,7 +676,7 @@ export class Match {
         t.shields--; // Rogerio: anula sem contar como magia recebida
         this.events.push({ ...ev, type: 'blocked', to: target });
       } else {
-        this.dark(t, id);
+        this.dark(t, id, seat.mods);
         this.darkReceived(t);
         t.hitsTaken++;
         this.events.push({ ...ev, type: 'hit', to: target });
@@ -767,7 +767,10 @@ export class Match {
       case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
       case 'aurelio': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : undefined) ?? SUPREME.aurelio.qualityGateBlocks; return;
       case 'rafael': seat.rodeoTicks = this.ticks(SUPREME.rafael.rodeoSeconds); return;
-      case 'rose': seat.shields = Math.min(seat.shields + 1, SUPREME.rose.maxShields); return;
+      case 'rose':
+        if (!seat.mods.selfShield) return; // R34: SURVIVAL Sexta 6 vagas, a light nao da escudo
+        seat.shields = Math.min(seat.shields + 1, SUPREME.rose.maxShields);
+        return;
     }
   }
 
@@ -793,7 +796,7 @@ export class Match {
     }
   }
 
-  private dark(t: SeatState, id: CharacterId): void {
+  private dark(t: SeatState, id: CharacterId, caster: Modifiers): void {
     switch (id) {
       case 'suleiman': t.forcedNext = 'MEGA6'; return;
       case 'lauma': t.fx.set('rotation-lock', this.ticks(SUPREME.lauma.rotationLockSeconds)); return;
@@ -818,7 +821,7 @@ export class Match {
       case 'rafael': {
         // Laco: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
         const p = t.active;
-        if (!p) return;
+        if (!p || !caster.rivalLasso) return;
         const pos = p.body.translation();
         const mid = { x: t.originX, y: pos.y, z: 0 };
         if ((pos.x !== mid.x || pos.z !== 0) && this.canPlace(p.cells, mid, p.body)) {
