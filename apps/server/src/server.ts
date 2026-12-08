@@ -509,6 +509,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
           humanBotEveryTicks: o.humanBotEveryTicks ?? 330,
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
           ...(o.matchSeed !== undefined ? { matchSeed: o.matchSeed } : {}),
+          draining: () => draining,
         });
         rooms.set(room.code, room);
         roomIp.set(room.code, conn.ip);
@@ -605,6 +606,12 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       clearInterval(sweep);
       for (const room of rooms.values()) room.dispose(1012, 'server restart');
       rooms.clear();
+      // Da ~1 s para o quadro de fechamento (1012) chegar antes de cortar; sem isso o cliente ve 1006.
+      const open = [...wss.clients].filter((c) => c.readyState !== c.CLOSED);
+      await Promise.race([
+        Promise.all(open.map((c) => new Promise<void>((ok) => { if (c.readyState === c.CLOSED) ok(); else c.once('close', () => ok()); }))),
+        new Promise<void>((ok) => setTimeout(ok, 1000)),
+      ]);
       for (const c of wss.clients) c.terminate();
       await new Promise<void>((ok) => wss.close(() => ok()));
       await new Promise<void>((ok) => http.close(() => ok()));

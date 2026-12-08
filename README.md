@@ -78,7 +78,9 @@ no Fly.io, uma maquina so (`fly.toml`).
 - O job constroi a imagem, espera `GET /healthz/matches` dar `{"live":0}` (ate 45 min) e so entao troca a maquina.
   Se nao zerar, falha sem publicar; `workflow_dispatch` com `force=true` publica mesmo assim.
 - Se uma partida comecar entre a checagem e a troca, o SIGTERM espera ela acabar (ate `SEPTOWER_DRAIN_SECONDS`).
+  Durante a espera, sala nova e partida nova sao recusadas (`server_full`); a serie em curso segue.
   Quem estava conectado recebe o codigo 1012 e a arena pede para recarregar.
+- Com uma maquina so, o jogo fica fora do ar do inicio do dreno ate a maquina nova subir (ate uns 5 min no pior caso).
 
 ## Fases da sala
 

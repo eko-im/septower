@@ -66,6 +66,8 @@ function connect(): void {
     releaseAll();
     room = null; self = null; seatIndex = null;
     render();
+    // 1012: servidor atualizando (deploy, #77); o retry abaixo reconecta quando a maquina nova subir.
+    if (event.code === 1012) $('join-msg').textContent = 'Servidor atualizando. Volte à sala quando a TV mostrar o QR de novo.';
     if (event.code === 4001) {
       $('net').textContent = 'desconectado';
       $('join').hidden = true;

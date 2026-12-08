@@ -170,4 +170,33 @@ describe('serie de episodios (R10)', () => {
     expect(r.phase).toBe('playing');
     expect(r.state().series).toMatchObject({ index: 1 });
   }, 60_000);
+
+  it('#77: live conta a partida e o intervalo da serie, nao o placar final nem sala sem ninguem', () => {
+    const { r, t } = room(true);
+    expect(r.live).toBe(true);
+    until(r, 'results');
+    expect(r.state().series!.done).toBe(false);
+    expect(r.live).toBe(true); // intervalo: o proximo episodio comeca sozinho
+    const single = room(false);
+    expect(single.r.live).toBe(true);
+    until(single.r, 'results');
+    expect(single.r.live).toBe(false);
+    r.drop(t.peer); // so bots e ninguem conectado: ninguem assiste, nao segura o deploy
+    expect(r.connected).toBe(0);
+    expect(r.live).toBe(false);
+  });
+
+  it('#77: em dreno o host nao comeca partida nova', () => {
+    let draining = false;
+    const r = new Room('ABCE', { joinUrl: 'http://x/play/', botEveryTicks: 30, matchSeed: 7, devGoalHeight: 2, draining: () => draining });
+    const t = tv();
+    r.addArena(t.peer);
+    r.config = { ...r.config, mode: 'RACE', difficulty: 'INTERN', bots: 3 };
+    draining = true;
+    expect(r.handle(t.peer, { t: 'start' })).toBe('server_full');
+    expect(r.phase).toBe('lobby');
+    draining = false;
+    expect(r.handle(t.peer, { t: 'start' })).toBeNull();
+    expect(r.phase).toBe('playing');
+  });
 });

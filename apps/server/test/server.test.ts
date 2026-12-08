@@ -414,9 +414,19 @@ describe('servidor: limites e ciclo de vida', () => {
     expect(await p.closedWith()).toBe(1012);
   }, 25000);
 
-  it('#77: drain sem partida em curso volta na hora com 0', async () => {
+  it('#77: drain sem partida em curso volta na hora com 0; no limite devolve quantas seguem', async () => {
     const s = await boot();
     expect(await s.drain(0)).toBe(0);
+    const s2 = await boot({ botEveryTicks: 30 });
+    const arena = await client(s2);
+    arena.send({ t: 'create' });
+    await arena.next('room');
+    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 1, theme: 'vek', bots: 3 } });
+    arena.send({ t: 'start' });
+    await arena.next('room', (r) => r.state.phase === 'playing');
+    const t0 = Date.now();
+    expect(await s2.drain(300)).toBe(1);
+    expect(Date.now() - t0).toBeLessThan(2000);
   });
 
   it('HTTP: robots.txt bloqueia tudo e toda resposta leva X-Robots-Tag noindex (audit r5 P1)', async () => {

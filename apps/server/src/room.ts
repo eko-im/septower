@@ -62,6 +62,8 @@ export interface RoomOptions {
   /** Ritmo do bot quando a partida tem pelo menos um humano (CA-04). Sem isto: botEveryTicks. */
   humanBotEveryTicks?: number;
   matchSeed?: number;
+  /** #77: servidor encerrando; o host nao comeca partida nova (a serie em curso segue). */
+  draining?: () => boolean;
 }
 
 /** Serie em curso (R10). `seed` e a da sala; o episodio i usa seed + i (o primeiro joga igual ao modo de 1 episodio). */
@@ -223,6 +225,7 @@ export class Room {
         return null;
       case 'start':
         if (!isHost) return 'not_host';
+        if (this.opts.draining?.()) return 'server_full';
         return this.start();
       case 'end':
         if (!isHost) return 'not_host';
@@ -448,9 +451,10 @@ export class Room {
     return this.seats.flatMap((s) => (s?.token ? [s.token] : []));
   }
 
-  /** Partida em curso: jogando, ou no intervalo de uma serie que ainda tem episodio (#77: deploy espera isto zerar). */
+  /** Partida em curso com alguem conectado: jogando, ou no intervalo de uma serie que ainda tem episodio (#77: deploy espera isto zerar). */
   get live(): boolean {
-    return this.phase === 'playing' || (this.phase === 'results' && (this.series?.breakTicks ?? 0) > 0);
+    // Sem ninguem conectado ninguem assiste: nao segura deploy nem dreno (a sala some pelo sweep).
+    return this.connected > 0 && (this.phase === 'playing' || (this.phase === 'results' && (this.series?.breakTicks ?? 0) > 0));
   }
 
   /** 4000 = sala expirou; 1012 = servidor reiniciando (deploy), o cliente reconecta e entra de novo. */
