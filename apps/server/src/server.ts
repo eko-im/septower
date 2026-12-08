@@ -263,6 +263,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const rooms = new Map<string, Room>();
   /** #77: em encerramento nao nasce sala nova; as em curso terminam. */
   let draining = false;
+  let closing: Promise<void> | null = null;
   const liveMatches = () => { let n = 0; for (const r of rooms.values()) if (r.live) n++; return n; };
   /** Codigo da sala -> IP de quem criou (teto por IP). */
   const roomIp = new Map<string, string>();
@@ -601,11 +602,20 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       while (liveMatches() > 0 && Date.now() < deadline) await new Promise((ok) => setTimeout(ok, Math.min(250, deadline - Date.now())));
       return liveMatches();
     },
-    async close() {
+    close() {
+      // Idempotente: SIGINT durante o dreno e o fim do dreno chamam close() e recebem a mesma promessa.
+      closing ??= closeAll();
+      return closing;
+    },
+  };
+
+  async function closeAll(): Promise<void> {
       clearInterval(loop);
       clearInterval(sweep);
       for (const room of rooms.values()) room.dispose(1012, 'server restart');
       rooms.clear();
+      // Socket sem sala (tela inicial) tambem recebe 1012, nao 1006.
+      for (const c of wss.clients) if (c.readyState === c.OPEN) c.close(1012, 'server restart');
       // Da ~1 s para o quadro de fechamento (1012) chegar antes de cortar; sem isso o cliente ve 1006.
       const open = [...wss.clients].filter((c) => c.readyState !== c.CLOSED);
       await Promise.race([
@@ -615,8 +625,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       for (const c of wss.clients) c.terminate();
       await new Promise<void>((ok) => wss.close(() => ok()));
       await new Promise<void>((ok) => http.close(() => ok()));
-    },
-  };
+  }
 }
 
 function decodeURIComponentSafe(s: string): string | null {

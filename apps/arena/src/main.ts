@@ -152,7 +152,8 @@ function connect(): void {
       case 'shapes': arena.addShapes(m.shapes); break;
       case 'snapshot': arena.push(m.snap, performance.now()); break;
       case 'results': results = { winner: m.winner, rows: m.rows }; showPhase(); break;
-      case 'error': lobby.error(`servidor: ${m.code}`); break;
+      // server_full tambem sai durante o dreno do deploy (#77): o texto cobre os dois casos.
+      case 'error': lobby.error(m.code === 'server_full' ? 'servidor cheio ou atualizando: tente de novo em instantes' : `servidor: ${m.code}`); break;
       case 'seat': case 'self': break;
       default: { const never: never = m; return never; }
     }

@@ -86,6 +86,9 @@ interface Series {
  */
 export const SERIES_MAX_SECONDS = 180;
 
+/** #77: depois do ultimo socket sair, a partida ainda conta como em curso por este tempo. */
+export const LIVE_GRACE_MS = 60_000;
+
 /** Auditoria 2 G1: pecas seguidas sem nenhum toque ate a pessoa sair da partida (~15 s no INTERN). */
 export const AFK_PIECES = 4;
 
@@ -103,6 +106,8 @@ export class Room {
   private finalResults: string | null = null;
   private bySeatPeer = new Map<Peer, Seat>();
   lastActive = Date.now();
+  /** Ultima saida de socket (#77): queda de Wi-Fi da sala inteira ainda conta como partida em curso por LIVE_GRACE_MS. */
+  private lastSeen = 0;
 
   constructor(readonly code: string, private readonly opts: RoomOptions) {}
 
@@ -194,6 +199,7 @@ export class Room {
 
   /** Socket caiu: arena sai; vaga humana fica guardada para o resume. */
   drop(peer: Peer): void {
+    this.lastSeen = Date.now();
     if (this.arenas.delete(peer)) {
       if (this.host === peer) {
         this.host = this.arenas.values().next().value ?? null;
@@ -453,8 +459,10 @@ export class Room {
 
   /** Partida em curso com alguem conectado: jogando, ou no intervalo de uma serie que ainda tem episodio (#77: deploy espera isto zerar). */
   get live(): boolean {
-    // Sem ninguem conectado ninguem assiste: nao segura deploy nem dreno (a sala some pelo sweep).
-    return this.connected > 0 && (this.phase === 'playing' || (this.phase === 'results' && (this.series?.breakTicks ?? 0) > 0));
+    // Sem ninguem conectado ha LIVE_GRACE_MS ninguem assiste: nao segura deploy nem dreno (a sala some pelo sweep).
+    // A folga cobre a queda curta do Wi-Fi da sala: celulares e TV voltam pelo resume com backoff de ate 5 s.
+    const watched = this.connected > 0 || Date.now() - this.lastSeen < LIVE_GRACE_MS;
+    return watched && (this.phase === 'playing' || (this.phase === 'results' && (this.series?.breakTicks ?? 0) > 0));
   }
 
   /** 4000 = sala expirou; 1012 = servidor reiniciando (deploy), o cliente reconecta e entra de novo. */

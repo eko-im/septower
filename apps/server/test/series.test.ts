@@ -1,7 +1,7 @@
 // R10: serie opt-in no lobby. Padrao segue 1 episodio; com `series` os ep. 1..4 seguem sozinhos na mesma sala.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { initPhysics, PHYSICS, SERIES_BREAK_SECONDS, type ResultRow, type RoomState, type ServerMsg } from '@septower/shared';
-import { Room, SERIES_MAX_SECONDS, type Peer } from '../src/room.js';
+import { LIVE_GRACE_MS, Room, SERIES_MAX_SECONDS, type Peer } from '../src/room.js';
 
 beforeAll(async () => { await initPhysics(); });
 
@@ -181,9 +181,15 @@ describe('serie de episodios (R10)', () => {
     expect(single.r.live).toBe(true);
     until(single.r, 'results');
     expect(single.r.live).toBe(false);
-    r.drop(t.peer); // so bots e ninguem conectado: ninguem assiste, nao segura o deploy
-    expect(r.connected).toBe(0);
-    expect(r.live).toBe(false);
+    const now = Date.now();
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+    try {
+      r.drop(t.peer); // ninguem conectado: queda de Wi-Fi ainda conta por LIVE_GRACE_MS
+      expect(r.connected).toBe(0);
+      expect(r.live).toBe(true);
+      vi.setSystemTime(now + LIVE_GRACE_MS + 1); // sala abandonada: nao segura o deploy
+      expect(r.live).toBe(false);
+    } finally { vi.useRealTimers(); }
   });
 
   it('#77: em dreno o host nao comeca partida nova', () => {
