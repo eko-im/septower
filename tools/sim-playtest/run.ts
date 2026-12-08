@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EPISODES, SERIES_BREAK_SECONDS, type DifficultyId, type EpisodeId, type ModeId } from '@septower/shared';
-import { markdown, runKpis, sessionKpis, winRatios } from './kpi.js';
+import { gameJson, markdown, runKpis, sessionKpis, winRatios } from './kpi.js';
 import { runSim, type SimOptions, type SimResult } from './sim.js';
 
 const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
@@ -81,7 +81,9 @@ if (series) {
 }
 const summary = { concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), runs: results.map((r) => ({ ...r, kpis: runKpis(r) })), sessions: sessionKpis(results), winRatios: winRatios(results) };
 writeFileSync(join(outDir, 'sim-playtest.json'), JSON.stringify(summary, null, 1));
+// #91: sem campos de parede; duas rodadas com as mesmas opcoes dao o mesmo arquivo byte a byte (compare com `cmp`).
+writeFileSync(join(outDir, 'sim-playtest.game.json'), gameJson(summary));
 const md = `# playtest simulado (bots com jeito de gente, NAO humanos)\n\nconcorrencia ${concurrency}, ${runs.length} partidas, ${summary.wallSeconds} s de parede\n\n${markdown(results)}\n`;
 writeFileSync(join(outDir, 'sim-playtest.md'), md);
 console.log(md);
-console.log(`saida: ${join(outDir, 'sim-playtest.json')} e .md`);
+console.log(`saida: ${join(outDir, 'sim-playtest.json')}, .game.json (sem parede, #91) e .md`);
