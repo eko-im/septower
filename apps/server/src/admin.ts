@@ -22,7 +22,8 @@ export function adminHtml(o: { email: string; base: string; accessKey: string | 
     + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>septower admin</title>'
     + '<style>body{font:15px system-ui,sans-serif;margin:1.5rem;max-width:56rem}td,th{padding:.3rem .6rem;text-align:left}'
     + 'code{word-break:break-all;background:#8882;padding:.1rem .3rem}table{border-collapse:collapse}tr{border-bottom:1px solid #8884}</style>'
-    + `<p>Admin: ${esc(o.email)} · <a href="/auth/logout">Sair</a> · <a href="/arena/">Arena</a></p>`
+    + `<form method="post" action="/auth/logout"><p>Admin: ${esc(o.email)} · <a href="/arena/">Arena</a> · `
+    + `<input type="hidden" name="csrf" value="${esc(o.csrf)}"><button>Sair</button></p></form>`
     + (o.flash ? `<p><strong>${esc(o.flash)}</strong></p>` : '')
     + '<h2>Convite</h2>'
     + `<p>TV (arena): <code>${esc(invite('/arena/'))}</code></p>`

@@ -11,7 +11,7 @@ import {
   type ClientMsg, type ServerMsg,
 } from '@septower/shared';
 import { adminHtml } from './admin.js';
-import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_START, PAGE_HEADERS, type GoogleAuthOptions } from './google-auth.js';
+import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_START, PAGE_HEADERS, readForm, type GoogleAuthOptions } from './google-auth.js';
 import { Room, type Peer } from './room.js';
 
 export interface ServerOptions {
@@ -271,8 +271,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('strict-transport-security', 'max-age=31536000');
     const path = decodeURIComponentSafe((req.url ?? '/').split('?')[0]!);
     if (path === null) { res.writeHead(400).end(); return; }
-    // So as acoes do admin aceitam POST.
-    if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && google && path.startsWith('/admin/'))) {
+    // So as acoes do admin e o sair aceitam POST.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && google && (path.startsWith('/admin/') || path === GOOGLE_LOGOUT))) {
       res.writeHead(405).end();
       return;
     }
@@ -321,13 +321,19 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+  const wsAuth = new Map<WebSocket, IncomingMessage>();
   http.on('upgrade', (req, socket, head) => {
     if ((req.url ?? '').split('?')[0] !== '/ws') { socket.destroy(); return; }
     if (!allowed(req)) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req)));
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      // Guarda o pedido do upgrade: a varredura confere de novo e fecha quem perdeu o acesso (sessao venceu, email saiu).
+      if (google) wsAuth.set(ws, req);
+      ws.on('close', () => wsAuth.delete(ws));
+      onConnection(ws, clientIp(req));
+    });
   });
 
   function closeRoom(code: string): boolean {
@@ -364,13 +370,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     // Origin do proprio site: um formulario de outro site nao fecha sala nem com o cookie junto.
     const origin = req.headers.origin;
     if (!m || (origin !== undefined && origin !== new URL(publicBase!).origin)) { res.writeHead(403).end(); return; }
-    let body = '';
-    req.setEncoding('utf8');
-    req.setTimeout(10_000, () => req.destroy());
-    req.on('data', (d: string) => { body += d; if (body.length > 2048) req.destroy(); });
-    req.on('end', () => {
-      const form = new URLSearchParams(body);
-      if (!g.csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return; }
+    void readForm(req).then((form) => {
+      if (!form || !g.csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return; }
       if (form.get('confirm') !== 'yes') { res.writeHead(303, { location: '/admin/', 'cache-control': 'no-store' }).end(); return; }
       const closed = closeRoom(m[1]!);
       audit('admin_close_room', { email: s.email, room: m[1], closed });
@@ -480,6 +481,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
 
   const sweep = setInterval(() => {
     const now = Date.now();
+    for (const [ws, req] of wsAuth) if (!allowed(req)) { wsAuth.delete(ws); ws.close(4003, 'access revoked'); }
     for (const [code, room] of rooms) {
       // CA-02: no lobby so celular conta; a TV aberta sozinha nao segura a sala para sempre.
       const busy = room.phase === 'lobby' ? room.players > 0 : room.connected > 0;

@@ -186,6 +186,18 @@ describe('entrar com Google', () => {
     // Mesmo segredo, dominio removido: a sessao ja emitida cai.
     const s2 = await boot({ google: googleOpts({ domains: ['outro.example'] }) });
     expect((await get(s2.port, '/arena/', { cookie: sess })).status).toBe(401);
+    // Workspace com email em dominio secundario: tirar o dominio principal (hd) tambem corta.
+    const s4 = await boot({ google: googleOpts({ domains: [DOMAIN, 'alias.example'] }) });
+    const alias = cookieNamed(await login(s4.port, { email: 'ana@alias.example' }), SESSION_COOKIE)!;
+    expect((await get(s4.port, '/arena/', { cookie: alias })).status).toBe(200);
+    const s5 = await boot({ google: googleOpts({ domains: ['alias.example'] }) });
+    expect((await get(s5.port, '/arena/', { cookie: alias })).status).toBe(401);
+    // Email na lista de admins que entrou so como membro (dominio secundario) nao ganha passe pela lista.
+    const s6 = await boot({ google: googleOpts({ domains: [DOMAIN, 'alias.example'], adminEmails: ['bob@alias.example'] }) });
+    const bob = cookieNamed(await login(s6.port, { email: 'bob@alias.example' }), SESSION_COOKIE)!;
+    expect((await get(s6.port, '/admin/', { cookie: bob })).status).toBe(403);
+    const s7 = await boot({ google: googleOpts({ domains: ['alias.example'], adminEmails: ['bob@alias.example'] }) });
+    expect((await get(s7.port, '/arena/', { cookie: bob })).status).toBe(401);
     // Vencida.
     const s3 = await boot({ google: googleOpts({ sessionMaxAgeSec: -1 }) });
     const old = cookieNamed(await login(s3.port), SESSION_COOKIE)!;
@@ -258,8 +270,11 @@ describe('entrar com Google', () => {
     const s = await boot();
     const r = await get(s.port, '/auth/google?next=%2Fplay%2F%3Froom%3DABCD');
     expect(r.status).toBe(302);
-    expect(r.headers.location).toBe('https://sala.example/auth/google?next=%2Fplay%2F%3Froom%3DABCD');
+    expect(r.headers.location).toBe('https://sala.example/auth/google?canon=1&next=%2Fplay%2F%3Froom%3DABCD');
     expect(setCookies(r)).toEqual([]);
+    // Proxy que reescreve o Host: na volta segue para o Google, sem laco.
+    const again = await get(s.port, '/auth/google?canon=1&next=%2F');
+    expect(String(again.headers.location)).toMatch(/^https:\/\/auth\.example\/o\?/);
   });
 
   it('atras de HTTPS os cookies saem Secure; HEAD nao gasta o codigo; sair apaga a sessao', async () => {
@@ -272,9 +287,6 @@ describe('entrar com Google', () => {
     expect(r.status).toBe(302);
     for (const c of setCookies(r)) expect(c).toMatch(/; Secure/);
     expect((await http(s.port, '/auth/google/callback?code=x&state=y', {}, 'HEAD')).status).toBe(405);
-    const out = await get(s.port, '/auth/logout', { cookie: cookieNamed(r, SESSION_COOKIE)! });
-    expect(out.status).toBe(302);
-    expect(setCookies(out)[0]).toMatch(new RegExp(`^${SESSION_COOKIE}=;.*Max-Age=0`));
   });
 
   it('next fora do site vira /', async () => {
@@ -298,14 +310,14 @@ describe('entrar com Google', () => {
 
   it('checkClaims: aud em lista exige azp; dominio secundario listado passa', () => {
     const o = { clientId: CLIENT, nonce: 'n', domains: [DOMAIN, 'alias.example'], admins: [], nowSec: 0 };
-    expect(checkClaims({ ...claims('n'), aud: ['x', CLIENT], azp: CLIENT, email_verified: 'true', iat: 0 }, o)).toEqual({ ok: true, email: `ana@${DOMAIN}`, admin: false });
+    expect(checkClaims({ ...claims('n'), aud: ['x', CLIENT], azp: CLIENT, email_verified: 'true', iat: 0 }, o)).toEqual({ ok: true, email: `ana@${DOMAIN}`, admin: false, hd: DOMAIN });
     expect(checkClaims({ ...claims('n'), aud: ['x', CLIENT], iat: 0 }, o).ok).toBe(false);
     expect(checkClaims({ ...claims('n'), email: 'ana@alias.example', iat: 0 }, o).ok).toBe(true);
     expect(checkClaims({ ...claims('n'), email: 'ana@fora.example', iat: 0 }, o).ok).toBe(false);
     // Admin com email de dominio que o Google nao controla (sem hd) e recusado.
     expect(checkClaims({ ...claims('n'), email: 'x@empresa.example', hd: undefined, iat: 0 }, { ...o, admins: ['x@empresa.example'] }).ok).toBe(false);
     // Admin em dominio secundario do Workspace listado: nao vira admin, mas entra como membro.
-    expect(checkClaims({ ...claims('n'), email: 'x@alias.example', iat: 0 }, { ...o, admins: ['x@alias.example'] })).toEqual({ ok: true, email: 'x@alias.example', admin: false });
+    expect(checkClaims({ ...claims('n'), email: 'x@alias.example', iat: 0 }, { ...o, admins: ['x@alias.example'] })).toEqual({ ok: true, email: 'x@alias.example', admin: false, hd: DOMAIN });
   });
 });
 
@@ -382,11 +394,25 @@ describe('/admin/', () => {
     expect((await get(s2.port, '/arena/', { cookie: sess })).status).toBe(200);
   });
 
-  it('sair apaga sessao e chave do link', async () => {
+  it('sair: so POST com token anti-CSRF; apaga sessao e chave do link', async () => {
     const s = await boot();
-    const out = await get(s.port, '/auth/logout');
-    const names = setCookies(out).map((c) => c.split('=')[0]);
-    expect(names).toEqual([SESSION_COOKIE, ACCESS_COOKIE]);
+    const sess = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
+    const csrf = /name="csrf" value="([^"]+)"/.exec((await get(s.port, '/admin/', { cookie: sess })).body)![1]!;
+    expect((await get(s.port, '/auth/logout', { cookie: sess })).status).toBe(405);
+    const form = { cookie: sess, 'content-type': 'application/x-www-form-urlencoded' };
+    expect((await http(s.port, '/auth/logout', form, 'POST', 'csrf=errado')).status).toBe(403);
+    const out = await http(s.port, '/auth/logout', form, 'POST', `csrf=${csrf}`);
+    expect(out.status).toBe(302);
+    expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE]);
+    expect(setCookies(out)[0]).toMatch(/Max-Age=0/);
+  });
+
+  it('ws aberto cai quando a sessao vence', async () => {
+    const s = await boot({ roomIdleMs: 400, google: googleOpts({ sessionMaxAgeSec: 1 }) });
+    const sess = cookieNamed(await login(s.port), SESSION_COOKIE)!;
+    const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
+    await new Promise<void>((ok) => ws.on('open', () => ok()));
+    expect(await new Promise<number>((ok) => ws.on('close', (c) => ok(c)))).toBe(4003);
   });
 
   it('membro do dominio nao fecha sala', async () => {

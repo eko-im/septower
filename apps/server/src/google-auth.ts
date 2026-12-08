@@ -28,6 +28,7 @@ export interface GoogleAuthOptions {
 }
 
 export interface Session { email: string; admin: boolean }
+interface Grant extends Session { hd: string }
 
 export const GOOGLE_START = '/auth/google';
 export const GOOGLE_CALLBACK = '/auth/google/callback';
@@ -35,10 +36,13 @@ export const GOOGLE_LOGOUT = '/auth/logout';
 /** __Host-: so HTTPS, Path=/, sem Domain; nenhum subdominio consegue plantar ou ler. Em dev (http) fica sem o prefixo. */
 export const SESSION_COOKIE = '__Host-septower_s';
 const SESSION_COOKIE_DEV = 'septower_s';
-/** Paginas HTML do acesso e do admin: sem moldura de outro site, sem script, sem vazar Referer. */
+/**
+ * Paginas HTML do acesso e do admin: sem moldura de outro site, sem script, sem Referer para fora.
+ * same-origin, nao no-referrer: com no-referrer o navegador manda Origin: null no POST e o admin nao fecharia sala.
+ */
 export const PAGE_HEADERS = {
   'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
-  'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff',
   'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 const STATE_COOKIE = 'septower_oauth';
@@ -71,7 +75,7 @@ function b64urlJson(part: string | undefined): Record<string, unknown> | null {
 const norm = (list: string[] | undefined) => (list ?? []).map((d) => d.trim().toLowerCase()).filter(Boolean);
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
-export type ClaimsVerdict = { ok: true; email: string; admin: boolean } | { ok: false; why: string };
+export type ClaimsVerdict = { ok: true; email: string; admin: boolean; hd: string } | { ok: false; why: string };
 
 /** Regras do id_token (depois da assinatura). Exportada para teste direto. */
 export function checkClaims(
@@ -92,11 +96,11 @@ export function checkClaims(
   const hd = typeof c.hd === 'string' ? c.hd.toLowerCase() : '';
   const authoritative = GOOGLE_MAIL.includes(domainOf(email)) || (hd !== '' && domainOf(email) === hd);
   // Admin so quando o Google responde pelo email; senao cai na regra de membro abaixo.
-  if (authoritative && (o.admins ?? []).includes(email)) return { ok: true, email, admin: true };
+  if (authoritative && (o.admins ?? []).includes(email)) return { ok: true, email, admin: true, hd };
   // hd e quem decide; o email pode estar num dominio secundario do mesmo Workspace, desde que listado.
   if (!hd || !o.domains.includes(hd)) return { ok: false, why: 'hd' };
   if (!o.domains.includes(domainOf(email))) return { ok: false, why: 'email' };
-  return { ok: true, email, admin: false };
+  return { ok: true, email, admin: false, hd };
 }
 
 /** Chaves publicas do Google, em cache pelo max-age do proprio Google. */
@@ -172,8 +176,10 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
 
   const sign = (payload: string) => createHmac('sha256', hmacKey).update(payload).digest('base64url');
 
-  function sessionCookie(s: Session): string {
-    const payload = Buffer.from(JSON.stringify({ i: randomBytes(12).toString('base64url'), e: s.email, a: s.admin ? 1 : 0, x: Math.floor(Date.now() / 1000) + maxAge })).toString('base64url');
+  function sessionCookie(s: Grant): string {
+    const payload = Buffer.from(JSON.stringify({
+      i: randomBytes(12).toString('base64url'), e: s.email, a: s.admin ? 1 : 0, d: s.hd, x: Math.floor(Date.now() / 1000) + maxAge,
+    })).toString('base64url');
     return `${sessionName}=${payload}.${sign(payload)}; ${cookieAttrs('/', maxAge, secure)}`;
   }
 
@@ -187,8 +193,11 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
     const p = b64urlJson(payload);
     if (!p || typeof p.e !== 'string' || typeof p.x !== 'number' || p.x <= Date.now() / 1000) return null;
     const email = p.e;
-    if (admins.includes(email)) return { email, admin: p.a === 1 };
-    return domains.includes(domainOf(email)) ? { email, admin: false } : null;
+    // Admin: entrou como admin e segue na lista (a autoridade do Google foi checada no login).
+    if (p.a === 1 && admins.includes(email)) return { email, admin: true };
+    // Membro: dominio do email E o hd do login seguem permitidos; tirar qualquer um corta a sessao.
+    const hd = typeof p.d === 'string' ? p.d : '';
+    return domains.includes(domainOf(email)) && domains.includes(hd) ? { email, admin: false } : null;
   }
 
   function fail(res: ServerResponse, status: number, msg: string, next = '/'): void {
@@ -200,11 +209,14 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string, params: URLSearchParams): Promise<boolean> {
     if (path !== GOOGLE_START && path !== GOOGLE_CALLBACK && path !== GOOGLE_LOGOUT) return false;
-    // HEAD nao pode gastar o codigo de uso unico do callback.
-    if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }).end(); return true; }
+    // Sair e POST com token anti-CSRF (outro site nao desloga ninguem); o resto e GET (HEAD nao gasta o codigo do callback).
+    const want = path === GOOGLE_LOGOUT ? 'POST' : 'GET';
+    if (req.method !== want) { res.writeHead(405, { allow: want }).end(); return true; }
     if (path === GOOGLE_LOGOUT) {
+      const form = await readForm(req);
       const s = session(req);
-      if (s) audit('logout', { email: s.email });
+      if (!s || form === null || !csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return true; }
+      audit('logout', { email: s.email });
       // Sai de tudo: sessao e chave do link. Roubo de sessao: trocar SEPTOWER_SESSION_SECRET derruba todas.
       res.writeHead(302, {
         'set-cookie': [`${sessionName}=; ${cookieAttrs('/', 0, secure)}`, `${accessCookieName}=; ${cookieAttrs('/', 0, secure)}`],
@@ -214,8 +226,9 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
     }
     if (path === GOOGLE_START) {
       // O cookie de estado so volta no callback se o login comecar no mesmo host de PUBLIC_URL (localhost, IP da LAN).
-      if (req.headers.host !== baseHost) {
-        res.writeHead(302, { location: `${base}${GOOGLE_START}?next=${encodeURIComponent(safeNext(params.get('next')))}`, 'cache-control': 'no-store' }).end();
+      // Uma vez so: proxy que reescreve o Host nao vira laco de redirecionamento.
+      if (req.headers.host !== baseHost && !params.has('canon')) {
+        res.writeHead(302, { location: `${base}${GOOGLE_START}?canon=1&next=${encodeURIComponent(safeNext(params.get('next')))}`, 'cache-control': 'no-store' }).end();
         return true;
       }
       const state = randomBytes(18).toString('base64url');
@@ -278,7 +291,7 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
     }
     audit('login', { email: v.email, admin: v.admin });
     res.writeHead(302, {
-      'set-cookie': [sessionCookie({ email: v.email, admin: v.admin }), `${STATE_COOKIE}=; ${cookieAttrs(GOOGLE_CALLBACK, 0, secure)}`],
+      'set-cookie': [sessionCookie({ email: v.email, admin: v.admin, hd: v.hd }), `${STATE_COOKIE}=; ${cookieAttrs(GOOGLE_CALLBACK, 0, secure)}`],
       location: next,
       'cache-control': 'no-store',
     }).end();
@@ -297,6 +310,18 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
 /** Trilha de auditoria: uma linha JSON por evento no log do processo (o Fly guarda). */
 export function audit(event: string, data: Record<string, unknown>): void {
   console.log(`septower-audit ${JSON.stringify({ at: new Date().toISOString(), event, ...data })}`);
+}
+
+/** Corpo de formulario pequeno (ate 2 KB, 10 s); null se passar disso. */
+export function readForm(req: IncomingMessage): Promise<URLSearchParams | null> {
+  return new Promise((ok) => {
+    let body = '';
+    req.setEncoding('utf8');
+    req.setTimeout(10_000, () => { ok(null); req.destroy(); });
+    req.on('data', (d: string) => { body += d; if (body.length > 2048) { ok(null); req.destroy(); } });
+    req.on('end', () => ok(new URLSearchParams(body)));
+    req.on('error', () => ok(null));
+  });
 }
 
 function cookie(req: IncomingMessage, name: string): string | null {
