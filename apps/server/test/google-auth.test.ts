@@ -16,6 +16,7 @@ writeFileSync(join(dist, 'index.html'), '<!doctype html><title>ok</title>');
 
 /** Token endpoint falso: devolve o id_token com os claims da vez; guarda o ultimo corpo recebido. */
 let nextClaims: Record<string, unknown> = {};
+let tokenStatus = 200;
 let lastBody = '';
 let tokenServer: Server;
 let tokenUrl = '';
@@ -27,7 +28,7 @@ beforeAll(async () => {
     req.on('end', () => {
       lastBody = b;
       const jwt = ['x', Buffer.from(JSON.stringify(nextClaims)).toString('base64url'), 'sig'].join('.');
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id_token: jwt }));
+      res.writeHead(tokenStatus, { 'content-type': 'application/json' }).end(JSON.stringify(tokenStatus === 200 ? { id_token: jwt } : { error: 'invalid_grant' }));
     });
   });
   await new Promise<void>((ok) => tokenServer.listen(0, '127.0.0.1', () => ok()));
@@ -160,14 +161,66 @@ describe('entrar com Google', () => {
     expect(r.headers.location).toBe('/');
   });
 
+  it('token endpoint com erro: 502, sem cookie', async () => {
+    const s = await boot();
+    const { state, nonce, stateCookie } = await start(s.port);
+    nextClaims = good(nonce);
+    tokenStatus = 400;
+    try {
+      const r = await get(s.port, `/auth/google/callback?code=abc&state=${state}`, { cookie: stateCookie });
+      expect(r.status).toBe(502);
+      expect(setCookies(r).some((c) => c.startsWith(`${ACCESS_COOKIE}=`))).toBe(false);
+    } finally { tokenStatus = 200; }
+    const down = await boot({ google: { clientId: CLIENT, clientSecret: 's', domains: [DOMAIN], tokenUrl: 'http://127.0.0.1:1/token' } });
+    const b = await start(down.port);
+    expect((await get(down.port, `/auth/google/callback?code=abc&state=${b.state}`, { cookie: b.stateCookie })).status).toBe(502);
+  });
+
+  it('usuario cancelou no Google (sem code): 403', async () => {
+    const s = await boot();
+    const { state, stateCookie } = await start(s.port);
+    const r = await get(s.port, `/auth/google/callback?error=access_denied&state=${state}`, { cookie: stateCookie });
+    expect(r.status).toBe(403);
+  });
+
+  it('atras de HTTPS os dois cookies saem Secure; HEAD nao gasta o codigo', async () => {
+    const s = await boot();
+    const https = { 'x-forwarded-proto': 'https' };
+    const r0 = await get(s.port, '/auth/google', https);
+    expect(setCookies(r0)[0]).toMatch(/; Secure/);
+    const loc = new URL(String(r0.headers.location));
+    const stateCookie = setCookies(r0)[0]!.split(';')[0]!;
+    nextClaims = good(loc.searchParams.get('nonce')!);
+    const r = await get(s.port, `/auth/google/callback?code=abc&state=${loc.searchParams.get('state')}`, { cookie: stateCookie, ...https });
+    expect(r.status).toBe(302);
+    for (const c of setCookies(r)) expect(c).toMatch(/; Secure/);
+    const head = await new Promise<number>((ok) => {
+      request({ host: '127.0.0.1', port: s.port, path: '/auth/google/callback?code=x&state=y', method: 'HEAD' }, (res) => ok(res.statusCode ?? 0)).end();
+    });
+    expect(head).toBe(405);
+  });
+
+  it('email em dominio secundario listado passa; nao listado nao', () => {
+    const o = { clientId: CLIENT, nonce: 'n', domains: [DOMAIN, 'alias.example'], nowSec: 0 };
+    expect(checkClaims({ ...good('n'), email: 'ana@alias.example' }, o).ok).toBe(true);
+    expect(checkClaims({ ...good('n'), email: 'ana@fora.example' }, o).ok).toBe(false);
+    expect(checkClaims({ ...good('n'), aud: ['x', CLIENT] }, o).ok).toBe(false);
+  });
+
+  it('next com caractere de controle vira /', () => {
+    expect(safeNext('/\u0001')).toBe('/');
+    expect(safeNext('/a b')).toBe('/');
+  });
+
   it('login Google sem chave ou sem publicUrl nao sobe', async () => {
     const google = { clientId: CLIENT, clientSecret: 's', domains: [DOMAIN] };
     await expect(startServer({ port: 0, host: '127.0.0.1', staticDirs: { arena: dist, play: dist }, publicUrl: 'https://x', google })).rejects.toThrow(/accessKey/);
     await expect(startServer({ port: 0, host: '127.0.0.1', staticDirs: { arena: dist, play: dist }, accessKey: KEY, google })).rejects.toThrow(/publicUrl/);
+    await expect(startServer({ port: 0, host: '127.0.0.1', staticDirs: { arena: dist, play: dist }, accessKey: KEY, publicUrl: 'https://x', google: { ...google, domains: [' '] } })).rejects.toThrow(/dominio/);
   });
 
   it('checkClaims aceita aud em lista e email_verified em texto', () => {
-    const v = checkClaims({ ...good('n'), aud: ['x', CLIENT], email_verified: 'true', hd: 'TIME.example' }, { clientId: CLIENT, nonce: 'n', domains: [DOMAIN], nowSec: 0 });
+    const v = checkClaims({ ...good('n'), aud: ['x', CLIENT], azp: CLIENT, email_verified: 'true', hd: 'TIME.example' }, { clientId: CLIENT, nonce: 'n', domains: [DOMAIN], nowSec: 0 });
     expect(v).toEqual({ ok: true, email: `ana@${DOMAIN}` });
   });
 });

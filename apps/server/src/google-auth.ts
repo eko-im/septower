@@ -26,7 +26,7 @@ const GOOGLE_ISS = new Set(['https://accounts.google.com', 'accounts.google.com'
 
 /** Caminho local seguro para voltar depois do login; qualquer outra coisa vira '/'. */
 export function safeNext(next: string | null | undefined): string {
-  return typeof next === 'string' && next.length <= 512 && /^\/(?![/\\])[^\\\s]*$/.test(next) ? next : '/';
+  return typeof next === 'string' && next.length <= 512 && /^\/(?![/\\])[\x21-\x5b\x5d-\x7e]*$/.test(next) ? next : '/';
 }
 
 function sameText(a: string, b: string): boolean {
@@ -52,13 +52,15 @@ export function checkClaims(c: Record<string, unknown>, o: { clientId: string; n
   if (typeof c.iss !== 'string' || !GOOGLE_ISS.has(c.iss)) return { ok: false, why: 'iss' };
   const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
   if (!aud.includes(o.clientId)) return { ok: false, why: 'aud' };
+  if (aud.length > 1 && c.azp !== o.clientId) return { ok: false, why: 'azp' };
   if (typeof c.exp !== 'number' || c.exp <= o.nowSec) return { ok: false, why: 'exp' };
   if (typeof c.nonce !== 'string' || !sameText(c.nonce, o.nonce)) return { ok: false, why: 'nonce' };
   if (c.email_verified !== true && c.email_verified !== 'true') return { ok: false, why: 'email_verified' };
   const hd = typeof c.hd === 'string' ? c.hd.toLowerCase() : '';
   if (!hd || !o.domains.includes(hd)) return { ok: false, why: 'hd' };
+  // hd e quem decide; o email pode estar num dominio secundario do mesmo Workspace, desde que listado.
   const email = typeof c.email === 'string' ? c.email.toLowerCase() : '';
-  if (!email.endsWith(`@${hd}`)) return { ok: false, why: 'email' };
+  if (!o.domains.some((d) => email.endsWith(`@${d}`))) return { ok: false, why: 'email' };
   return { ok: true, email };
 }
 
@@ -76,6 +78,7 @@ const FAIL_HTML = (msg: string) => '<!doctype html><meta charset="utf-8"><meta n
  */
 export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (secure: string) => string) {
   const domains = o.domains.map((d) => d.trim().toLowerCase()).filter(Boolean);
+  if (domains.length === 0) throw new Error('login Google sem dominio permitido (SEPTOWER_GOOGLE_DOMAINS)');
   const redirectUri = `${base}${GOOGLE_CALLBACK}`;
   const authUrl = o.authUrl ?? 'https://accounts.google.com/o/oauth2/v2/auth';
   const tokenUrl = o.tokenUrl ?? 'https://oauth2.googleapis.com/token';
@@ -88,6 +91,9 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string, params: URLSearchParams): Promise<boolean> {
+    if (path !== GOOGLE_START && path !== GOOGLE_CALLBACK) return false;
+    // HEAD nao pode gastar o codigo de uso unico do callback.
+    if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }).end(); return true; }
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     if (path === GOOGLE_START) {
       const state = randomBytes(18).toString('base64url');
@@ -106,8 +112,6 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
       }).end();
       return true;
     }
-    if (path !== GOOGLE_CALLBACK) return false;
-
     const saved = cookie(req, STATE_COOKIE)?.split('.') ?? [];
     const [state, nonce, nextB64] = saved;
     const code = params.get('code');
@@ -144,6 +148,7 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
       fail(res, 403, 'Esta conta Google não tem acesso. Use a conta do trabalho ou o link de convite.', secure);
       return true;
     }
+    console.log(`septower: login Google ok ${v.email}`);
     const next = safeNext(Buffer.from(nextB64 ?? '', 'base64url').toString('utf8'));
     res.writeHead(302, {
       'set-cookie': [grant(secure), stateCookie('', 0, secure)],
