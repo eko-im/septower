@@ -10,6 +10,7 @@ import {
   initPhysics, parseClientMsg, PHYSICS, MAX_MESSAGE_BYTES, ROOM_CODE_LENGTH, ROOM_CODE_LETTERS,
   type ClientMsg, type ServerMsg,
 } from '@septower/shared';
+import { createGoogleAuth, GOOGLE_START, type GoogleAuthOptions } from './google-auth.js';
 import { Room, type Peer } from './room.js';
 
 export interface ServerOptions {
@@ -42,6 +43,8 @@ export interface ServerOptions {
   clientIpHeader?: string;
   /** Chave do time: paginas e /ws exigem ?k= ou o cookie. Sem ela o site fica aberto (dev, CI). */
   accessKey?: string;
+  /** Entrar com Google para dominios Workspace permitidos; exige accessKey e publicUrl. */
+  google?: GoogleAuthOptions;
   /**
    * So o playtest simulado: sem loop de parede; o tempo do jogo so anda por `step()`.
    * Mesma seed + mesmos comandos = mesma partida (#91). Jogo real nunca liga isto.
@@ -162,10 +165,13 @@ const ACCESS_MAX_AGE = 30 * 24 * 3600;
  */
 // /** [decision] texto explica que o servico responde e como entrar · @context relato de "site fora" com /healthz ok e raiz em 401
 //  · @reason a pagina so dizia "Acesso restrito", lida como queda · @impact segue 401, sem nomes; so o texto muda */
-const DENIED_HTML = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
+const DENIED_HTML = (googleNext?: string) => '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title>'
   + '<p>O site está no ar, mas só abre com o link de convite.</p>'
-  + '<p>Abra o link ou escaneie o QR da sala. Se já entrou antes neste aparelho, abra o link original de novo.</p>\n';
+  + '<p>Abra o link ou escaneie o QR da sala. Se já entrou antes neste aparelho, abra o link original de novo.</p>'
+  // Sem nome de dominio na pagina: ela segue sem traco do time; quem decide quem entra e o servidor.
+  + (googleNext === undefined ? '' : `<p><a href="${GOOGLE_START}?next=${encodeURIComponent(googleNext)}">Entrar com Google</a> (conta do trabalho)</p>`)
+  + '\n';
 
 const keyHash = (s: string) => createHash('sha256').update(s).digest();
 function sameKey(given: string | null | undefined, want: Buffer): boolean {
@@ -247,6 +253,10 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
   const accessKeyRaw = o.accessKey || undefined;
   const accessKey = accessKeyRaw ? keyHash(accessKeyRaw) : null;
+  const accessCookie = (secure: string) =>
+    `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`;
+  if (o.google && (!accessKey || !publicBase)) throw new Error('login Google exige accessKey e publicUrl');
+  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase, accessCookie) : null;
   // Relogio do balde de mensagens: parede no jogo real; tempo do jogo com manualClock (senao o sim, mais rapido que a parede, perde toques).
   let manualMs = 0;
   const clock = o.manualClock ? () => manualMs : () => performance.now();
@@ -276,14 +286,21 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         const target = /^\/(?![/\\])/.test(here) ? here : '/';
         const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
         res.writeHead(302, {
-          'set-cookie': `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`,
+          'set-cookie': accessCookie(secure),
           location: target + (rest ? `?${rest}` : ''),
           'cache-control': 'no-store',
         }).end();
         return;
       }
+      if (google && path.startsWith(GOOGLE_START)) {
+        google.handle(req, res, path, params).then((mine) => { if (!mine) res.writeHead(404).end(); }, () => {
+          if (res.headersSent) res.destroy(); else res.writeHead(500).end();
+        });
+        return;
+      }
       if (!sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
-        res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(DENIED_HTML);
+        res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+          .end(DENIED_HTML(google ? raw : undefined));
         return;
       }
     }

@@ -58,6 +58,8 @@ Ambiente:
 | `PORT` | porta HTTP + WebSocket (padrao 8080) |
 | `HOST` | interface (padrao `0.0.0.0`) |
 | `PUBLIC_URL` | base do link/QR que o celular abre, ex. `https://sala.exemplo`. Sem ela, o servidor usa o primeiro IPv4 da LAN. |
+| `SEPTOWER_ACCESS_KEY` | chave do time: paginas e `/ws` exigem `?k=` (vira cookie) ou o cookie. Sem ela o site fica aberto (dev, CI). O QR da sala ja leva a chave. |
+| `SEPTOWER_GOOGLE_CLIENT_ID`, `SEPTOWER_GOOGLE_CLIENT_SECRET`, `SEPTOWER_GOOGLE_DOMAINS` | Opcional: botao **Entrar com Google** na pagina de acesso restrito. Entra quem tem conta Google Workspace de um dos dominios (separados por virgula), conferido pelo claim `hd` no servidor; recebe o mesmo cookie do link. Exige `SEPTOWER_ACCESS_KEY` e `PUBLIC_URL`; o URI de redirecionamento autorizado no cliente OAuth e `PUBLIC_URL` + `/auth/google/callback`. |
 | `SEPTOWER_DEV_GOAL_HEIGHT` | so dev/E2E: meta de altura (m) baixa para a partida acabar rapido; precisa ser numero > 0 (senao o servidor nao sobe) |
 | `SEPTOWER_DEV_MATCH_SEED` | Opcional para reprodução em desenvolvimento: inteiro de 0 a 2147483647. Sem ele, cada partida usa uma seed aleatória. No ensaio de oito telas, `E2E_SEED` seleciona a sequência das peças (padrão 42); ações de jogadores e tempo de rede não são simulados pela seed. |
 
