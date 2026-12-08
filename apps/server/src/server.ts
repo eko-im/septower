@@ -11,7 +11,7 @@ import {
   type ClientMsg, type ServerMsg,
 } from '@septower/shared';
 import { adminHtml } from './admin.js';
-import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_START, type GoogleAuthOptions } from './google-auth.js';
+import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_START, PAGE_HEADERS, type GoogleAuthOptions } from './google-auth.js';
 import { Room, type Peer } from './room.js';
 
 export interface ServerOptions {
@@ -257,7 +257,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const accessCookie = (secure: string) =>
     `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`;
   if (o.google && (!accessKey || !publicBase)) throw new Error('login Google exige accessKey e publicUrl');
-  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase) : null;
+  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase, ACCESS_COOKIE) : null;
   /** Chave do link ou sessao Google valida: os dois abrem as paginas e o /ws. */
   const allowed = (req: IncomingMessage) => !accessKey || sameKey(cookieValue(req, ACCESS_COOKIE), accessKey) || !!google?.session(req);
   // Relogio do balde de mensagens: parede no jogo real; tempo do jogo com manualClock (senao o sim, mais rapido que a parede, perde toques).
@@ -267,6 +267,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
     // Site de time, nao produto publico: nenhum buscador indexa nem segue links (inclui 404/302/405).
     res.setHeader('x-robots-tag', 'noindex, nofollow');
+    // HTTPS so: o navegador nunca mais tenta http:// neste host (Fly ja redireciona; isto fecha o primeiro pedido).
+    if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('strict-transport-security', 'max-age=31536000');
     const path = decodeURIComponentSafe((req.url ?? '/').split('?')[0]!);
     if (path === null) { res.writeHead(400).end(); return; }
     // So as acoes do admin aceitam POST.
@@ -307,8 +309,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         return;
       }
       if (!allowed(req)) {
-        res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-          .end(DENIED_HTML(google ? raw : undefined));
+        res.writeHead(401, PAGE_HEADERS).end(DENIED_HTML(google ? raw : undefined));
         return;
       }
     }
@@ -341,7 +342,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
 
   function adminRoute(req: IncomingMessage, res: ServerResponse, path: string, g: NonNullable<typeof google>): void {
     const s = g.session(req);
-    const html = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
+    const html = PAGE_HEADERS;
     if (!s) {
       if (req.method === 'POST') { res.writeHead(401).end(); return; }
       res.writeHead(302, { location: `${GOOGLE_START}?next=${encodeURIComponent('/admin/')}`, 'cache-control': 'no-store' }).end();
@@ -365,9 +366,12 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     if (!m || (origin !== undefined && origin !== new URL(publicBase!).origin)) { res.writeHead(403).end(); return; }
     let body = '';
     req.setEncoding('utf8');
+    req.setTimeout(10_000, () => req.destroy());
     req.on('data', (d: string) => { body += d; if (body.length > 2048) req.destroy(); });
     req.on('end', () => {
-      if (!g.csrfOk(req, new URLSearchParams(body).get('csrf'))) { res.writeHead(403).end(); return; }
+      const form = new URLSearchParams(body);
+      if (!g.csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return; }
+      if (form.get('confirm') !== 'yes') { res.writeHead(303, { location: '/admin/', 'cache-control': 'no-store' }).end(); return; }
       const closed = closeRoom(m[1]!);
       audit('admin_close_room', { email: s.email, room: m[1], closed });
       res.writeHead(303, { location: '/admin/', 'cache-control': 'no-store' }).end();

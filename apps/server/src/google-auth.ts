@@ -32,7 +32,15 @@ export interface Session { email: string; admin: boolean }
 export const GOOGLE_START = '/auth/google';
 export const GOOGLE_CALLBACK = '/auth/google/callback';
 export const GOOGLE_LOGOUT = '/auth/logout';
-export const SESSION_COOKIE = 'septower_s';
+/** __Host-: so HTTPS, Path=/, sem Domain; nenhum subdominio consegue plantar ou ler. Em dev (http) fica sem o prefixo. */
+export const SESSION_COOKIE = '__Host-septower_s';
+const SESSION_COOKIE_DEV = 'septower_s';
+/** Paginas HTML do acesso e do admin: sem moldura de outro site, sem script, sem vazar Referer. */
+export const PAGE_HEADERS = {
+  'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+  'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff',
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+};
 const STATE_COOKIE = 'septower_oauth';
 const STATE_MAX_AGE = 600;
 const GOOGLE_ISS = new Set(['https://accounts.google.com', 'accounts.google.com']);
@@ -83,9 +91,8 @@ export function checkClaims(
   if (!email.includes('@')) return { ok: false, why: 'email' };
   const hd = typeof c.hd === 'string' ? c.hd.toLowerCase() : '';
   const authoritative = GOOGLE_MAIL.includes(domainOf(email)) || (hd !== '' && domainOf(email) === hd);
-  if ((o.admins ?? []).includes(email)) {
-    return authoritative ? { ok: true, email, admin: true } : { ok: false, why: 'admin_not_google_authoritative' };
-  }
+  // Admin so quando o Google responde pelo email; senao cai na regra de membro abaixo.
+  if (authoritative && (o.admins ?? []).includes(email)) return { ok: true, email, admin: true };
   // hd e quem decide; o email pode estar num dominio secundario do mesmo Workspace, desde que listado.
   if (!hd || !o.domains.includes(hd)) return { ok: false, why: 'hd' };
   if (!o.domains.includes(domainOf(email))) return { ok: false, why: 'email' };
@@ -97,6 +104,9 @@ function jwksCache(url: string) {
   let keys = new Map<string, KeyObject>();
   let until = 0;
   let lastFetch = 0;
+  let inflight: Promise<void> | null = null;
+  /** Uma busca por vez; se falhar, segue com as chaves que ja tinha. */
+  const refresh = () => (inflight ??= load().catch(() => {}).finally(() => { inflight = null; }));
   async function load(): Promise<void> {
     lastFetch = Date.now();
     const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
@@ -112,9 +122,9 @@ function jwksCache(url: string) {
     until = Date.now() + Math.min(Number(age ?? 3600), 86_400) * 1000;
   }
   return async (kid: string): Promise<KeyObject | null> => {
-    if (Date.now() >= until) await load();
+    if (Date.now() >= until) await refresh();
     // Chave nova (rotacao do Google): busca de novo, no maximo uma vez por minuto.
-    if (!keys.has(kid) && Date.now() - lastFetch > 60_000) await load();
+    if (!keys.has(kid) && Date.now() - lastFetch > 60_000) await refresh();
     return keys.get(kid) ?? null;
   };
 }
@@ -141,7 +151,7 @@ const FAIL_HTML = (msg: string, next: string) => '<!doctype html><meta charset="
   + `<p>${escHtml(msg)}</p><p><a href="${GOOGLE_START}?next=${encodeURIComponent(next)}">Tentar de novo</a> ou abra o link de convite.</p>\n`;
 
 /** Atende /auth/google, /auth/google/callback e /auth/logout; le e valida a sessao dos outros pedidos. */
-export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
+export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCookieName: string) {
   const domains = norm(o.domains);
   const admins = norm(o.adminEmails);
   if (domains.length === 0 && admins.length === 0) throw new Error('login Google sem dominio nem admin (SEPTOWER_GOOGLE_DOMAINS / SEPTOWER_ADMIN_EMAILS)');
@@ -150,6 +160,10 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
   const maxAge = o.sessionMaxAgeSec ?? 12 * 3600;
   const redirectUri = `${base}${GOOGLE_CALLBACK}`;
   const baseHost = new URL(base).host;
+  // Secure pelo endereco publico, nao por cabecalho que o cliente manda.
+  const https = new URL(base).protocol === 'https:';
+  const secure = https ? '; Secure' : '';
+  const sessionName = https ? SESSION_COOKIE : SESSION_COOKIE_DEV;
   const authUrl = o.authUrl ?? 'https://accounts.google.com/o/oauth2/v2/auth';
   const tokenUrl = o.tokenUrl ?? 'https://oauth2.googleapis.com/token';
   const keyFor = jwksCache(o.jwksUrl ?? 'https://www.googleapis.com/oauth2/v3/certs');
@@ -158,14 +172,14 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
 
   const sign = (payload: string) => createHmac('sha256', hmacKey).update(payload).digest('base64url');
 
-  function sessionCookie(s: Session, secure: string): string {
-    const payload = Buffer.from(JSON.stringify({ e: s.email, a: s.admin ? 1 : 0, x: Math.floor(Date.now() / 1000) + maxAge })).toString('base64url');
-    return `${SESSION_COOKIE}=${payload}.${sign(payload)}; ${cookieAttrs('/', maxAge, secure)}`;
+  function sessionCookie(s: Session): string {
+    const payload = Buffer.from(JSON.stringify({ i: randomBytes(12).toString('base64url'), e: s.email, a: s.admin ? 1 : 0, x: Math.floor(Date.now() / 1000) + maxAge })).toString('base64url');
+    return `${sessionName}=${payload}.${sign(payload)}; ${cookieAttrs('/', maxAge, secure)}`;
   }
 
   /** Sessao valida e ainda permitida pela configuracao atual (tirar o email ou o dominio corta na hora). */
   function session(req: IncomingMessage): Session | null {
-    const v = cookie(req, SESSION_COOKIE);
+    const v = cookie(req, sessionName);
     const dot = v?.indexOf('.') ?? -1;
     if (!v || dot < 1) return null;
     const payload = v.slice(0, dot);
@@ -177,9 +191,9 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
     return domains.includes(domainOf(email)) ? { email, admin: false } : null;
   }
 
-  function fail(res: ServerResponse, status: number, msg: string, secure: string, next = '/'): void {
+  function fail(res: ServerResponse, status: number, msg: string, next = '/'): void {
     res.writeHead(status, {
-      'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+      ...PAGE_HEADERS,
       'set-cookie': `${STATE_COOKIE}=; ${cookieAttrs(GOOGLE_CALLBACK, 0, secure)}`,
     }).end(FAIL_HTML(msg, next));
   }
@@ -188,11 +202,14 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
     if (path !== GOOGLE_START && path !== GOOGLE_CALLBACK && path !== GOOGLE_LOGOUT) return false;
     // HEAD nao pode gastar o codigo de uso unico do callback.
     if (req.method !== 'GET') { res.writeHead(405, { allow: 'GET' }).end(); return true; }
-    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     if (path === GOOGLE_LOGOUT) {
       const s = session(req);
       if (s) audit('logout', { email: s.email });
-      res.writeHead(302, { 'set-cookie': `${SESSION_COOKIE}=; ${cookieAttrs('/', 0, secure)}`, location: '/', 'cache-control': 'no-store' }).end();
+      // Sai de tudo: sessao e chave do link. Roubo de sessao: trocar SEPTOWER_SESSION_SECRET derruba todas.
+      res.writeHead(302, {
+        'set-cookie': [`${sessionName}=; ${cookieAttrs('/', 0, secure)}`, `${accessCookieName}=; ${cookieAttrs('/', 0, secure)}`],
+        location: '/', 'cache-control': 'no-store',
+      }).end();
       return true;
     }
     if (path === GOOGLE_START) {
@@ -226,11 +243,11 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
     const next = safeNext(Buffer.from(nextB64 ?? '', 'base64url').toString('utf8'));
     const code = params.get('code');
     if (saved.length !== 4 || !state || !nonce || !verifier || !sameText(params.get('state') ?? '', state)) {
-      fail(res, 400, 'O login expirou ou veio de outra aba.', secure);
+      fail(res, 400, 'O login expirou ou veio de outra aba.');
       return true;
     }
     if (!code) {
-      fail(res, 403, 'Login com Google cancelado.', secure, next);
+      fail(res, 403, 'Login com Google cancelado.', next);
       return true;
     }
     let claims: Record<string, unknown> | null = null;
@@ -250,18 +267,18 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
       claims = null;
     }
     if (!claims) {
-      fail(res, 502, 'Não consegui confirmar o login com o Google.', secure, next);
+      fail(res, 502, 'Não consegui confirmar o login com o Google.', next);
       return true;
     }
     const v = checkClaims(claims, { clientId: o.clientId, nonce, domains, admins, nowSec: Math.floor(Date.now() / 1000) });
     if (!v.ok) {
-      audit('login_refused', { why: v.why });
-      fail(res, 403, 'Esta conta Google não tem acesso. Use a conta do trabalho ou o link de convite.', secure, next);
+      audit('login_refused', { why: v.why, hd: typeof claims.hd === 'string' ? claims.hd : null });
+      fail(res, 403, 'Esta conta Google não tem acesso. Use a conta do trabalho ou o link de convite.', next);
       return true;
     }
     audit('login', { email: v.email, admin: v.admin });
     res.writeHead(302, {
-      'set-cookie': [sessionCookie({ email: v.email, admin: v.admin }, secure), `${STATE_COOKIE}=; ${cookieAttrs(GOOGLE_CALLBACK, 0, secure)}`],
+      'set-cookie': [sessionCookie({ email: v.email, admin: v.admin }), `${STATE_COOKIE}=; ${cookieAttrs(GOOGLE_CALLBACK, 0, secure)}`],
       location: next,
       'cache-control': 'no-store',
     }).end();
@@ -270,7 +287,7 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string) {
 
   /** Token anti-CSRF preso a sessao atual: muda quando a sessao muda. */
   function csrf(req: IncomingMessage): string {
-    return createHmac('sha256', hmacKey).update(`csrf\0${cookie(req, SESSION_COOKIE) ?? ''}`).digest('base64url');
+    return createHmac('sha256', hmacKey).update(`csrf\0${cookie(req, sessionName) ?? ''}`).digest('base64url');
   }
   const csrfOk = (req: IncomingMessage, given: string | null) => typeof given === 'string' && sameText(given, csrf(req));
 

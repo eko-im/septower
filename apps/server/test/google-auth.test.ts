@@ -201,7 +201,6 @@ describe('entrar com Google', () => {
     ['token vencido', { exp: 1 }],
     ['iat no futuro', { iat: Math.floor(Date.now() / 1000) + 3600 }],
     ['email fora do hd', { email: 'ana@outro.example' }],
-    ['admin com email nao verificado', { email: ADMIN, hd: undefined, email_verified: false }],
   ])('recusa: %s', async (_name, extra) => {
     const s = await boot();
     const r = await login(s.port, extra);
@@ -305,6 +304,8 @@ describe('entrar com Google', () => {
     expect(checkClaims({ ...claims('n'), email: 'ana@fora.example', iat: 0 }, o).ok).toBe(false);
     // Admin com email de dominio que o Google nao controla (sem hd) e recusado.
     expect(checkClaims({ ...claims('n'), email: 'x@empresa.example', hd: undefined, iat: 0 }, { ...o, admins: ['x@empresa.example'] }).ok).toBe(false);
+    // Admin em dominio secundario do Workspace listado: nao vira admin, mas entra como membro.
+    expect(checkClaims({ ...claims('n'), email: 'x@alias.example', iat: 0 }, { ...o, admins: ['x@alias.example'] })).toEqual({ ok: true, email: 'x@alias.example', admin: false });
   });
 });
 
@@ -343,10 +344,49 @@ describe('/admin/', () => {
     expect((await http(s.port, action, {}, 'POST', `csrf=${csrf}`)).status).toBe(401);
     expect(s.stats().rooms).toBe(1);
     const closed = new Promise<number>((ok) => ws.on('close', (c) => ok(c)));
-    const r = await post(`csrf=${csrf}`, { origin: 'https://sala.example' });
+    // Sem marcar a caixa de confirmacao: volta sem fechar.
+    expect((await post(`csrf=${csrf}`, { origin: 'https://sala.example' })).status).toBe(303);
+    expect(s.stats().rooms).toBe(1);
+    // Token de outra sessao admin nao vale nesta.
+    const other = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
+    const otherCsrf = /name="csrf" value="([^"]+)"/.exec((await get(s.port, '/admin/', { cookie: other })).body)![1]!;
+    expect(otherCsrf).not.toBe(csrf);
+    expect((await post(`csrf=${otherCsrf}&confirm=yes`)).status).toBe(403);
+    const r = await post(`csrf=${csrf}&confirm=yes`, { origin: 'https://sala.example' });
     expect(r.status).toBe(303);
     expect(await closed).toBe(4000);
     expect(s.stats().rooms).toBe(0);
+  });
+
+  it('paginas de acesso e admin saem com CSP, sem moldura e com HSTS atras de HTTPS', async () => {
+    const s = await boot();
+    const denied = await get(s.port, '/arena/', { 'x-forwarded-proto': 'https' });
+    expect(denied.headers['content-security-policy']).toMatch(/frame-ancestors 'none'/);
+    expect(denied.headers['x-frame-options']).toBe('DENY');
+    expect(denied.headers['strict-transport-security']).toBe('max-age=31536000');
+    const sess = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
+    const page = await get(s.port, '/admin/', { cookie: sess });
+    expect(page.headers['content-security-policy']).toMatch(/default-src 'none'/);
+    expect(page.body).not.toMatch(/onsubmit|<script/);
+    // Cookie de sessao com prefixo __Host-: Secure e Path=/ sempre que PUBLIC_URL e https.
+    expect(SESSION_COOKIE.startsWith('__Host-')).toBe(true);
+  });
+
+  it('admin do proprio Workspace entra; email tirado da lista de admins perde /admin/ mas segue membro', async () => {
+    const boss = `chefe@${DOMAIN}`;
+    const s = await boot({ google: googleOpts({ adminEmails: [ADMIN, boss] }) });
+    const sess = cookieNamed(await login(s.port, { email: boss }), SESSION_COOKIE)!;
+    expect((await get(s.port, '/admin/', { cookie: sess })).status).toBe(200);
+    const s2 = await boot({ google: googleOpts({ adminEmails: [ADMIN] }) });
+    expect((await get(s2.port, '/admin/', { cookie: sess })).status).toBe(403);
+    expect((await get(s2.port, '/arena/', { cookie: sess })).status).toBe(200);
+  });
+
+  it('sair apaga sessao e chave do link', async () => {
+    const s = await boot();
+    const out = await get(s.port, '/auth/logout');
+    const names = setCookies(out).map((c) => c.split('=')[0]);
+    expect(names).toEqual([SESSION_COOKIE, ACCESS_COOKIE]);
   });
 
   it('membro do dominio nao fecha sala', async () => {

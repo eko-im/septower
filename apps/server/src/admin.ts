@@ -7,15 +7,17 @@
 //  · @impact nenhuma rota nova sem sessao admin; sem IP nem nome de jogador na pagina (LGPD) */
 export interface AdminRoom { code: string; phase: string; players: number; connected: number; idleSec: number }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 export function adminHtml(o: { email: string; base: string; accessKey: string | undefined; rooms: AdminRoom[]; csrf: string; flash?: string }): string {
   const invite = (path: string) => o.accessKey ? `${o.base}${path}?k=${encodeURIComponent(o.accessKey)}` : `${o.base}${path}`;
   const rows = o.rooms.length === 0
     ? '<tr><td colspan="6">Nenhuma sala viva.</td></tr>'
     : o.rooms.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.phase)}</td><td>${r.players}</td><td>${r.connected}</td><td>${r.idleSec}s</td>`
-      + `<td><form method="post" action="/admin/rooms/${encodeURIComponent(r.code)}/close" onsubmit="return confirm('Fechar a sala ${esc(r.code)}? Quem está nela cai.')">`
-      + `<input type="hidden" name="csrf" value="${esc(o.csrf)}"><button>Fechar</button></form></td></tr>`).join('');
+      // Sem script (CSP default-src 'none'): a confirmacao e a caixa obrigatoria.
+      + `<td><form method="post" action="/admin/rooms/${encodeURIComponent(r.code)}/close">`
+      + `<input type="hidden" name="csrf" value="${esc(o.csrf)}">`
+      + '<label><input type="checkbox" name="confirm" value="yes" required> quem está nela cai</label> <button>Fechar</button></form></td></tr>').join('');
   return '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
     + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>septower admin</title>'
     + '<style>body{font:15px system-ui,sans-serif;margin:1.5rem;max-width:56rem}td,th{padding:.3rem .6rem;text-align:left}'
