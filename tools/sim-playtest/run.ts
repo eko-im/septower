@@ -12,11 +12,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EPISODES, SERIES_BREAK_SECONDS, type DifficultyId, type EpisodeId, type ModeId } from '@septower/shared';
-import { gameJson, markdown, runKpis, sessionKpis, winRatios } from './kpi.js';
-import { planRuns } from './matrix.js';
+import { gameJson, markdown, runKpis, seriesReport, sessionKpis, winRatios } from './kpi.js';
+import { parseSeedBase, planRuns } from './matrix.js';
 import { runSim, type SimOptions, type SimResult } from './sim.js';
 
-const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
+// Valor = tudo depois do primeiro `=` (o JSON de --one pode conter `=`).
+const arg = (k: string, d: string) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const list = (k: string, d: string) => arg(k, d).split(',').filter(Boolean);
 
 if (process.argv.includes('--one')) {
@@ -42,6 +43,7 @@ const maxSeconds = Number(arg('max-seconds', '240'));
 const noCast = process.argv.includes('--no-cast');
 // R10 --series: 1 run por sessao, a serie do lobby (ep. 1..4 + intervalos) num start so; teto = 4 partidas + intervalos.
 const series = process.argv.includes('--series');
+const seedBase = parseSeedBase(arg('seed-base', '0'));
 const runs: SimOptions[] = planRuns({
   seeds: list('seeds', '1').map(Number),
   modes: list('modes', 'RACE,SURVIVAL,PUZZLE') as ModeId[],
@@ -49,7 +51,7 @@ const runs: SimOptions[] = planRuns({
   episodes: list('episodes', Object.keys(EPISODES).join(',')).map(Number) as EpisodeId[],
   seats: list('seats', '3,5,7').map(Number) as (3 | 5 | 7)[],
   maxSeconds,
-  seedBase: Number(arg('seed-base', '0')),
+  seedBase,
   noCast,
   ...(series ? { series: { breakSeconds: SERIES_BREAK_SECONDS } } : {}),
 });
@@ -88,8 +90,7 @@ const outDir = arg('out', '/tmp/sim-playtest');
 mkdirSync(outDir, { recursive: true });
 if (series) {
   // Os KPIs por partida nao se aplicam a um run que junta 4 partidas: aqui so a duracao da serie.
-  const rows = results.map((r) => ({ session: r.options.session, seriesSeconds: r.seriesSeconds ?? null, episodes: r.seriesEpisodes ?? 0, episodeSeconds: r.seriesEpisodeSeconds ?? [] }));
-  writeFileSync(join(outDir, 'sim-series.json'), JSON.stringify({ concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), breakSeconds: SERIES_BREAK_SECONDS, rows }, null, 1));
+  writeFileSync(join(outDir, 'sim-series.json'), JSON.stringify(seriesReport(results, { concurrency, wallSeconds: Math.round((Date.now() - t0) / 1000), breakSeconds: SERIES_BREAK_SECONDS, seedBase }), null, 1));
   console.log(`saida: ${join(outDir, 'sim-series.json')}`);
   process.exit(0);
 }

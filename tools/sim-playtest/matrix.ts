@@ -17,12 +17,30 @@ export interface SeedKey {
   base?: number;
 }
 
-/** FNV-1a 32 bits da chave textual da celula, sem sinal (Rng do jogo usa `seed >>> 0`). */
+/** fmix32 do MurmurHash3: bijetiva em uint32 e fmix32(0) = 0. */
+function fmix32(x: number): number {
+  x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b);
+  x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+/** --seed-base valido: inteiro sem sinal de 32 bits. */
+export function parseSeedBase(v: string): number {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) throw new Error(`--seed-base precisa ser inteiro 0..4294967295, veio ${v}`);
+  return n;
+}
+
+/**
+ * FNV-1a 32 bits da chave textual da celula, XOR fmix32(base), sem sinal (Rng do jogo usa `seed >>> 0`).
+ * A base entra depois do hash da celula por operacao bijetiva: numa celula fixa, bases distintas dao seeds
+ * distintas (FNV-1a com a base no prefixo deixava duas bases repetirem a matriz inteira). Base 0 = hash da celula.
+ */
 export function matchSeed(k: SeedKey): number {
-  const key = `${k.base ?? 0}|${k.mode}|${k.difficulty}|ep${k.episode}|${k.seats}p|s${k.s}`;
+  const key = `${k.mode}|${k.difficulty}|ep${k.episode}|${k.seats}p|s${k.s}`;
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
-  return h >>> 0;
+  return ((h >>> 0) ^ fmix32((k.base ?? 0) >>> 0)) >>> 0;
 }
 
 export interface MatrixOptions {

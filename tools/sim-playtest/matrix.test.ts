@@ -1,7 +1,7 @@
 // #100: a seed de uma celula nao depende de quais celulas estao na rodada nem da ordem delas.
 import { describe, expect, it } from 'vitest';
-import { gameJson, runKpis } from './kpi.js';
-import { matchSeed, planRuns, type MatrixOptions } from './matrix.js';
+import { gameJson, runKpis, seriesReport } from './kpi.js';
+import { matchSeed, parseSeedBase, planRuns, type MatrixOptions } from './matrix.js';
 import { runSim, type SimOptions, type SimResult } from './sim.js';
 
 const full: MatrixOptions = {
@@ -41,13 +41,30 @@ describe('seed por celula da matriz (#100)', () => {
     expect(runs.every((o) => Number.isInteger(o.seed) && o.seed >= 0 && o.seed < 2 ** 32)).toBe(true);
   });
 
+  it('bases distintas nunca repetem a matriz (par que colidia com FNV-1a da base no prefixo)', () => {
+    const seeds = (base: number) => planRuns({ ...full, seedBase: base }).map((o) => o.seed);
+    const a = seeds(40189); const b = seeds(797186);
+    expect(a.some((x, i) => x === b[i])).toBe(false);
+    expect(parseSeedBase('0')).toBe(0);
+    expect(parseSeedBase('4294967295')).toBe(4294967295);
+    for (const bad of ['-1', '1.5', '4294967296', 'x']) expect(() => parseSeedBase(bad)).toThrow();
+  });
+
+  it('sim-series.json grava seedBase e a seed de cada linha', () => {
+    const [o] = planRuns({ ...full, seeds: [1], modes: ['RACE'], difficulties: ['INTERN'], seats: [3], seedBase: 41, series: { breakSeconds: 10 } });
+    const rep = seriesReport([{ options: o!, seriesSeconds: 200, seriesEpisodes: 4, seriesEpisodeSeconds: [50, 50, 50, 50] } as unknown as SimResult], { concurrency: 1, wallSeconds: 1, breakSeconds: 10, seedBase: 41 });
+    expect(rep.seedBase).toBe(41);
+    expect(rep.rows[0]!.seed).toBe(matchSeed({ mode: 'RACE', difficulty: 'INTERN', episode: 1, seats: 3, s: 1, base: 41 }));
+  });
+
   it('partida real: celula da varredura parcial e da matriz completa dao os mesmos bytes', async () => {
     const short = (o: SimOptions): SimOptions => ({ ...o, devGoalHeight: 3, maxSeconds: 45 });
     const game = (r: SimResult) => gameJson({ ...r, kpis: runKpis(r) });
     const fromFull = planRuns({ ...full, seeds: [1, 2], modes: ['SURVIVAL', 'RACE'], difficulties: ['PLENO', 'INTERN'] })
-      .find((o) => o.mode === 'RACE' && o.difficulty === 'INTERN' && o.episode === 2 && o.seats === 3 && o.session?.endsWith('/s2'))!;
+      .find((o) => o.mode === 'RACE' && o.difficulty === 'INTERN' && o.episode === 2 && o.seats === 3 && o.session?.endsWith('/s2'));
+    expect(fromFull, 'celula RACE/INTERN/ep2/3p/s2 nao achada na matriz').toBeDefined();
     const fromPart = planRuns({ ...full, seeds: [2], modes: ['RACE'], difficulties: ['INTERN'], episodes: [2], seats: [3] })[0]!;
-    const [a, b] = await Promise.all([runSim(short(fromFull)), runSim(short(fromPart))]);
+    const [a, b] = await Promise.all([runSim(short(fromFull!)), runSim(short(fromPart))]);
     expect(a.reachedResults).toBe(true);
     expect(game(b)).toBe(game(a));
   }, 120_000);
