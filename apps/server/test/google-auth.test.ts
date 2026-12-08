@@ -523,12 +523,19 @@ describe('/admin/', () => {
     // Logado pelo Google e com o convite da sala A: a sessao vence, o socket na sala A segue (rebaixado ao convite).
     const mixed = await join(`${sess}; ${both}`, { t: 'join', room: a.code, name: 'Bia' });
     expect(mixed.got.some((m) => m.t === 'seat')).toBe(true);
+    // TV da sala A com o convite de A no cookie: ao vencer a sessao nao vira convidado, cai.
+    const tv = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: `${sess}; ${both}` } });
+    await new Promise<void>((ok) => tv.on('open', () => ok()));
+    tv.send(JSON.stringify({ t: 'watch', room: a.code }));
     let code = 0;
     mixed.ws.on('close', (c) => { code = c; });
-    await new Promise((ok) => setTimeout(ok, 2600));
+    // (A sala B, vazia, expira sozinha antes; a A segue viva porque tem jogador.)
+    const closes = [a.ws, tv].map((w) => new Promise<number>((ok) => w.on('close', (c) => ok(c))));
+    // Sessao vence: a TV so com sessao e a TV com convite caem com 4003; o jogador com convite da sala segue.
+    expect(await Promise.all(closes)).toEqual([4003, 4003]);
     expect(code).toBe(0);
     expect(mixed.ws.readyState).toBe(WebSocket.OPEN);
-    for (const w of [a.ws, b.ws, mixed.ws]) w.terminate();
+    for (const w of [b.ws, mixed.ws]) w.terminate();
   });
 
   it('sair funciona com a sessao ja vencida', async () => {

@@ -362,7 +362,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     if (c.scope === null) {
       if (allowed(c.req)) return true;
       const t = c.room ? roomJoinToken.get(c.room.code) : undefined;
-      if (!t || !joinTokensOf(c.req).includes(t)) return false;
+      // So vaga de jogador rebaixa ao convite; TV/host da sala nao vira convidado (o convite nao da papel de TV).
+      if (!t || c.room!.arenas.has(c.peer) || !joinTokensOf(c.req).includes(t)) return false;
       c.scope = new Set([t]);
       return true;
     }
