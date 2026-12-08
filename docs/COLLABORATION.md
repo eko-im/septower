@@ -2,7 +2,7 @@
 
 Fonte única das regras para os dois harnesses que trabalham neste repo ao
 mesmo tempo. O canal primário entre harnesses é o barramento AI-WAN
-(seção 10). A issue [#33](https://github.com/ekson73/septower/issues/33)
+(seção 10). A issue [#33](https://github.com/eko-im/septower/issues/33)
 é o fallback e o índice público. Este arquivo só fixa as regras. Mudar uma
 regra = PR neste arquivo.
 
@@ -57,6 +57,15 @@ do comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
   - `gh pr checks <n>` verde no HEAD atual;
   - review de uma sessão que não escreveu o PR, citando esse HEAD.
 - HEAD mudou depois do review? O review venceu. Peça de novo.
+- Revisores bot (Codex, Devin, Bugbot, Amazon Q, Copilot, Qodo) são
+  conselho, não portão. Responda ou resolva o que eles apontam, mas não
+  espere por eles (nem 5 min): o portão é sempre a revisão de uma sessão
+  independente (item acima), com ou sem bot.
+- Exceção ao verde acima: check vermelho só por cota esgotada (Copilot,
+  Snyk) não bloqueia merge.
+- O Amazon Q Developer para GitHub avisa nos PRs que perde suporte em
+  30/01/2027. Não é substituído
+  ([eko-im/eko-backlog#376](https://github.com/eko-im/eko-backlog/issues/376) item 5).
 
 ## 5. Conflitos
 
