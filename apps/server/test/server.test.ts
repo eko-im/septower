@@ -335,7 +335,7 @@ describe('servidor: limites e ciclo de vida', () => {
     expect((await arena.next('results')).winner).toBe(winner);
   }, 40_000);
 
-  it('arena espectadora recebe formas e snapshots; vira host se o host sai', async () => {
+  it('arena espectadora recebe formas e snapshots; nunca vira host, nem se o host sai (#78)', async () => {
     const s = await boot();
     const host = await client(s);
     host.send({ t: 'create' });
@@ -348,8 +348,12 @@ describe('servidor: limites e ciclo de vida', () => {
     expect((await tv.next('role')).role).toBe('spectator');
     expect((await tv.next('shapes')).shapes.length).toBeGreaterThanOrEqual(7);
     expect((await tv.next('snapshot')).snap.seats).toHaveLength(7);
+    const mark = tv.mark();
     host.ws.close();
-    expect((await tv.next('role', (r) => r.role === 'host')).role).toBe('host');
+    await host.closedWith();
+    tv.send({ t: 'start' });
+    expect((await tv.next('error', undefined, 5000, mark)).code).toBe('not_host');
+    expect(tv.inbox.filter((m) => m.t === 'role').map((m) => m.role)).toEqual(['spectator']);
   });
 
   it('sala sem ninguem expira; o token morre junto', async () => {
