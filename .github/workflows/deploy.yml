@@ -95,7 +95,7 @@ jobs:
       - if: env.FLY_API_TOKEN != ''
         run: flyctl deploy --remote-only --build-only --push --image-label "gh-${GITHUB_SHA::12}"
       - if: env.FLY_API_TOKEN != '' && inputs.force != true
-        run: .github/scripts/wait-idle.sh https://septower.fly.dev 45
+        run: bash .github/scripts/wait-idle.sh https://septower.fly.dev 45
       # --ha=false: uma maquina so (as salas ficam na memoria de um processo).
       - if: env.FLY_API_TOKEN != ''
         run: flyctl deploy --ha=false --image "registry.fly.io/septower:gh-${GITHUB_SHA::12}"
