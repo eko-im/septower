@@ -68,9 +68,10 @@ function stateCookie(value: string, maxAge: number, secure: string): string {
   return `${STATE_COOKIE}=${value}; Path=${GOOGLE_CALLBACK}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
 }
 
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const FAIL_HTML = (msg: string) => '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
   + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title>'
-  + `<p>${msg}</p><p><a href="${GOOGLE_START}">Tentar de novo</a> ou abra o link de convite.</p>\n`;
+  + `<p>${escHtml(msg)}</p><p><a href="${GOOGLE_START}">Tentar de novo</a> ou abra o link de convite.</p>\n`;
 
 /**
  * Atende /auth/google e /auth/google/callback. Devolve false se o caminho nao e dele.
@@ -112,6 +113,7 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, grant: (sec
       }).end();
       return true;
     }
+    // state, nonce e next vao em base64url (sem '.'), entao '.' separa os tres sem ambiguidade.
     const saved = cookie(req, STATE_COOKIE)?.split('.') ?? [];
     const [state, nonce, nextB64] = saved;
     const code = params.get('code');
