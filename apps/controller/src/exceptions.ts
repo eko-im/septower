@@ -1,6 +1,6 @@
 // Excecoes do card: onde uma regra (rules.ts) muda o efeito de um personagem num modo e dificuldade, o card diz.
 // Lido de DIFFICULTIES, como o sim (sim.ts createSeat, light/dark): o texto acompanha o numero sem copia a mao.
-import { DIFFICULTIES, resolveModifiers, type DifficultyId } from './shared.js';
+import { DIFFICULTIES, resolveModifiers, SUPREME, type DifficultyId } from './shared.js';
 import type { CharacterId } from '@septower/shared/view';
 
 type Mods = ReturnType<typeof resolveModifiers>;
@@ -55,6 +55,10 @@ export function ruleChanges(id: CharacterId): { where: string; phrase: string | 
     if (id === 'emilson') {
       if (d.puzzleSwarmFix === false) out.push({ where: `PUZZLE ${at}`, phrase: 'a Orquestração Swarm não corrige bloco' });
       if (d.survivalSwarmFix === false) out.push({ where: `SURVIVAL ${at}`, phrase: 'a Orquestração Swarm não corrige bloco' });
+    }
+    if (id === 'aurelio' && d.puzzleQualityGateBlocks !== undefined && d.puzzleQualityGateBlocks !== SUPREME.aurelio.qualityGateBlocks) {
+      const n = d.puzzleQualityGateBlocks;
+      out.push({ where: `PUZZLE ${at}`, phrase: `o Quality Gate perdoa ${n} ${n === 1 ? 'perda' : 'perdas'}, não ${SUPREME.aurelio.qualityGateBlocks}` });
     }
     if (id === 'nelcael') {
       if (d.puzzleBridgeSeconds === 0) out.push({ where: `PUZZLE ${at}`, phrase: 'o Conserto Relâmpago não faz ponte' });
