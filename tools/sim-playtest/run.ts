@@ -1,13 +1,19 @@
 // npm run playtest:sim -- [--seats=3,5,7] [--modes=RACE,SURVIVAL,PUZZLE] [--difficulties=INTERN,PLENO,STAFF]
-//   [--episodes=1,2,3,4] [--seeds=1] [--concurrency=3] [--max-seconds=240] [--no-cast] [--series] [--out=/tmp/sim-playtest]
+//   [--episodes=1,2,3,4] [--seeds=1] [--seed-base=0] [--concurrency=3] [--max-seconds=240] [--no-cast] [--series]
+//   [--out=/tmp/sim-playtest] [--help]
 // Cada partida roda num processo filho (servidor proprio), para o p99 do tick de uma nao entrar na outra.
 // Concorrencia > 1 ainda divide CPU do host: o p99 so vale como numero limpo com --concurrency=1.
+// Seeds (#100): cada partida usa matchSeed(modo, dificuldade, episodio, vagas, s, --seed-base) de matrix.ts, um hash
+// estavel. A mesma celula tem a mesma seed numa varredura parcial e na matriz completa, em qualquer ordem, entao
+// rodadas de recorte diferente comparam celula a celula. Rodadas feitas antes desta troca (seed = 1000*s + contador
+// da matriz) nao comparam com as de agora. Formato dos arquivos de saida: sem mudanca.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EPISODES, SERIES_BREAK_SECONDS, type DifficultyId, type EpisodeId, type ModeId } from '@septower/shared';
 import { gameJson, markdown, runKpis, sessionKpis, winRatios } from './kpi.js';
+import { planRuns } from './matrix.js';
 import { runSim, type SimOptions, type SimResult } from './sim.js';
 
 const arg = (k: string, d: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
@@ -20,25 +26,33 @@ if (process.argv.includes('--one')) {
   process.exit(0);
 }
 
-const runs: SimOptions[] = [];
+if (process.argv.includes('--help')) {
+  process.stdout.write(`npm run playtest:sim -- [opcoes]
+  --seats=3,5,7  --modes=RACE,SURVIVAL,PUZZLE  --difficulties=INTERN,PLENO,STAFF  --episodes=1,2,3,4
+  --seeds=1        indices de seed (lista, ex. 1,2,3); cada partida usa um hash de
+                   (modo, dificuldade, episodio, vagas, s, seed base): a mesma celula tem a mesma seed
+                   numa varredura parcial e na matriz completa, em qualquer ordem
+  --seed-base=0    troca o conjunto inteiro de seeds sem mudar a matriz
+  --concurrency=3  --max-seconds=240  --no-cast  --series  --out=/tmp/sim-playtest
+`);
+  process.exit(0);
+}
+
 const maxSeconds = Number(arg('max-seconds', '240'));
 const noCast = process.argv.includes('--no-cast');
 // R10 --series: 1 run por sessao, a serie do lobby (ep. 1..4 + intervalos) num start so; teto = 4 partidas + intervalos.
 const series = process.argv.includes('--series');
-let seed = 0;
-for (const s of list('seeds', '1').map(Number)) {
-  for (const mode of list('modes', 'RACE,SURVIVAL,PUZZLE') as ModeId[]) {
-    for (const difficulty of list('difficulties', 'INTERN,PLENO,STAFF') as DifficultyId[]) {
-      for (const episode of (series ? [1] : list('episodes', Object.keys(EPISODES).join(',')).map(Number)) as EpisodeId[]) {
-        for (const seats of list('seats', '3,5,7').map(Number) as (3 | 5 | 7)[]) {
-          // Sessao = todos os episodios em serie com o mesmo modo, dificuldade e vagas (duracao: kpi.ts SESSION_DURATION).
-          const session = `${mode}/${difficulty}/${seats}p/s${s}${noCast ? '/nocast' : ''}`;
-          runs.push({ mode, difficulty, episode, seats, seed: 1000 * s + seed++, session, maxSeconds: series ? 4 * maxSeconds + 3 * SERIES_BREAK_SECONDS : maxSeconds, ...(noCast ? { noCast } : {}), ...(series ? { series } : {}) });
-        }
-      }
-    }
-  }
-}
+const runs: SimOptions[] = planRuns({
+  seeds: list('seeds', '1').map(Number),
+  modes: list('modes', 'RACE,SURVIVAL,PUZZLE') as ModeId[],
+  difficulties: list('difficulties', 'INTERN,PLENO,STAFF') as DifficultyId[],
+  episodes: list('episodes', Object.keys(EPISODES).join(',')).map(Number) as EpisodeId[],
+  seats: list('seats', '3,5,7').map(Number) as (3 | 5 | 7)[],
+  maxSeconds,
+  seedBase: Number(arg('seed-base', '0')),
+  noCast,
+  ...(series ? { series: { breakSeconds: SERIES_BREAK_SECONDS } } : {}),
+});
 
 const self = fileURLToPath(import.meta.url);
 function child(o: SimOptions): Promise<SimResult> {
