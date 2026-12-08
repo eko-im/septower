@@ -46,6 +46,7 @@ button:disabled { opacity: 0.35; }
 .card .flavor { font-size: 0.8rem; color: var(--dim); }
 .card .ab { font-size: 0.85rem; }
 .card .ab b { color: var(--accent); }
+.card .exc { color: var(--dim); }
 .card .taken { color: var(--warn); font-size: 0.8rem; }
 .ready { position: sticky; bottom: 0.5rem; width: 100%; background: var(--btn-on); box-shadow: 0 -0.5rem 1rem var(--bg); }
 .ready:disabled { opacity: 1; color: var(--dim); }

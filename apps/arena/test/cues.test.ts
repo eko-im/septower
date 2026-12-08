@@ -1,7 +1,9 @@
 // CueTracker: a peca forcada por supremo (sim.ts forcedNext) vence a acoplada do Nelcael e nao leva o selo.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BodySnapshot, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
 import { CueTracker } from '../src/cues.js';
+import type { DifficultyId, ModeId } from '../src/shared.js';
 import { FIXTURE } from '../src/demo.js';
 
 const { bodies: _b, ...seat0 } = FIXTURE.seats[0]!;
@@ -53,5 +55,74 @@ describe('CueTracker: brilho de teleporte', () => {
     expect(t.flashing(100)).toBe(true);
     expect(t.flashing(10_000)).toBe(true); // venceu agora: 1 quadro para apagar
     expect(t.flashing(10_033)).toBe(false); // fim da partida: sem refazer instancias a cada quadro
+  });
+});
+
+// Regras que desligam um supremo ou mudam um modificador (rules.ts): o texto da arena segue a partida, como o sim.
+describe('CueTracker: texto segue as regras da sala', () => {
+  type Who = SeatSnapshot['character'];
+  const at = (index: number, who: Who, bodies: BodySnapshot[] = [body(100 + index)]): SeatSnapshot => ({ ...seat0, index, character: who, effects: [], bodies });
+  /** n vagas: vaga 0 = `a`, vaga 1 = `b`, o resto suleiman. */
+  const room = (tick: number, n: number, a: Who, b: Who, events: GameEvent[], mine?: BodySnapshot[]): MatchSnapshot =>
+    ({ tick, winner: null, seats: Array.from({ length: n }, (_, i) => at(i, i === 0 ? a : i === 1 ? b : 'suleiman', i === 0 ? mine : undefined)), events });
+  const lasso: GameEvent = { tick: 1, type: 'hit', from: 0, to: 1, side: 'dark', character: 'rafael' };
+  const shield: GameEvent = { tick: 1, type: 'cast', from: 0, side: 'light', character: 'rose' };
+  const swarm: GameEvent = { tick: 1, type: 'cast', from: 0, side: 'light', character: 'emilson' };
+  const run = (rules: [ModeId, DifficultyId] | null, n: number, a: Who, e: GameEvent, seat: number): string[] => {
+    const t = new CueTracker();
+    if (rules) t.setRules(...rules);
+    t.push(room(1, n, a, 'lauma', [e]), 0);
+    return t.texts(seat, 0);
+  };
+
+  it('R34 Rafael: na SURVIVAL Sexta 6 vagas o laço não puxa; com 5 vagas ou na RACE puxa', () => {
+    expect(run(['SURVIVAL', 'FRIDAY_18H'], 6, 'rafael', lasso, 1)).toEqual(['Laço: peça do rival não se mexe']);
+    expect(run(['SURVIVAL', 'FRIDAY_18H'], 5, 'rafael', lasso, 1)).toEqual(['Laço: peça puxada pro meio']);
+    expect(run(['RACE', 'FRIDAY_18H'], 6, 'rafael', lasso, 1)).toEqual(['Laço: peça puxada pro meio']);
+    expect(run(null, 6, 'rafael', lasso, 1)).toEqual(['Laço: peça puxada pro meio']);
+  });
+
+  it('R34 Rose: na SURVIVAL Sexta 6 vagas a Planta Aprovada não dá escudo; fora dali dá', () => {
+    expect(run(['SURVIVAL', 'FRIDAY_18H'], 6, 'rose', shield, 0)).toEqual(['Planta Aprovada: sem escudo nesta partida']);
+    expect(run(['SURVIVAL', 'FRIDAY_18H'], 7, 'rose', shield, 0)).toEqual(['Planta Aprovada: +1 escudo']);
+    expect(run(['SURVIVAL', 'STAFF'], 6, 'rose', shield, 0)).toEqual(['Planta Aprovada: +1 escudo']);
+  });
+
+  it('R22 Emilson: na SURVIVAL e na PUZZLE Sexta o Swarm não endireita; na RACE Sexta endireita', () => {
+    expect(run(['SURVIVAL', 'FRIDAY_18H'], 3, 'emilson', swarm, 0)).toEqual(['Swarm: nenhum bloco endireitado']);
+    expect(run(['PUZZLE', 'FRIDAY_18H'], 3, 'emilson', swarm, 0)).toEqual(['Swarm: nenhum bloco endireitado']);
+    expect(run(['RACE', 'FRIDAY_18H'], 3, 'emilson', swarm, 0)).toEqual(['Swarm: bloco endireitado']);
+  });
+
+  it('R31 Fernando: na SURVIVAL Sexta 6 vagas a magia não faz a peça pular, nem com corpo marcado `snap`', () => {
+    const hit: GameEvent = { tick: 1, type: 'hit', from: 1, to: 0, side: 'dark', character: 'samuel' };
+    const go = (n: number) => {
+      const t = new CueTracker();
+      t.setRules('SURVIVAL', 'FRIDAY_18H');
+      t.push(room(1, n, 'fernando', 'samuel', [hit], [{ ...body(1), snap: true }]), 0);
+      return t.texts(0, 0);
+    };
+    expect(go(6)).not.toContain('Layout Shift: peça pulou');
+    expect(go(5)).toContain('Layout Shift: peça pulou');
+  });
+
+  it('R17 Rose: na RACE Sexta o hard drop diz -15%, como o sim', () => {
+    const fall = (rules: [ModeId, DifficultyId]) => {
+      const t = new CueTracker();
+      t.setRules(...rules);
+      const p = (tick: number, y: number): BodySnapshot => ({ ...body(1), pos: { x: 0, y, z: 0 } });
+      t.push(room(1, 3, 'rose', 'lauma', [], [p(1, 10)]), 0);
+      t.push(room(13, 3, 'rose', 'lauma', [], [p(13, 7)]), 0); // 3 m em 0,1 s = 30 m/s
+      return t.texts(0, 0).filter((x) => x.startsWith('Acabamento'));
+    };
+    expect(fall(['RACE', 'FRIDAY_18H'])).toEqual(['Acabamento impecável: hard drop -15%']);
+    expect(fall(['SURVIVAL', 'FRIDAY_18H'])).toEqual(['Acabamento impecável: hard drop -30%']);
+  });
+});
+
+describe('main.ts passa as regras da sala para os textos', () => {
+  it('applyRoom chama cues.setRules com modo e dificuldade', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toMatch(/arena\.cues\.setRules\(c\.mode, c\.difficulty\)/);
   });
 });

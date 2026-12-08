@@ -2,7 +2,39 @@
 // solda, peca forcada e penalidade. Puro (sem Babylon): le snapshots e eventos, devolve texto e ids de corpo.
 // O sim nao manda estes estados; aqui so se espelha o que os eventos e os corpos do snapshot ja provam.
 import { effectBase, type BodySnapshot, type CharacterId, type MatchSnapshot, type SeatSnapshot } from '@septower/shared/view';
-import { PHYSICS, resolveModifiers, SUPREME } from './shared.js';
+import { DIFFICULTIES, PHYSICS, resolveModifiers, SUPREME, type DifficultyId, type ModeId } from './shared.js';
+
+type Mods = ReturnType<typeof resolveModifiers>;
+/** Modo e dificuldade da sala: os modificadores e supremos que mudam por regra (rules.ts) dependem deles. */
+export interface CueRules { mode: ModeId; difficulty: DifficultyId }
+
+/**
+ * Modificadores da vaga como o sim monta (sim.ts createSeat): base do elenco, depois raceCharacterMods (RACE) e
+ * survivalCharacterMods6p (SURVIVAL com 6 vagas). Sem regras (cena de demo sem sala): so a base.
+ */
+export function seatModifiers(character: CharacterId | null, rules: CueRules | null, seats: number): Mods {
+  const base = resolveModifiers(character);
+  if (!character || !rules) return base;
+  const d = DIFFICULTIES[rules.difficulty];
+  const race = rules.mode === 'RACE' ? d.raceCharacterMods?.[character] : undefined;
+  const survival6p = rules.mode === 'SURVIVAL' && seats === 6 ? d.survivalCharacterMods6p?.[character] : undefined;
+  return { ...base, ...race, ...survival6p };
+}
+
+/**
+ * Texto do supremo nesta partida. Onde a regra desliga o efeito (sim.ts light/dark sai antes), o texto diz que
+ * nada aconteceu, em vez do efeito do elenco. `mods` = do lancador.
+ */
+export function spellText(who: CharacterId, side: 'light' | 'dark', mods: Mods, rules: CueRules | null): string | null {
+  if (side === 'dark') return who === 'rafael' && !mods.rivalLasso ? 'Laço: peça do rival não se mexe' : SPELL_CUE[who].dark;
+  if (who === 'rose' && !mods.selfShield) return 'Planta Aprovada: sem escudo nesta partida';
+  if (who === 'emilson' && rules) {
+    const d = DIFFICULTIES[rules.difficulty];
+    const fix = rules.mode === 'PUZZLE' ? d.puzzleSwarmFix : rules.mode === 'SURVIVAL' ? d.survivalSwarmFix : undefined;
+    if (fix === false) return 'Swarm: nenhum bloco endireitado';
+  }
+  return SPELL_CUE[who].light;
+}
 
 /** Segundos no HUD: virgula decimal e espaco nao separavel antes do "s" (o "s" nunca quebra sozinho). */
 export const secs = (s: number): string => `${String(s).replace('.', ',')}\u00a0s`;
@@ -66,6 +98,12 @@ export class CueTracker {
   private readonly bridges = new Set<number>();
   /** Cena congelada (?freeze=1): o texto e o brilho nao expiram. */
   holdMs: number | null = null;
+  /** Regras da sala (main.ts applyRoom). Ficam no reset: a sala troca as regras, nao a partida. */
+  private rules: CueRules | null = null;
+
+  setRules(mode: ModeId, difficulty: DifficultyId): void {
+    this.rules = { mode, difficulty };
+  }
 
   reset(): void {
     this.seats.length = 0;
@@ -92,10 +130,11 @@ export class CueTracker {
       const last = seat.bodies[seat.bodies.length - 1];
       if (last && seat.effects.some((x) => effectBase(x.id) === 'bridge')) this.bridges.add(last.id);
     }
+    const mods = (i: number): Mods => seatModifiers(snap.seats[i]?.character ?? null, this.rules, snap.seats.length);
     for (const [k, e] of snap.events.entries()) {
       const who = e.character;
       if (e.type === 'cast' && e.side === 'light' && who) {
-        const text = SPELL_CUE[who].light;
+        const text = spellText(who, 'light', mods(e.from), this.rules);
         if (text) this.say(e.from, text, now);
         if (who === 'frederico') this.track(e.from).forced = true;
         const seat = snap.seats[e.from];
@@ -114,18 +153,17 @@ export class CueTracker {
           if (last && !this.track(e.from).seen.has(last.id)) this.bridges.add(last.id);
         }
       } else if (e.type === 'hit' && e.to !== undefined && who) {
-        const text = SPELL_CUE[who].dark;
+        const text = spellText(who, 'dark', mods(e.from), this.rules);
         if (text) this.say(e.to, text, now);
         if (who === 'suleiman' || who === 'frederico') this.track(e.to).forced = true;
         const target = snap.seats[e.to];
         // Fernando: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).
-        if (target?.character === 'fernando' && resolveModifiers('fernando').layoutShift > 0) {
+        if (target?.character === 'fernando' && mods(e.to).layoutShift > 0) {
           const a = activeOf(target, this.bridges);
           if (a?.snap) this.say(e.to, 'Layout Shift: peça pulou', now);
         }
       } else if (e.type === 'lost') {
-        const seat = snap.seats[e.from];
-        const m = resolveModifiers(seat?.character ?? null);
+        const m = mods(e.from);
         const n = m.lostBlockPenaltyPieces;
         // shortcut: evento antes do nascimento no mesmo snapshot; se o sim nascer antes de perder no mesmo
         // intervalo de 33 ms, a marca cai na peca seguinte. Mandar `penalized` no snapshot se isso pesar.
@@ -133,7 +171,7 @@ export class CueTracker {
       } else if (e.type === 'land') {
         // shortcut: arena que entra no meio da partida conta do zero e erra a vez do laco; mandar `lands` no
         // snapshot se isso pesar.
-        const m = resolveModifiers(snap.seats[e.from]?.character ?? null);
+        const m = mods(e.from);
         const t = this.track(e.from);
         t.lands++;
         if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laço: bloco firme ${secs(m.lasso.seconds)}`, now);
@@ -153,11 +191,11 @@ export class CueTracker {
         // shortcut: o Hold nasce a peca guardada sem gastar forcedNext; aqui o Hold gasta. Mandar `coupled` no snapshot se pesar.
         const forced = t.forced;
         t.forced = false;
-        const every = resolveModifiers(seat.character).megaPieceEvery;
+        const every = mods(seat.index).megaPieceEvery;
         t.coupledId = !forced && every > 0 && a.kind === 'MEGA6' ? a.id : null;
       } else if (!a || a.id !== t.activeId) t.activeId = a?.id ?? null;
       // Rose: hard drop mais lento. Queda acima de HARD_FALL m/s so pode ser hard drop (base 2, soft 6).
-      const mul = resolveModifiers(seat.character).hardDropMul;
+      const mul = mods(seat.index).hardDropMul;
       if (a && mul !== 1) {
         const f = t.fall;
         if (f && f.id === a.id && snap.tick > f.tick && (f.y - a.pos.y) / ((snap.tick - f.tick) / PHYSICS.tickHz) > HARD_FALL) {
