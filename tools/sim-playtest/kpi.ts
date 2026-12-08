@@ -155,3 +155,12 @@ export function markdown(rs: SimResult[]): string {
   for (const w of winRatios(rs)) out.push(`| ${w.character} | ${w.played} | ${w.wins} | ${w.ratio} | ${w.verdict} |`);
   return out.join('\n');
 }
+
+/**
+ * sim-series.json (run.ts --series). `seedBase` e a `seed` efetiva de cada linha permitem repetir a serie so com o
+ * relatorio: o rotulo da sessao (`.../s<indice>`) e igual para qualquer --seed-base (#100).
+ */
+export function seriesReport(results: SimResult[], meta: { concurrency: number; wallSeconds: number; breakSeconds: number; seedBase: number }) {
+  const rows = results.map((r) => ({ session: r.options.session, seed: r.options.seed, seriesSeconds: r.seriesSeconds ?? null, episodes: r.seriesEpisodes ?? 0, episodeSeconds: r.seriesEpisodeSeconds ?? [] }));
+  return { concurrency: meta.concurrency, wallSeconds: meta.wallSeconds, breakSeconds: meta.breakSeconds, seedBase: meta.seedBase, rows };
+}
