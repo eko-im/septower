@@ -226,8 +226,10 @@ function serveStatic(root: string, rel: string, res: ServerResponse): void {
 }
 
 interface Conn {
-  /** Token do convite de sala (?j=): so entra ou retoma na sala dele; nao cria nem assiste. */
-  scope: string | null;
+  /** Convites de sala (?j=) que este socket tem; null = acesso pleno (chave ou sessao). Com convite: so entra ou retoma nessas salas. */
+  scope: Set<string> | null;
+  /** Pedido do upgrade, para reconferir o acesso na varredura. */
+  req: IncomingMessage | null;
   /** Acesso revogado pela varredura: nenhuma mensagem e atendida ate o socket fechar. */
   revoked: boolean;
   ws: WebSocket;
@@ -273,11 +275,10 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   //  · @impact sem login Google nada muda (QR com ?k=); com ele, o QR abre so /play/ e o /ws daquela sala */
   const joinTokens = new Map<string, string>();
   const roomJoinToken = new Map<string, string>();
-  /** Token do convite valido no cookie, ou null. O escopo e o token (nao o codigo, que pode ser reusado). */
-  const joinTokenOf = (req: IncomingMessage): string | null => {
-    const t = cookieValue(req, JOIN_COOKIE);
-    return t && joinTokens.has(t) ? t : null;
-  };
+  /** Convites validos no cookie (ate 4, o mais novo primeiro): trocar de sala nao perde a vaga da anterior. */
+  const joinTokensOf = (req: IncomingMessage): string[] =>
+    (cookieValue(req, JOIN_COOKIE) ?? '').split('.').filter((t) => joinTokens.has(t));
+  const scopeHasRoom = (scope: Set<string>, code: string) => { const t = roomJoinToken.get(code); return t !== undefined && scope.has(t); };
   // Relogio do balde de mensagens: parede no jogo real; tempo do jogo com manualClock (senao o sim, mais rapido que a parede, perde toques).
   let manualMs = 0;
   const clock = o.manualClock ? () => manualMs : () => performance.now();
@@ -319,10 +320,11 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       const j = params.get('j');
       if (google && j && joinTokens.has(j)) {
         params.delete('j');
+        const keep = [j, ...joinTokensOf(req).filter((t) => t !== j)].slice(0, 4).join('.');
         const rest = params.toString();
         const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
         res.writeHead(302, {
-          'set-cookie': `${JOIN_COOKIE}=${j}; Path=/; Max-Age=${12 * 3600}; HttpOnly; SameSite=Lax${secure}`,
+          'set-cookie': `${JOIN_COOKIE}=${keep}; Path=/; Max-Age=${12 * 3600}; HttpOnly; SameSite=Lax${secure}`,
           location: '/play/' + (rest ? `?${rest}` : ''),
           'cache-control': 'no-store',
         }).end();
@@ -338,7 +340,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         adminRoute(req, res, path, google);
         return;
       }
-      if (!allowed(req) && !((path === '/play' || path.startsWith('/play/')) && joinTokenOf(req))) {
+      if (!allowed(req) && !((path === '/play' || path.startsWith('/play/')) && joinTokensOf(req).length > 0)) {
         res.writeHead(401, PAGE_HEADERS).end(DENIED_HTML(google ? raw : undefined));
         return;
       }
@@ -351,12 +353,25 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
-  /** Reconferencia periodica do acesso de cada socket (sessao venceu, email saiu, sala do convite fechou). */
-  const wsAuth = new Map<WebSocket, () => boolean>();
+  /**
+   * Reconferencia do acesso de um socket (varredura e fechamento de sala). Sessao que venceu com convite valido
+   * da sala em que a pessoa esta: o socket segue, rebaixado a esse convite. Sem nada que cubra: false.
+   */
+  function stillAllowed(c: Conn): boolean {
+    if (!c.req) return true;
+    if (c.scope === null) {
+      if (allowed(c.req)) return true;
+      const t = c.room ? roomJoinToken.get(c.room.code) : undefined;
+      if (!t || !joinTokensOf(c.req).includes(t)) return false;
+      c.scope = new Set([t]);
+      return true;
+    }
+    for (const t of c.scope) if (!joinTokens.has(t)) c.scope.delete(t);
+    return c.scope.size > 0 && (!c.room || scopeHasRoom(c.scope, c.room.code));
+  }
   const conns = new Map<WebSocket, Conn>();
   /** Corta o socket: para de atender ja (o close do ws ainda deixa mensagens chegarem ate 30 s) e derruba logo depois. */
   function revoke(ws: WebSocket): void {
-    wsAuth.delete(ws);
     const c = conns.get(ws);
     if (c) c.revoked = true;
     ws.close(4003, 'access revoked');
@@ -365,18 +380,12 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   http.on('upgrade', (req, socket, head) => {
     if ((req.url ?? '').split('?')[0] !== '/ws') { socket.destroy(); return; }
     const full = allowed(req);
-    const scope = full ? null : joinTokenOf(req);
-    if (!full && !scope) {
+    const tokens = full ? [] : joinTokensOf(req);
+    if (!full && tokens.length === 0) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      if (google) {
-        wsAuth.set(ws, scope ? () => joinTokens.has(scope) : () => allowed(req));
-        ws.on('close', () => wsAuth.delete(ws));
-      }
-      onConnection(ws, clientIp(req), scope);
-    });
+    wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req), full ? null : new Set(tokens), google ? req : null));
   });
 
   function closeRoom(code: string): boolean {
@@ -387,7 +396,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     if (jt) {
       joinTokens.delete(jt);
       roomJoinToken.delete(code);
-      for (const [ws, c] of conns) if (c.scope === jt) revoke(ws);
+      for (const [ws, c] of conns) if (c.scope?.has(jt) && !stillAllowed(c)) revoke(ws);
     }
     room.dispose();
     rooms.delete(code);
@@ -434,13 +443,13 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     return v?.trim() || req.socket.remoteAddress || '?';
   }
 
-  function onConnection(ws: WebSocket, ip: string, scope: string | null = null): void {
+  function onConnection(ws: WebSocket, ip: string, scope: Set<string> | null = null, req: IncomingMessage | null = null): void {
     const peer: Peer = {
       send: (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
       sendRaw: (d: string) => { if (ws.readyState === ws.OPEN) ws.send(d); },
       close: (code, reason) => ws.close(code, reason),
     };
-    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock(), scope, revoked: false };
+    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock(), scope, req, revoked: false };
     conns.set(ws, conn);
     ws.on('close', () => conns.delete(ws));
     ws.on('message', (data, isBinary) => {
@@ -499,7 +508,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       }
       case 'join': {
         if (conn.room) return 'wrong_phase';
-        if (conn.scope && joinTokens.get(conn.scope) !== msg.room) return 'no_room';
+        if (conn.scope && !scopeHasRoom(conn.scope, msg.room)) return 'no_room';
         const room = rooms.get(msg.room);
         if (!room) return 'no_room';
         const token = randomBytes(18).toString('base64url');
@@ -514,7 +523,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       case 'resume': {
         if (conn.room) return 'wrong_phase';
         const hit = seatTokens.get(msg.seatToken);
-        if (!hit || !rooms.has(hit.room.code) || (conn.scope && roomJoinToken.get(hit.room.code) !== conn.scope)) return 'bad_token';
+        if (!hit || !rooms.has(hit.room.code) || (conn.scope && !scopeHasRoom(conn.scope, hit.room.code))) return 'bad_token';
         const seat = hit.room.resume(peer, hit.seat);
         if (!seat) return 'bad_token';
         conn.room = hit.room;
@@ -540,7 +549,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
 
   const sweep = setInterval(() => {
     const now = Date.now();
-    for (const [ws, ok] of wsAuth) if (!ok()) revoke(ws);
+    if (google) for (const [ws, c] of conns) if (!c.revoked && !stillAllowed(c)) revoke(ws);
     for (const [code, room] of rooms) {
       // CA-02: no lobby so celular conta; a TV aberta sozinha nao segura a sala para sempre.
       const busy = room.phase === 'lobby' ? room.players > 0 : room.connected > 0;

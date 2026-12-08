@@ -486,6 +486,51 @@ describe('/admin/', () => {
     for (const w of [arena, arena2, phone, other]) w.terminate();
   });
 
+  it('dois convites: a vaga da primeira sala segue retomavel; sessao vencida na sala do convite nao derruba', async () => {
+    const s = await boot({ roomIdleMs: 400, google: googleOpts({ sessionMaxAgeSec: 2 }) });
+    const sess = cookieNamed(await login(s.port), SESSION_COOKIE)!;
+    async function room(): Promise<{ code: string; jt: string; ws: WebSocket }> {
+      const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
+      const got: Array<Record<string, any>> = [];
+      ws.on('message', (d) => got.push(JSON.parse(d.toString())));
+      await new Promise<void>((ok) => ws.on('open', () => ok()));
+      ws.send(JSON.stringify({ t: 'create' }));
+      for (let i = 0; i < 50 && !got.some((m) => m.t === 'room'); i++) await new Promise((ok) => setTimeout(ok, 20));
+      const st = got.find((m) => m.t === 'room')!.state;
+      return { code: st.code, jt: new URL(st.joinUrl).searchParams.get('j')!, ws };
+    }
+    const a = await room();
+    const b = await room();
+    const ca = cookieNamed(await get(s.port, `/play/?j=${a.jt}`), JOIN_COOKIE)!;
+    const both = cookieNamed(await get(s.port, `/play/?j=${b.jt}`, { cookie: ca }), JOIN_COOKIE)!;
+    expect(both).toBe(`${JOIN_COOKIE}=${b.jt}.${a.jt}`);
+    // Celular entra na sala A com o cookie que ja tem os dois convites, cai e retoma.
+    const join = async (cookie: string, msg: object) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie } });
+      const got: Array<Record<string, any>> = [];
+      ws.on('message', (d) => got.push(JSON.parse(d.toString())));
+      await new Promise<void>((ok) => ws.on('open', () => ok()));
+      ws.send(JSON.stringify(msg));
+      for (let i = 0; i < 50 && !got.some((m) => m.t === 'seat' || m.t === 'error'); i++) await new Promise((ok) => setTimeout(ok, 20));
+      return { ws, got };
+    };
+    const first = await join(both, { t: 'join', room: a.code, name: 'Ana' });
+    const seatToken = first.got.find((m) => m.t === 'seat')!.seatToken;
+    first.ws.terminate();
+    const again = await join(both, { t: 'resume', seatToken });
+    expect(again.got.some((m) => m.t === 'seat')).toBe(true);
+    again.ws.terminate();
+    // Logado pelo Google e com o convite da sala A: a sessao vence, o socket na sala A segue (rebaixado ao convite).
+    const mixed = await join(`${sess}; ${both}`, { t: 'join', room: a.code, name: 'Bia' });
+    expect(mixed.got.some((m) => m.t === 'seat')).toBe(true);
+    let code = 0;
+    mixed.ws.on('close', (c) => { code = c; });
+    await new Promise((ok) => setTimeout(ok, 2600));
+    expect(code).toBe(0);
+    expect(mixed.ws.readyState).toBe(WebSocket.OPEN);
+    for (const w of [a.ws, b.ws, mixed.ws]) w.terminate();
+  });
+
   it('sair funciona com a sessao ja vencida', async () => {
     const s = await boot({ google: googleOpts({ sessionMaxAgeSec: 1 }) });
     const sess = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
