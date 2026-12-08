@@ -457,7 +457,7 @@ export class Room {
     return this.seats.flatMap((s) => (s?.token ? [s.token] : []));
   }
 
-  /** Partida em curso com alguem conectado: jogando, ou no intervalo de uma serie que ainda tem episodio (#77: deploy espera isto zerar). */
+  /** Partida em curso com alguem conectado (ou que saiu ha menos de LIVE_GRACE_MS): jogando, ou no intervalo de uma serie com episodio pela frente (#77: deploy espera isto zerar). */
   get live(): boolean {
     // Sem ninguem conectado ha LIVE_GRACE_MS ninguem assiste: nao segura deploy nem dreno (a sala some pelo sweep).
     // A folga cobre a queda curta do Wi-Fi da sala: celulares e TV voltam pelo resume com backoff de ate 5 s.

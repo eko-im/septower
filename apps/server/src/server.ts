@@ -610,21 +610,21 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   };
 
   async function closeAll(): Promise<void> {
-      clearInterval(loop);
-      clearInterval(sweep);
-      for (const room of rooms.values()) room.dispose(1012, 'server restart');
-      rooms.clear();
-      // Socket sem sala (tela inicial) tambem recebe 1012, nao 1006.
-      for (const c of wss.clients) if (c.readyState === c.OPEN) c.close(1012, 'server restart');
-      // Da ~1 s para o quadro de fechamento (1012) chegar antes de cortar; sem isso o cliente ve 1006.
-      const open = [...wss.clients].filter((c) => c.readyState !== c.CLOSED);
-      await Promise.race([
-        Promise.all(open.map((c) => new Promise<void>((ok) => { if (c.readyState === c.CLOSED) ok(); else c.once('close', () => ok()); }))),
-        new Promise<void>((ok) => setTimeout(ok, 1000)),
-      ]);
-      for (const c of wss.clients) c.terminate();
-      await new Promise<void>((ok) => wss.close(() => ok()));
-      await new Promise<void>((ok) => http.close(() => ok()));
+    clearInterval(loop);
+    clearInterval(sweep);
+    for (const room of rooms.values()) room.dispose(1012, 'server restart');
+    rooms.clear();
+    // Socket sem sala (tela inicial) tambem recebe 1012, nao 1006.
+    for (const c of wss.clients) if (c.readyState === c.OPEN) c.close(1012, 'server restart');
+    // Da ~1 s para o quadro de fechamento (1012) chegar antes de cortar; sem isso o cliente ve 1006.
+    const open = [...wss.clients].filter((c) => c.readyState !== c.CLOSED);
+    await Promise.race([
+      Promise.all(open.map((c) => new Promise<void>((ok) => { if (c.readyState === c.CLOSED) ok(); else c.once('close', () => ok()); }))),
+      new Promise<void>((ok) => setTimeout(ok, 1000)),
+    ]);
+    for (const c of wss.clients) c.terminate();
+    await new Promise<void>((ok) => wss.close(() => ok()));
+    await new Promise<void>((ok) => http.close(() => ok()));
   }
 }
 

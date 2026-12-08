@@ -16,7 +16,7 @@ while :; do
     exit 0
   fi
   # 5xx/429 seguidos (maquina em crash loop atras do proxy do Fly): depois de 6 seguidos, segue para o hotfix poder sair.
-  if [ "${code:-000}" != 200 ]; then bad=$((bad + 1)); else bad=0; fi
+  case "${code:-000}" in 5??|429) bad=$((bad + 1)) ;; *) bad=0 ;; esac
   if [ "$bad" -ge 6 ]; then
     echo "::warning::/healthz/matches respondeu HTTP ${code:-000} 6 vezes seguidas; producao sem resposta util, segue o deploy"
     exit 0
