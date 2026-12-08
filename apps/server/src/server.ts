@@ -42,6 +42,8 @@ export interface ServerOptions {
   /** #78: erros de `watch`/`join` por IP na janela antes do bloqueio; o bloqueio dobra a cada reincidencia. */
   guessFailsPerIp?: number;
   guessWindowMs?: number;
+  /** #78: teto de entradas no mapa de palpites por IP; passou, descarta a mais velha (IPv6 contam por /64). */
+  guessMaxIps?: number;
   /** #78: sockets abertos ao mesmo tempo por IP (o escritorio inteiro sai num IP so: folga grande). */
   maxSocketsPerIp?: number;
   /**
@@ -245,8 +247,23 @@ interface Conn {
   ip: string;
   tokens: number;
   last: number;
-  /** #78: watch/join com sala inexistente neste socket. */
-  guessFails: number;
+  /** #78: codigos DISTINTOS de watch/join com sala inexistente neste socket (o mesmo QR velho conta 1). */
+  guessCodes: Set<string>;
+}
+
+/**
+ * #78: chave do limitador de palpites. IPv4 (e IPv4 mapeado) como esta; IPv6 pelo /64, porque um
+ * cliente recebe um /64 inteiro e trocar de endereco dentro dele nao pode valer uma cota nova.
+ */
+export function guessKey(ip: string): string {
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (v4) return v4[1]!;
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('%')[0]!.toLowerCase().split('::') as [string, string | undefined];
+  const h = head ? head.split(':') : [];
+  const t = tail === undefined ? [] : tail ? tail.split(':') : [];
+  const full = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
 export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
@@ -259,6 +276,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const guessFailsPerSocket = o.guessFailsPerSocket ?? 5;
   const guessFailsPerIp = o.guessFailsPerIp ?? 10;
   const guessWindowMs = o.guessWindowMs ?? 60_000;
+  const guessMaxIps = o.guessMaxIps ?? 10_000;
   const maxSocketsPerIp = o.maxSocketsPerIp ?? 64;
   const roomIdleMs = o.roomIdleMs ?? 10 * 60_000;
   const burst = o.rateBurst ?? 60;
@@ -272,26 +290,32 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const seatTokens = new Map<string, { room: Room; seat: number }>();
   const scheduler = new TickScheduler();
   const dropped = { bad: 0, rate: 0 };
-  // #78: codigo de 4 letras se acha por forca bruta (1.801 palpites/s medidos com 50 sockets). Erros de
-  // watch/join contam por IP; passou do teto, o IP fica bloqueado (1 janela, depois 2, 4... ate 1 h) e
-  // todo watch/join dele responde no_room sem olhar a sala, para o palpite nao dar informacao.
-  const guesses = new Map<string, { fails: number; since: number; until: number; strikes: number }>();
+  // #78: codigo de 4 letras se acha por forca bruta (1.801 palpites/s medidos com 50 sockets). Codigos
+  // errados DISTINTOS de watch/join contam por IP (IPv6 por /64): o QR velho repetido por um escritorio
+  // inteiro conta 1. Passou do teto, o IP fica bloqueado (1 janela, depois 2, 4... ate 1 h) e todo
+  // watch/join dele responde server_full ("tente daqui a pouco") sem olhar a sala: a resposta e igual
+  // para codigo certo e errado, entao nao da informacao, e por isso tentativa durante o bloqueio nao conta.
+  const guesses = new Map<string, { codes: Set<string>; since: number; until: number; strikes: number }>();
   const socketsPerIp = new Map<string, number>();
   const guessForgotten = (g: { since: number; until: number }, now: number) => now - Math.max(g.until, g.since) >= guessWindowMs * 2;
-  const guessLocked = (ip: string) => { const g = guesses.get(ip); return !!g && Date.now() < g.until; };
-  function guessFailed(ip: string): void {
+  const guessLocked = (ip: string) => { const g = guesses.get(guessKey(ip)); return !!g && Date.now() < g.until; };
+  function guessFailed(ip: string, code: string): void {
     const now = Date.now();
-    let g = guesses.get(ip);
+    const key = guessKey(ip);
+    let g = guesses.get(key);
     if (!g || now - g.since >= guessWindowMs) {
       // Janela limpa depois do bloqueio: a reincidencia some so apos uma janela inteira sem bloqueio.
       const strikes = g && !guessForgotten(g, now) ? g.strikes : 0;
-      g = { fails: 0, since: now, until: g?.until ?? 0, strikes };
-      guesses.set(ip, g);
+      g = { codes: new Set(), since: now, until: g?.until ?? 0, strikes };
+      guesses.delete(key); // reinsere no fim: a ordem do Map e a idade para o descarte
+      if (guesses.size >= guessMaxIps) guesses.delete(guesses.keys().next().value!);
+      guesses.set(key, g);
     }
-    if (++g.fails < guessFailsPerIp) return;
+    g.codes.add(code);
+    if (g.codes.size < guessFailsPerIp) return;
     g.until = now + Math.min(3600_000, guessWindowMs * 2 ** g.strikes);
     g.strikes++;
-    g.fails = 0;
+    g.codes.clear();
     g.since = now;
   }
   const publicBase = o.publicUrl?.replace(/\/+$/, '');
@@ -490,7 +514,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       sendRaw: (d: string) => { if (ws.readyState === ws.OPEN) ws.send(d); },
       close: (code, reason) => ws.close(code, reason),
     };
-    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock(), scope, req, revoked: false, guessFails: 0 };
+    const conn: Conn = { ws, peer, room: null, ip, tokens: burst, last: clock(), scope, req, revoked: false, guessCodes: new Set() };
     conns.set(ws, conn);
     socketsPerIp.set(ip, (socketsPerIp.get(ip) ?? 0) + 1);
     ws.on('close', () => {
@@ -508,13 +532,14 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       const msg = isBinary ? null : parseClientMsg(data.toString());
       if (!msg) { dropped.bad++; peer.send({ t: 'error', code: 'bad_message' }); return; }
       const guess = msg.t === 'watch' || msg.t === 'join';
-      const err = guess && !conn.room && guessLocked(conn.ip) ? 'no_room' : route(conn, msg);
+      const err = guess && !conn.room && guessLocked(conn.ip) ? 'server_full' : route(conn, msg);
       if (err) peer.send({ t: 'error', code: err });
       // Convite (scope) recusado sem consultar sala nenhuma nao e palpite: nao da informacao, nao conta.
       const looked = !conn.scope || (msg.t === 'join' && scopeHasRoom(conn.scope, msg.room));
       if (err === 'no_room' && guess && looked) {
-        guessFailed(conn.ip);
-        if (++conn.guessFails >= guessFailsPerSocket) { conn.revoked = true; ws.close(4029, 'too many guesses'); }
+        guessFailed(conn.ip, msg.room);
+        conn.guessCodes.add(msg.room);
+        if (conn.guessCodes.size >= guessFailsPerSocket) { conn.revoked = true; ws.close(4029, 'too many guesses'); }
       }
     });
     ws.on('close', () => conn.room?.drop(peer));

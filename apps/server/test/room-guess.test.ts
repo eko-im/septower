@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import type { ServerMsg } from '@septower/shared';
-import { startServer, type SeptowerServer, type ServerOptions } from '../src/server.js';
+import { guessKey, startServer, type SeptowerServer, type ServerOptions } from '../src/server.js';
 import { Room, type Peer } from '../src/room.js';
 
 const dist = mkdtempSync(join(tmpdir(), 'septower-guess-'));
@@ -23,8 +23,8 @@ class C {
   readonly inbox: ServerMsg[] = [];
   closed: number | null = null;
   upgradeStatus: number | null = null;
-  constructor(port: number) {
-    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  constructor(port: number, ip?: string) {
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, ip ? { headers: { 'x-ip': ip } } : {});
     this.ws.on('message', (d) => this.inbox.push(JSON.parse(String(d))));
     this.ws.on('close', (code) => { this.closed = code; });
     this.ws.on('unexpected-response', (_req, res) => { this.upgradeStatus = res.statusCode ?? 0; this.ws.terminate(); });
@@ -38,7 +38,7 @@ class C {
   }
   errors() { return this.inbox.filter((m) => m.t === 'error').map((m) => (m as { code: string }).code); }
 }
-async function client(s: SeptowerServer) { const c = new C(s.port); await c.open(); return c; }
+async function client(s: SeptowerServer, ip?: string) { const c = new C(s.port, ip); await c.open(); return c; }
 async function createRoom(s: SeptowerServer) {
   const tv = await client(s);
   tv.send({ t: 'create' });
@@ -47,13 +47,23 @@ async function createRoom(s: SeptowerServer) {
   return { tv, code: room.state.code };
 }
 const wrong = (code: string) => (code === 'ZZZZ' ? 'YYYY' : 'ZZZZ');
+/** #78: so codigos errados DISTINTOS contam; `n` codigos diferentes do da sala. */
+const POOL = ['ZZZZ', 'YYYY', 'XXXX', 'WWWW', 'VVVV', 'UUUU', 'TTTT', 'SSSS', 'RRRR', 'QQQQ', 'PPPP', 'NNNN', 'MMMM'];
+let poolAt = 0;
+const wrongs = (code: string, n: number) => {
+  const out: string[] = [];
+  while (out.length < n) { const c = POOL[poolAt++ % POOL.length]!; if (c !== code && !out.includes(c)) out.push(c); }
+  return out;
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('#78 palpite de codigo de sala', () => {
   it('socket que erra 5 watch/join e fechado (4029); os palpites seguintes nao sao atendidos', async () => {
     const s = await boot({ guessFailsPerIp: 1000 });
     const { code } = await createRoom(s);
     const g = await client(s);
-    for (let i = 0; i < 5; i++) g.send(i % 2 ? { t: 'join', room: wrong(code), name: 'x' } : { t: 'watch', room: wrong(code) });
+    const w = wrongs(code, 5);
+    for (let i = 0; i < 5; i++) g.send(i % 2 ? { t: 'join', room: w[i], name: 'x' } : { t: 'watch', room: w[i] });
     g.send({ t: 'watch', room: code }); // o 6o acertaria: socket ja cortado
     await g.until(() => g.closed !== null);
     expect(g.closed).toBe(4029);
@@ -61,17 +71,19 @@ describe('#78 palpite de codigo de sala', () => {
     expect(g.inbox.some((m) => m.t === 'role')).toBe(false);
   });
 
-  it('IP que passa do teto fica bloqueado: ate o codigo certo responde no_room; outro socket nao escapa', async () => {
+  it('IP que passa do teto fica bloqueado: codigo certo e errado recebem server_full; outro socket nao escapa', async () => {
     const s = await boot({ guessFailsPerIp: 3, guessWindowMs: 60_000 });
     const { code } = await createRoom(s);
     const a = await client(s);
-    for (let i = 0; i < 3; i++) a.send({ t: 'watch', room: wrong(code) });
+    for (const w of wrongs(code, 3)) a.send({ t: 'watch', room: w });
     await a.until(() => a.errors().length === 3);
     const b = await client(s);
     b.send({ t: 'watch', room: code });
     b.send({ t: 'join', room: code, name: 'p' });
-    await b.until(() => b.errors().length === 2);
-    expect(b.errors()).toEqual(['no_room', 'no_room']);
+    b.send({ t: 'join', room: wrong(code), name: 'p' });
+    await b.until(() => b.errors().length === 3);
+    // Resposta igual para certo e errado (nao vaza), e diz "tente daqui a pouco", nao "sala nao existe".
+    expect(b.errors()).toEqual(['server_full', 'server_full', 'server_full']);
     expect(b.inbox.some((m) => m.t === 'role' || m.t === 'seat')).toBe(false);
   });
 
@@ -79,8 +91,7 @@ describe('#78 palpite de codigo de sala', () => {
     const s = await boot({ guessFailsPerIp: 2, guessWindowMs: 150 });
     const { code } = await createRoom(s);
     const a = await client(s);
-    a.send({ t: 'watch', room: wrong(code) });
-    a.send({ t: 'watch', room: wrong(code) });
+    for (const w of wrongs(code, 2)) a.send({ t: 'watch', room: w });
     await a.until(() => a.errors().length === 2);
     await new Promise((r) => setTimeout(r, 250));
     const phone = await client(s);
@@ -95,13 +106,11 @@ describe('#78 palpite de codigo de sala', () => {
     const s = await boot({ guessFailsPerIp: 3, guessWindowMs: 150 });
     const { code } = await createRoom(s);
     const a = await client(s);
-    a.send({ t: 'watch', room: wrong(code) });
-    a.send({ t: 'watch', room: wrong(code) });
+    for (const w of wrongs(code, 2)) a.send({ t: 'watch', room: w });
     await a.until(() => a.errors().length === 2);
     await new Promise((r) => setTimeout(r, 250));
     const b = await client(s);
-    b.send({ t: 'watch', room: wrong(code) });
-    b.send({ t: 'watch', room: wrong(code) });
+    for (const w of wrongs(code, 2)) b.send({ t: 'watch', room: w });
     await b.until(() => b.errors().length === 2);
     const tv2 = await client(s);
     tv2.send({ t: 'watch', room: code });
@@ -125,8 +134,8 @@ describe('#78 palpite de codigo de sala', () => {
     expect(await probe()).toBe('open');
     await fail(); // bloqueio 2: 600 ms (sem dobrar seriam 300)
     await new Promise((r) => setTimeout(r, 400));
-    expect(await probe()).toBe('locked'); // palpite durante o bloqueio tambem conta: bloqueio 3, 1.200 ms
-    await new Promise((r) => setTimeout(r, 1400));
+    expect(await probe()).toBe('locked'); // tentativa durante o bloqueio NAO conta: nao estende
+    await new Promise((r) => setTimeout(r, 350)); // 750 ms > 600; contando, seria bloqueio 3 de 1.200 ms
     expect(await probe()).toBe('open');
   });
 
@@ -147,7 +156,7 @@ describe('#78 palpite de codigo de sala', () => {
     const c = await client(s);
     c.send({ t: 'watch', room: code });
     await c.until(() => c.inbox.some((m) => m.t === 'role' || m.t === 'error'));
-    expect(c.errors()).toEqual(['no_room']);
+    expect(c.errors()).toEqual(['server_full']);
   });
 
   it('acerto nao conta como erro: 7 celulares entram do mesmo IP com teto 2', async () => {
@@ -158,6 +167,105 @@ describe('#78 palpite de codigo de sala', () => {
       p.send({ t: 'join', room: code, name: `p${i}` });
       await p.until(() => p.inbox.some((m) => m.t === 'seat'));
     }
+  });
+
+  it('revisor #134: 10 joins do mesmo QR velho nao travam o IP; o celular certo entra', async () => {
+    const s = await boot({ guessWindowMs: 300 }); // teto padrao: 10 por IP, 5 por socket
+    const { code } = await createRoom(s);
+    const stale = wrong(code);
+    for (let i = 0; i < 10; i++) {
+      const p = await client(s);
+      p.send({ t: 'join', room: stale, name: `p${i}` });
+      p.send({ t: 'join', room: stale, name: `p${i}` }); // e insiste: continua 1 codigo
+      await p.until(() => p.errors().length === 2);
+      expect(p.errors()).toEqual(['no_room', 'no_room']);
+      expect(p.closed).toBeNull();
+    }
+    const ok = await client(s);
+    ok.send({ t: 'join', room: code, name: 'certo' });
+    await ok.until(() => ok.inbox.some((m) => m.t === 'seat' || m.t === 'error'));
+    expect(ok.errors()).toEqual([]);
+  });
+
+  it('revisor #134: joins certos durante o bloqueio nao estendem; depois do bloqueio base o join certo entra', async () => {
+    const s = await boot({ guessWindowMs: 300 });
+    const { code } = await createRoom(s);
+    const w = wrongs(code, 10);
+    for (let i = 0; i < 10; i += 2) {
+      const a = await client(s);
+      a.send({ t: 'watch', room: w[i] });
+      a.send({ t: 'watch', room: w[i + 1] });
+      await a.until(() => a.errors().length === 2);
+      a.ws.close();
+    }
+    const t0 = Date.now();
+    for (let i = 0; i < 10; i++) {
+      const p = await client(s);
+      p.send({ t: 'join', room: code, name: `p${i}` });
+      await p.until(() => p.errors().length === 1);
+      expect(p.errors()).toEqual(['server_full']);
+      p.ws.close();
+    }
+    await sleep(Math.max(0, 450 - (Date.now() - t0)));
+    const ok = await client(s);
+    ok.send({ t: 'join', room: code, name: 'certo' });
+    await ok.until(() => ok.inbox.some((m) => m.t === 'seat' || m.t === 'error'));
+    expect(ok.errors()).toEqual([]);
+  });
+
+  it('socket: o mesmo codigo errado repetido nao fecha o socket; 5 distintos fecham', async () => {
+    const s = await boot({ guessFailsPerIp: 1000 });
+    const { code } = await createRoom(s);
+    const g = await client(s);
+    for (let i = 0; i < 8; i++) g.send({ t: 'join', room: wrong(code), name: 'x' });
+    await g.until(() => g.errors().length === 8);
+    g.send({ t: 'join', room: code, name: 'x' });
+    await g.until(() => g.inbox.some((m) => m.t === 'seat'));
+    expect(g.closed).toBeNull();
+  });
+
+  it('mapa de palpites tem teto: passou de guessMaxIps, a entrada mais velha sai', async () => {
+    const s = await boot({ clientIpHeader: 'x-ip', guessFailsPerIp: 1, guessMaxIps: 2 });
+    const { code } = await createRoom(s);
+    const lock = async (ip: string) => { const c = await client(s, ip); c.send({ t: 'watch', room: wrong(code) }); await c.until(() => c.errors().length === 1); c.ws.close(); };
+    const try_ = async (ip: string) => {
+      const c = await client(s, ip);
+      c.send({ t: 'watch', room: code });
+      await c.until(() => c.inbox.some((m) => m.t === 'role' || m.t === 'error'));
+      c.ws.close();
+      return c.errors().length ? 'locked' : 'open';
+    };
+    await lock('10.0.0.1');
+    await lock('10.0.0.2');
+    expect(await try_('10.0.0.1')).toBe('locked');
+    await lock('10.0.0.3'); // 3a entrada: descarta 10.0.0.1
+    expect(await try_('10.0.0.1')).toBe('open');
+    expect(await try_('10.0.0.3')).toBe('locked');
+  });
+
+  it('IPv6 conta pelo /64: trocar de endereco dentro do /64 nao escapa do bloqueio', async () => {
+    const s = await boot({ clientIpHeader: 'x-ip', guessFailsPerIp: 1 });
+    const { code } = await createRoom(s);
+    const a = await client(s, '2001:db8:1:2::a');
+    a.send({ t: 'watch', room: wrong(code) });
+    await a.until(() => a.errors().length === 1);
+    const b = await client(s, '2001:db8:1:2:ffff::b');
+    b.send({ t: 'watch', room: code });
+    await b.until(() => b.errors().length === 1);
+    expect(b.errors()).toEqual(['server_full']);
+    const other = await client(s, '2001:db8:1:3::a');
+    other.send({ t: 'watch', room: code });
+    await other.until(() => other.inbox.some((m) => m.t === 'role' || m.t === 'error'));
+    expect(other.errors()).toEqual([]);
+  });
+
+  it('guessKey: IPv4 e mapeado iguais; IPv6 vira o /64', () => {
+    expect(guessKey('203.0.113.9')).toBe('203.0.113.9');
+    expect(guessKey('::ffff:203.0.113.9')).toBe('203.0.113.9');
+    expect(guessKey('2001:0db8:0001:0002:aaaa::1')).toBe('2001:db8:1:2::/64');
+    expect(guessKey('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(guessKey('::1')).toBe('0:0:0:0::/64');
+    expect(guessKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
   });
 
   it('sockets por IP tem teto: o excedente recebe 429 no upgrade', async () => {
