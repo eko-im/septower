@@ -30,7 +30,10 @@ on:
       - '!tools/**'
       - '!.github/**'
       - '.github/workflows/deploy.yml'
+      # scripts do deploy (#77 usa .github/scripts/wait-idle.sh no job fly)
       - '.github/scripts/**'
+      # arquivo com ponto: reincluido explicito (entra no contexto da imagem)
+      - '.dockerignore'
   workflow_dispatch:
 
 permissions:
