@@ -277,13 +277,14 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   // todo watch/join dele responde no_room sem olhar a sala, para o palpite nao dar informacao.
   const guesses = new Map<string, { fails: number; since: number; until: number; strikes: number }>();
   const socketsPerIp = new Map<string, number>();
+  const guessForgotten = (g: { since: number; until: number }, now: number) => now - Math.max(g.until, g.since) >= guessWindowMs * 2;
   const guessLocked = (ip: string) => { const g = guesses.get(ip); return !!g && Date.now() < g.until; };
   function guessFailed(ip: string): void {
     const now = Date.now();
     let g = guesses.get(ip);
     if (!g || now - g.since >= guessWindowMs) {
       // Janela limpa depois do bloqueio: a reincidencia some so apos uma janela inteira sem bloqueio.
-      const strikes = g && now - Math.max(g.until, g.since) < guessWindowMs * 2 ? g.strikes : 0;
+      const strikes = g && !guessForgotten(g, now) ? g.strikes : 0;
       g = { fails: 0, since: now, until: g?.until ?? 0, strikes };
       guesses.set(ip, g);
     }
@@ -509,7 +510,9 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       const guess = msg.t === 'watch' || msg.t === 'join';
       const err = guess && !conn.room && guessLocked(conn.ip) ? 'no_room' : route(conn, msg);
       if (err) peer.send({ t: 'error', code: err });
-      if (err === 'no_room' && guess) {
+      // Convite (scope) recusado sem consultar sala nenhuma nao e palpite: nao da informacao, nao conta.
+      const looked = !conn.scope || (msg.t === 'join' && scopeHasRoom(conn.scope, msg.room));
+      if (err === 'no_room' && guess && looked) {
         guessFailed(conn.ip);
         if (++conn.guessFails >= guessFailsPerSocket) { conn.revoked = true; ws.close(4029, 'too many guesses'); }
       }
@@ -599,7 +602,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
 
   const sweep = setInterval(() => {
     const now = Date.now();
-    for (const [ip, g] of guesses) if (now >= g.until && now - g.since >= guessWindowMs * 2) guesses.delete(ip);
+    // Mesmo criterio do guessFailed: a reincidencia so some 2 janelas depois do FIM do bloqueio.
+    for (const [ip, g] of guesses) if (guessForgotten(g, now)) guesses.delete(ip);
     if (google) for (const [ws, c] of conns) if (!c.revoked && !stillAllowed(c)) revoke(ws);
     for (const [code, room] of rooms) {
       // CA-02: no lobby so celular conta; a TV aberta sozinha nao segura a sala para sempre.

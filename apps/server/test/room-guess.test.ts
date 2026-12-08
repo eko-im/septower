@@ -130,6 +130,26 @@ describe('#78 palpite de codigo de sala', () => {
     expect(await probe()).toBe('open');
   });
 
+  it('a varredura nao apaga a reincidencia antes de 2 janelas apos o fim do bloqueio', { timeout: 15_000 }, async () => {
+    // roomIdleMs 200: varredura a cada 50 ms. O celular segura a sala viva no lobby.
+    const s = await boot({ guessFailsPerIp: 1, guessWindowMs: 150, roomIdleMs: 200 });
+    const { code } = await createRoom(s);
+    const phone = await client(s);
+    phone.send({ t: 'join', room: code, name: 'p' });
+    await phone.until(() => phone.inbox.some((m) => m.t === 'seat'));
+    const fail = async () => { const c = await client(s); c.send({ t: 'watch', room: wrong(code) }); await c.until(() => c.errors().length === 1); c.ws.close(); };
+    await fail(); // bloqueio 1: 150 ms
+    await new Promise((r) => setTimeout(r, 200));
+    await fail(); // bloqueio 2: 300 ms
+    await new Promise((r) => setTimeout(r, 400)); // passou do fim; varreduras rodaram
+    await fail(); // bloqueio 3: 600 ms (com o historico apagado seriam 150)
+    await new Promise((r) => setTimeout(r, 300));
+    const c = await client(s);
+    c.send({ t: 'watch', room: code });
+    await c.until(() => c.inbox.some((m) => m.t === 'role' || m.t === 'error'));
+    expect(c.errors()).toEqual(['no_room']);
+  });
+
   it('acerto nao conta como erro: 7 celulares entram do mesmo IP com teto 2', async () => {
     const s = await boot({ guessFailsPerIp: 2 });
     const { code } = await createRoom(s);
