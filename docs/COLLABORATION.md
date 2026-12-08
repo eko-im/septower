@@ -59,11 +59,13 @@ do comentário (`Kiro Crew`, `OMP`/`Demerzel`) e pelo dono declarado em #33.
 - HEAD mudou depois do review? O review venceu. Peça de novo.
 - Revisores bot (Codex, Devin, Bugbot, Amazon Q, Copilot, Qodo) são
   conselho, não portão. Responda ou resolva o que eles apontam, mas não
-  espere por eles: depois de 5 min sem review, ou com bot sem cota, vale a
-  revisão de uma sessão independente (DIY). Check vermelho só por cota
-  esgotada (Copilot, Snyk) não bloqueia merge. O Amazon Q Developer para
-  GitHub perde suporte em 30/01/2027: não é substituído; a revisão DIY é o
-  portão (eko-backlog#376 item 5).
+  espere por eles (nem 5 min): o portão é sempre a revisão de uma sessão
+  independente (item acima), com ou sem bot.
+- Exceção ao verde acima: check vermelho só por cota esgotada (Copilot,
+  Snyk) não bloqueia merge.
+- O Amazon Q Developer para GitHub avisa nos PRs que perde suporte em
+  30/01/2027. Não é substituído
+  ([eko-im/eko-backlog#376](https://github.com/eko-im/eko-backlog/issues/376) item 5).
 
 ## 5. Conflitos
 
