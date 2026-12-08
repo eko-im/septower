@@ -155,7 +155,7 @@ const FAIL_HTML = (msg: string, next: string) => '<!doctype html><meta charset="
   + `<p>${escHtml(msg)}</p><p><a href="${GOOGLE_START}?next=${encodeURIComponent(next)}">Tentar de novo</a> ou abra o link de convite.</p>\n`;
 
 /** Atende /auth/google, /auth/google/callback e /auth/logout; le e valida a sessao dos outros pedidos. */
-export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCookieName: string) {
+export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: string[] = []) {
   const domains = norm(o.domains);
   const admins = norm(o.adminEmails);
   if (domains.length === 0 && admins.length === 0) throw new Error('login Google sem dominio nem admin (SEPTOWER_GOOGLE_DOMAINS / SEPTOWER_ADMIN_EMAILS)');
@@ -217,9 +217,9 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, accessCooki
       // Sessao vencida tambem sai: o token anti-CSRF e preso ao cookie, nao a validade dele.
       if (!cookie(req, sessionName) || form === null || !csrfOk(req, form.get('csrf'))) { res.writeHead(403).end(); return true; }
       audit('logout', { email: session(req)?.email ?? null });
-      // Sai de tudo: sessao e chave do link. Roubo de sessao: trocar SEPTOWER_SESSION_SECRET derruba todas.
+      // Sai de tudo: sessao, chave do link e convite de sala. Roubo de sessao: trocar SEPTOWER_SESSION_SECRET derruba todas.
       res.writeHead(302, {
-        'set-cookie': [`${sessionName}=; ${cookieAttrs('/', 0, secure)}`, `${accessCookieName}=; ${cookieAttrs('/', 0, secure)}`],
+        'set-cookie': [sessionName, ...alsoClear].map((n) => `${n}=; ${cookieAttrs('/', 0, secure)}`),
         location: '/', 'cache-control': 'no-store',
       }).end();
       return true;

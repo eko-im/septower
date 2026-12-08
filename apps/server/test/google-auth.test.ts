@@ -403,16 +403,20 @@ describe('/admin/', () => {
     expect((await http(s.port, '/auth/logout', form, 'POST', 'csrf=errado')).status).toBe(403);
     const out = await http(s.port, '/auth/logout', form, 'POST', `csrf=${csrf}`);
     expect(out.status).toBe(302);
-    expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE]);
+    expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE, JOIN_COOKIE]);
     expect(setCookies(out)[0]).toMatch(/Max-Age=0/);
   });
 
-  it('ws aberto cai quando a sessao vence', async () => {
+  it('ws aberto cai quando a sessao vence; socket com a chave segue aberto', async () => {
     const s = await boot({ roomIdleMs: 400, google: googleOpts({ sessionMaxAgeSec: 1 }) });
     const sess = cookieNamed(await login(s.port), SESSION_COOKIE)!;
     const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
-    await new Promise<void>((ok) => ws.on('open', () => ok()));
+    const keyed = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: `${ACCESS_COOKIE}=${KEY}` } });
+    await Promise.all([ws, keyed].map((w) => new Promise<void>((ok) => w.on('open', () => ok()))));
     expect(await new Promise<number>((ok) => ws.on('close', (c) => ok(c)))).toBe(4003);
+    await new Promise((ok) => setTimeout(ok, 300));
+    expect(keyed.readyState).toBe(WebSocket.OPEN);
+    keyed.close();
   });
 
   it('QR da sala leva convite so daquela sala, nunca a chave; convite morre com a sala', async () => {
@@ -442,21 +446,44 @@ describe('/admin/', () => {
     phone.on('message', (d) => got.push(JSON.parse(d.toString())));
     await new Promise<void>((ok) => phone.on('open', () => ok()));
     phone.send(JSON.stringify({ t: 'create' }));
-    phone.send(JSON.stringify({ t: 'watch', room: 'ZZZZ' }));
+    phone.send(JSON.stringify({ t: 'watch', room: state.code }));
     phone.send(JSON.stringify({ t: 'join', room: state.code, name: 'Ana' }));
     for (let i = 0; i < 50 && !got.some((m) => m.t === 'seat'); i++) await new Promise((ok) => setTimeout(ok, 20));
     expect(got.filter((m) => m.t === 'error').map((m) => m.code)).toEqual(['no_room', 'no_room']);
     expect(got.some((m) => m.t === 'seat')).toBe(true);
-    // Admin fecha a sala: o convite deixa de abrir o controle.
+    // Segunda sala: o convite da primeira nao retoma vaga nela.
+    const arena2 = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
+    const msgs2: Array<Record<string, any>> = [];
+    arena2.on('message', (d) => msgs2.push(JSON.parse(d.toString())));
+    await new Promise<void>((ok) => arena2.on('open', () => ok()));
+    arena2.send(JSON.stringify({ t: 'create' }));
+    for (let i = 0; i < 50 && !msgs2.some((m) => m.t === 'room'); i++) await new Promise((ok) => setTimeout(ok, 20));
+    const code2: string = msgs2.find((m) => m.t === 'room')!.state.code;
+    const other = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
+    const oGot: Array<Record<string, any>> = [];
+    other.on('message', (d) => oGot.push(JSON.parse(d.toString())));
+    await new Promise<void>((ok) => other.on('open', () => ok()));
+    other.send(JSON.stringify({ t: 'join', room: code2, name: 'Bia' }));
+    for (let i = 0; i < 50 && !oGot.some((m) => m.t === 'seat'); i++) await new Promise((ok) => setTimeout(ok, 20));
+    const seat2 = oGot.find((m) => m.t === 'seat')!.seatToken;
+    const phoneB = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: jc } });
+    const bGot: Array<Record<string, any>> = [];
+    phoneB.on('message', (d) => bGot.push(JSON.parse(d.toString())));
+    await new Promise<void>((ok) => phoneB.on('open', () => ok()));
+    phoneB.send(JSON.stringify({ t: 'resume', seatToken: seat2 }));
+    for (let i = 0; i < 50 && !bGot.length; i++) await new Promise((ok) => setTimeout(ok, 20));
+    expect(bGot[0]).toEqual({ t: 'error', code: 'bad_token' });
+    // Admin fecha a sala: o convite deixa de abrir o controle e o socket que so tinha o convite cai na hora.
+    const bClosed = new Promise<number>((ok) => phoneB.on('close', (c) => ok(c)));
     const admin = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
     const page = await get(s.port, '/admin/', { cookie: admin });
     const csrf = /name="csrf" value="([^"]+)"/.exec(page.body)![1]!;
     const closed = await http(s.port, `/admin/rooms/${state.code}/close`, { cookie: admin, 'content-type': 'application/x-www-form-urlencoded' }, 'POST', `csrf=${csrf}&confirm=yes`);
     expect(closed.status).toBe(303);
+    expect(await bClosed).toBe(4003);
     expect((await get(s.port, '/play/', { cookie: jc })).status).toBe(401);
     expect(await wsTry(s.port, jc)).toBe(401);
-    arena.terminate();
-    phone.terminate();
+    for (const w of [arena, arena2, phone, other]) w.terminate();
   });
 
   it('sair funciona com a sessao ja vencida', async () => {
@@ -468,7 +495,7 @@ describe('/admin/', () => {
     const form = { cookie: sess, 'content-type': 'application/x-www-form-urlencoded' };
     const out = await http(s.port, '/auth/logout', form, 'POST', `csrf=${csrf}`);
     expect(out.status).toBe(302);
-    expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE]);
+    expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE, JOIN_COOKIE]);
   });
 
   it('membro do dominio nao fecha sala', async () => {
