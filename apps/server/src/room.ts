@@ -448,9 +448,15 @@ export class Room {
     return this.seats.flatMap((s) => (s?.token ? [s.token] : []));
   }
 
-  dispose(): void {
+  /** Partida em curso: jogando, ou no intervalo de uma serie que ainda tem episodio (#77: deploy espera isto zerar). */
+  get live(): boolean {
+    return this.phase === 'playing' || (this.phase === 'results' && (this.series?.breakTicks ?? 0) > 0);
+  }
+
+  /** 4000 = sala expirou; 1012 = servidor reiniciando (deploy), o cliente reconecta e entra de novo. */
+  dispose(code = 4000, reason = 'room expired'): void {
     this.match?.free();
     this.match = null;
-    for (const p of this.everyone()) p.close(4000, 'room expired');
+    for (const p of this.everyone()) p.close(code, reason);
   }
 }

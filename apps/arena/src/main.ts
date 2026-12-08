@@ -139,7 +139,9 @@ function connect(): void {
   ws.addEventListener('close', (e) => {
     arena.setPlacementVisible(false);
     // 4003: acesso revogado (sessao Google venceu ou o email saiu da lista); recarregar leva ao login.
-    status.textContent = e.code === 4003 ? 'acesso encerrado: recarregue a página para entrar de novo' : 'desconectado do servidor';
+    // 1012: servidor reiniciando (deploy, #77); a sala nova nasce ao recarregar.
+    status.textContent = e.code === 4003 ? 'acesso encerrado: recarregue a página para entrar de novo'
+      : e.code === 1012 ? 'servidor atualizando: recarregue a página em alguns segundos' : 'desconectado do servidor';
   });
   ws.addEventListener('message', (e) => {
     const m = parseServerMsg(String(e.data));

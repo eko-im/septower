@@ -62,14 +62,23 @@ Ambiente:
 | `SEPTOWER_GOOGLE_CLIENT_ID`, `SEPTOWER_GOOGLE_CLIENT_SECRET`, `SEPTOWER_SESSION_SECRET` | Opcional: botao **Entrar com Google** na pagina de acesso restrito (OIDC com PKCE; assinatura do id_token conferida com as chaves publicas do Google). Quem entra recebe uma sessao propria assinada (12 h), nao a chave. `SEPTOWER_SESSION_SECRET`: 32+ caracteres aleatorios (`openssl rand -base64 32`). Exige `SEPTOWER_ACCESS_KEY`, `PUBLIC_URL` e ao menos uma das duas listas abaixo. URI de redirecionamento autorizado no cliente OAuth: `PUBLIC_URL` + `/auth/google/callback`. |
 | `SEPTOWER_GOOGLE_DOMAINS` | Dominios Google Workspace aceitos, separados por virgula, conferidos pelo claim `hd` no servidor. Tirar um dominio corta na hora as sessoes ja abertas dele. |
 | `SEPTOWER_ADMIN_EMAILS` | Emails com acesso a `/admin/` (convites, salas vivas, fechar sala), separados por virgula. Vale gmail ou conta do Workspace; acoes de admin e logins vao ao log como `septower-audit`. |
+| `SEPTOWER_DRAIN_SECONDS` | No SIGTERM, segundos que o servidor espera as partidas em curso antes de fechar (0 a 290; padrao 0 = fecha na hora). Durante a espera nao nasce sala nova. Producao usa 240 (`fly.toml`, `kill_timeout` 300). |
 | `SEPTOWER_DEV_GOAL_HEIGHT` | so dev/E2E: meta de altura (m) baixa para a partida acabar rapido; precisa ser numero > 0 (senao o servidor nao sobe) |
 | `SEPTOWER_DEV_MATCH_SEED` | Opcional para reprodução em desenvolvimento: inteiro de 0 a 2147483647. Sem ele, cada partida usa uma seed aleatória. No ensaio de oito telas, `E2E_SEED` seleciona a sequência das peças (padrão 42); ações de jogadores e tempo de rede não são simulados pela seed. |
 
 O celular precisa alcancar o servidor. Num EC2 o IPv4 da "LAN" e privado da AWS: rode o servidor numa maquina da sala
 ou exponha por um tunel e passe o endereco publico em `PUBLIC_URL`.
 
-O servidor roda TypeScript direto com `tsx`: o pacote `shared` exporta `.ts`, e um build `tsc` exigiria compilar o
-`shared` tambem. Para producao, um build `tsc`/bundle fica para quando houver deploy.
+Em dev o servidor roda TypeScript direto com `tsx`. Producao usa o `Dockerfile` (servidor compilado em `dist/main.js`)
+no Fly.io, uma maquina so (`fly.toml`).
+
+## Deploy sem derrubar partida (#77)
+
+- Push na main que muda a imagem publica (`.github/workflows/deploy.yml`); docs, testes, tools e `.github` nao publicam.
+- O job constroi a imagem, espera `GET /healthz/matches` dar `{"live":0}` (ate 45 min) e so entao troca a maquina.
+  Se nao zerar, falha sem publicar; `workflow_dispatch` com `force=true` publica mesmo assim.
+- Se uma partida comecar entre a checagem e a troca, o SIGTERM espera ela acabar (ate `SEPTOWER_DRAIN_SECONDS`).
+  Quem estava conectado recebe o codigo 1012 e a arena pede para recarregar.
 
 ## Fases da sala
 

@@ -22,10 +22,16 @@ on:
       - .dockerignore
       - fly.toml
       - .github/workflows/deploy.yml
+      - .github/scripts/wait-idle.sh
       - apps/server/**
       - packages/shared/**
       - package-lock.json
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Publicar mesmo com partida em curso (derruba a partida)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,7 +65,8 @@ jobs:
     needs: image
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # build (ate ~10 min) + espera por live=0 (ate 45 min) + troca com dreno (wait_timeout 10 min).
+    timeout-minutes: 75
     concurrency: fly-production
     environment: production
     env:
@@ -72,8 +79,17 @@ jobs:
         uses: actions/checkout@v4
       - if: env.FLY_API_TOKEN != ''
         uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1
+      # /** [decision] constroi a imagem antes e so troca a maquina sem partida em curso
+      #  · @context #77: cada deploy reiniciava a unica maquina e derrubava as partidas abertas
+      #  · @reason o build remoto leva minutos; esperar antes dele deixaria uma janela longa para uma partida comecar
+      #  · @impact o job espera ate 45 min por live=0 (falha sem publicar se nao zerar); force=true no workflow_dispatch pula a espera;
+      #    o SIGTERM ainda espera ate 240 s a partida que comecar entre a checagem e a troca (fly.toml) */
+      - if: env.FLY_API_TOKEN != ''
+        run: flyctl deploy --remote-only --build-only --push --image-label "gh-${GITHUB_SHA::12}"
+      - if: env.FLY_API_TOKEN != '' && inputs.force != true
+        run: .github/scripts/wait-idle.sh https://septower.fly.dev 45
       # --ha=false: uma maquina so (as salas ficam na memoria de um processo).
       - if: env.FLY_API_TOKEN != ''
-        run: flyctl deploy --remote-only --ha=false
+        run: flyctl deploy --ha=false --image "registry.fly.io/septower:gh-${GITHUB_SHA::12}"
       - if: env.FLY_API_TOKEN != ''
         run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors https://septower.fly.dev/healthz

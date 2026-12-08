@@ -4,7 +4,13 @@
 app = "septower"
 primary_region = "gru"
 kill_signal = "SIGTERM"
-kill_timeout = 10
+# #77: no SIGTERM o processo espera as partidas em curso (SEPTOWER_DRAIN_SECONDS, abaixo) antes de fechar.
+# 300 s e o maximo do Fly; o dreno usa 240 s e deixa folga para fechar os sockets.
+kill_timeout = 300
+
+[deploy]
+  # A troca da maquina pode levar o dreno inteiro (ate 300 s) antes da nova subir.
+  wait_timeout = "10m"
 
 [build]
   dockerfile = "Dockerfile"
@@ -14,6 +20,8 @@ kill_timeout = 10
   HOST = "0.0.0.0"
   # Base do QR que os celulares abrem. HTTPS do proprio Fly.
   PUBLIC_URL = "https://septower.fly.dev"
+  # #77: segundos que o SIGTERM espera partidas em curso (menor que kill_timeout).
+  SEPTOWER_DRAIN_SECONDS = "240"
 
 [http_service]
   internal_port = 8080
