@@ -17,14 +17,23 @@ on:
       - 'tools/**'
       - '.github/**'
   pull_request:
+    # /** [decision] PR roda a fumaca da imagem com a mesma regra do push (tudo menos docs/testes/tools/.github), mais o proprio deploy
+    #  · @context a lista positiva antiga esquecia apps/arena, apps/controller, apps/duel, packages/avatars e o package.json da raiz,
+    #    que entram na imagem: um PR so neles pulava a fumaca e o push na main publicava sem ela (eko-backlog#376 item 2)
+    #  · @reason lista negativa igual ao paths-ignore do push: arquivo novo fora da lista roda a fumaca por padrao
+    #  · @impact PR que muda a imagem sempre roda o job image; PR so de docs/testes/CI nao roda (exceto deploy.yml e .github/scripts) */
     paths:
-      - Dockerfile
-      - .dockerignore
-      - fly.toml
-      - .github/workflows/deploy.yml
-      - apps/server/**
-      - packages/shared/**
-      - package-lock.json
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - '!tests/**'
+      - '!tools/**'
+      - '!.github/**'
+      - '.github/workflows/deploy.yml'
+      # scripts do deploy (#77 usa .github/scripts/wait-idle.sh no job fly)
+      - '.github/scripts/**'
+      # arquivo com ponto: reincluido explicito (entra no contexto da imagem)
+      - '.dockerignore'
   workflow_dispatch:
 
 permissions:
