@@ -10,7 +10,8 @@ import {
   initPhysics, parseClientMsg, PHYSICS, MAX_MESSAGE_BYTES, ROOM_CODE_LENGTH, ROOM_CODE_LETTERS,
   type ClientMsg, type ServerMsg,
 } from '@septower/shared';
-import { createGoogleAuth, GOOGLE_START, type GoogleAuthOptions } from './google-auth.js';
+import { adminHtml } from './admin.js';
+import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_START, type GoogleAuthOptions } from './google-auth.js';
 import { Room, type Peer } from './room.js';
 
 export interface ServerOptions {
@@ -43,7 +44,7 @@ export interface ServerOptions {
   clientIpHeader?: string;
   /** Chave do time: paginas e /ws exigem ?k= ou o cookie. Sem ela o site fica aberto (dev, CI). */
   accessKey?: string;
-  /** Entrar com Google para dominios Workspace permitidos; exige accessKey e publicUrl. */
+  /** Entrar com Google (dominios Workspace e admins) e pagina /admin/; exige accessKey e publicUrl. */
   google?: GoogleAuthOptions;
   /**
    * So o playtest simulado: sem loop de parede; o tempo do jogo so anda por `step()`.
@@ -256,7 +257,9 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const accessCookie = (secure: string) =>
     `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`;
   if (o.google && (!accessKey || !publicBase)) throw new Error('login Google exige accessKey e publicUrl');
-  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase, accessCookie) : null;
+  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase) : null;
+  /** Chave do link ou sessao Google valida: os dois abrem as paginas e o /ws. */
+  const allowed = (req: IncomingMessage) => !accessKey || sameKey(cookieValue(req, ACCESS_COOKIE), accessKey) || !!google?.session(req);
   // Relogio do balde de mensagens: parede no jogo real; tempo do jogo com manualClock (senao o sim, mais rapido que a parede, perde toques).
   let manualMs = 0;
   const clock = o.manualClock ? () => manualMs : () => performance.now();
@@ -264,12 +267,13 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
     // Site de time, nao produto publico: nenhum buscador indexa nem segue links (inclui 404/302/405).
     res.setHeader('x-robots-tag', 'noindex, nofollow');
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const path = decodeURIComponentSafe((req.url ?? '/').split('?')[0]!);
+    if (path === null) { res.writeHead(400).end(); return; }
+    // So as acoes do admin aceitam POST.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && google && path.startsWith('/admin/'))) {
       res.writeHead(405).end();
       return;
     }
-    const path = decodeURIComponentSafe((req.url ?? '/').split('?')[0]!);
-    if (path === null) { res.writeHead(400).end(); return; }
     // Checagem de saude do host (Fly, Docker HEALTHCHECK): so diz que o processo responde.
     if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('ok\n'); return; }
     if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(ROBOTS_TXT); return; }
@@ -292,13 +296,17 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         }).end();
         return;
       }
-      if (google && path.startsWith(GOOGLE_START)) {
+      if (google && (path.startsWith(GOOGLE_START) || path === GOOGLE_LOGOUT)) {
         google.handle(req, res, path, params).then((mine) => { if (!mine) res.writeHead(404).end(); }, () => {
           if (res.headersSent) res.destroy(); else res.writeHead(500).end();
         });
         return;
       }
-      if (!sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
+      if (google && (path === '/admin' || path.startsWith('/admin/'))) {
+        adminRoute(req, res, path, google);
+        return;
+      }
+      if (!allowed(req)) {
         res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
           .end(DENIED_HTML(google ? raw : undefined));
         return;
@@ -314,12 +322,57 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   http.on('upgrade', (req, socket, head) => {
     if ((req.url ?? '').split('?')[0] !== '/ws') { socket.destroy(); return; }
-    if (accessKey && !sameKey(cookieValue(req, ACCESS_COOKIE), accessKey)) {
+    if (!allowed(req)) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, clientIp(req)));
   });
+
+  function closeRoom(code: string): boolean {
+    const room = rooms.get(code);
+    if (!room) return false;
+    for (const t of room.tokens()) seatTokens.delete(t);
+    room.dispose();
+    rooms.delete(code);
+    roomIp.delete(code);
+    return true;
+  }
+
+  function adminRoute(req: IncomingMessage, res: ServerResponse, path: string, g: NonNullable<typeof google>): void {
+    const s = g.session(req);
+    const html = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
+    if (!s) {
+      if (req.method === 'POST') { res.writeHead(401).end(); return; }
+      res.writeHead(302, { location: `${GOOGLE_START}?next=${encodeURIComponent('/admin/')}`, 'cache-control': 'no-store' }).end();
+      return;
+    }
+    if (!s.admin) { res.writeHead(403, html).end('<!doctype html><meta charset="utf-8"><p>Esta conta não é admin.</p>\n'); return; }
+    if (req.method !== 'POST') {
+      if (path !== '/admin' && path !== '/admin/') { res.writeHead(404).end(); return; }
+      const now = Date.now();
+      res.writeHead(200, html).end(adminHtml({
+        email: s.email, base: publicBase!, accessKey: accessKeyRaw, csrf: g.csrf(req),
+        rooms: [...rooms.values()].map((r) => ({
+          code: r.code, phase: r.phase, players: r.players, connected: r.connected, idleSec: Math.round((now - r.lastActive) / 1000),
+        })),
+      }));
+      return;
+    }
+    const m = /^\/admin\/rooms\/([A-Z]{1,8})\/close$/.exec(path);
+    // Origin do proprio site: um formulario de outro site nao fecha sala nem com o cookie junto.
+    const origin = req.headers.origin;
+    if (!m || (origin !== undefined && origin !== new URL(publicBase!).origin)) { res.writeHead(403).end(); return; }
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (d: string) => { body += d; if (body.length > 2048) req.destroy(); });
+    req.on('end', () => {
+      if (!g.csrfOk(req, new URLSearchParams(body).get('csrf'))) { res.writeHead(403).end(); return; }
+      const closed = closeRoom(m[1]!);
+      audit('admin_close_room', { email: s.email, room: m[1], closed });
+      res.writeHead(303, { location: '/admin/', 'cache-control': 'no-store' }).end();
+    });
+  }
 
   function clientIp(req: IncomingMessage): string {
     const h = o.clientIpHeader ? req.headers[o.clientIpHeader.toLowerCase()] : undefined;
@@ -428,10 +481,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       const busy = room.phase === 'lobby' ? room.players > 0 : room.connected > 0;
       if (busy) { room.lastActive = now; continue; }
       if (now - room.lastActive < roomIdleMs) continue;
-      for (const t of room.tokens()) seatTokens.delete(t);
-      room.dispose();
-      rooms.delete(code);
-      roomIp.delete(code);
+      closeRoom(code);
     }
   }, Math.min(30_000, Math.max(50, roomIdleMs / 4)));
 

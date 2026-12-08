@@ -14,12 +14,15 @@ const server = await startServer({
   ...(process.env.HOST ? { host: process.env.HOST } : {}),
   ...(process.env.PUBLIC_URL ? { publicUrl: process.env.PUBLIC_URL } : {}),
   ...(process.env.SEPTOWER_ACCESS_KEY ? { accessKey: process.env.SEPTOWER_ACCESS_KEY } : {}),
-  // Entrar com Google: so liga com os tres; dominios separados por virgula (claim hd do Workspace).
-  ...(process.env.SEPTOWER_GOOGLE_CLIENT_ID && process.env.SEPTOWER_GOOGLE_CLIENT_SECRET && process.env.SEPTOWER_GOOGLE_DOMAINS
+  // Entrar com Google: liga com client id + secret + segredo de sessao + (dominios ou admins). Listas separadas por virgula.
+  ...(process.env.SEPTOWER_GOOGLE_CLIENT_ID && process.env.SEPTOWER_GOOGLE_CLIENT_SECRET && process.env.SEPTOWER_SESSION_SECRET
+    && (process.env.SEPTOWER_GOOGLE_DOMAINS || process.env.SEPTOWER_ADMIN_EMAILS)
     ? { google: {
       clientId: process.env.SEPTOWER_GOOGLE_CLIENT_ID,
       clientSecret: process.env.SEPTOWER_GOOGLE_CLIENT_SECRET,
-      domains: process.env.SEPTOWER_GOOGLE_DOMAINS.split(','),
+      sessionSecret: process.env.SEPTOWER_SESSION_SECRET,
+      domains: (process.env.SEPTOWER_GOOGLE_DOMAINS ?? '').split(','),
+      adminEmails: (process.env.SEPTOWER_ADMIN_EMAILS ?? '').split(','),
     } }
     : {}),
   ...(dev ? { devGoalHeight: Number(dev) } : {}),
