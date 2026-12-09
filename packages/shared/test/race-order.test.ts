@@ -3,8 +3,10 @@
 //   main      INTERN 24,8 / PLENO 35,7 / STAFF 20,4 / Sexta 36,8%  (STAFF > PLENO em 6/24 seeds)
 //   R37       INTERN 11,6 / PLENO 22,6 / STAFF 31,2 / Sexta 42,3%  (--seed-base=0; pares 16, 16 e 18 de 24 seeds)
 //             INTERN 14,9 / PLENO 21,5 / STAFF 34,4 / Sexta 40,7%  (--seed-base=1; pares 16, 20 e 16 de 24 seeds)
-// Knobs, so na RACE: meta INTERN 12 -> 7 m e PLENO 12 -> 9 m; queda STAFF 1,1 -> 1,6 e Sexta 1,3 -> 1,56 (via
-// raceCharacterMods, entao SURVIVAL e PUZZLE seguem com a queda da dificuldade). #79 (novato INTERN RACE perda <= 25%
+// Knobs, so na RACE: meta INTERN 12 -> 7 m e PLENO 12 -> 9 m; queda STAFF 1,1 -> 1,6 e Sexta 1,3 -> 1,56 (R38: campo
+// raceFallSpeedMul da dificuldade, lido por sim.ts so na RACE; SURVIVAL e PUZZLE seguem com a queda da dificuldade).
+// R38: magia da RACE INTERN 4/8 de carga por pouso (race-magic.test: 1,88 -> 2,18 magias por jogador) e, so na RACE
+// INTERN, Aurelio sem o +0,25 s na chegada e Fernando sem o pulo ao levar magia (winrate.test). Ver reports/septower-race-r6.md. #79 (novato INTERN RACE perda <= 25%
 // em >= 80% de 108 partidas, 3/5/7 vagas x ep. 1-4 x 9 seeds): main 59/108; meta 9 m 82/108 (76%), 8 m 92/108, 7 m 98/108 (--seed-base=1: 91/108).
 // Com 8 m o INTERN empatava com o PLENO na --seed-base=1 (13/24 seeds).
 // A queda mais lenta no INTERN nao ajuda (0,6: 60/108; 0,4: 61/108): o erro do novato (25% das pecas) cai da torre
@@ -59,6 +61,19 @@ describe('RACE: INTERN < PLENO < STAFF < Sexta 18h (R37, #100)', () => {
       for (const d of ORDER) expect(fall(mode, d, 'fernando') / base, `${mode}/${d}`).toBeCloseTo(DIFFICULTIES[d].fallSpeedMul, 9);
     }
     expect(ORDER.map((d) => DIFFICULTIES[d].fallSpeedMul)).toEqual([0.8, 1, 1.1, 1.3]);
+  });
+});
+
+describe('RACE INTERN: magia e personagens (R38, #33)', () => {
+  it('1 pouso = 4/8 de carga na RACE INTERN; PLENO segue com MODES.RACE (3)', () => {
+    expect(matchRules('RACE', 'INTERN').chargePerLand).toBe(4);
+    expect(matchRules('RACE', 'PLENO').chargePerLand).toBe(MODES.RACE.chargePerLand);
+    expect(MODES.RACE.chargePerLand).toBe(3);
+  });
+  it('Aurelio sem +0,25 s na chegada e Fernando sem pulo, so na RACE INTERN', () => {
+    expect(DIFFICULTIES.INTERN.raceCharacterMods).toEqual({ aurelio: { finishHoldExtraSeconds: 0 }, fernando: { layoutShift: 0 } });
+    expect(resolveModifiers('aurelio').finishHoldExtraSeconds).toBe(0.25);
+    expect(resolveModifiers('fernando').layoutShift).toBe(0.5);
   });
 });
 

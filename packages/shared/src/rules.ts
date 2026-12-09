@@ -126,6 +126,13 @@ const SURVIVAL_6P_SEXTA_MODS = {
 // seeds nas duas bases; #79 98/108 e 91/108. Queda INTERN mais lenta nao ajuda (0,6: 60/108): o erro do novato cai em
 // qualquer velocidade, torre mais baixa cai menos. Custo: sessao INTERN 30-89 s (main 48-150) e magia INTERN 1,5/jogador
 // (main 2,4). Ver reports/septower-race-r6.md. Ordem e portao guardados em race-order.test.ts.
+// R38 (#79, #100, #33): a queda da RACE virou campo da dificuldade (raceFallSpeedMul, lido por sim.ts so na RACE), sem
+// excecao por personagem no card. Magia da RACE INTERN 4/8 por pouso (3 e 3,5 dao 1,88 magias por jogador em
+// race-magic.test, 4 da 2,19). Com 4 o Aurelio ficava em 0,47 / 0,60 / 0,39 / 0,31 / 0,40x a media (winrate.test,
+// 240 partidas, bases 5000-9000) e o Fernando, que pula ao levar magia, em 0,40x na base do teste. So na RACE INTERN:
+// Aurelio sem o +0,25 s na chegada e Fernando sem o pulo: 0,99 / 0,89 / 0,88 / 0,89x e 0,75 / 0,67 / 0,90 / 0,44x
+// (bases 5000-8000). Sim-playtest com os valores deste commit: perda novato 11,6 / 22,6 / 32,8 / 42,3% (b1 13,1 / 21,5 /
+// 33,1 / 40,7%), pares >= 16/24 seeds; #79 97/108 e 95/108. Ver reports/septower-race-r6.md.
 const RACE_GOAL_INTERN = 7;
 const RACE_GOAL_PLENO = 9;
 const RACE_FALL_STAFF = 1.6;
