@@ -23,6 +23,10 @@ export function modPhrase<K extends keyof Mods>(key: K, value: Mods[K], base: Mo
       const v = value as number;
       return v > 0 ? `a peça acoplada vem a cada ${v} peças` : 'sem peça acoplada';
     }
+    case 'finishHoldExtraSeconds': {
+      const v = value as number;
+      return v === 0 ? 'chega sem a estabilidade extra' : `precisa de +${secs(v)} de estabilidade na chegada`;
+    }
     case 'layoutShift': return (value as number) === 0 ? 'a peça não pula ao levar magia' : 'a peça pula ao levar magia';
     case 'rivalLasso': return value ? null : 'o laço da suprema não puxa a peça do rival';
     case 'selfShield': return value ? null : 'a Planta Aprovada não dá escudo';
@@ -70,7 +74,11 @@ export function ruleChanges(id: CharacterId): { where: string; phrase: string | 
   return out;
 }
 
-/** Linhas "Exceção" do card: uma por lugar; lugares com as mesmas frases juntam numa linha. */
+/**
+ * Linhas "Exceção" do card: uma por lugar; lugares com as mesmas frases juntam numa linha. Lugar com contagem de vagas
+ * ("com 6 vagas") fica em linha própria: junto de outro ("Na RACE INTERN e SURVIVAL Sexta 18h com 6 vagas") as vagas
+ * pareciam valer também para o outro lugar (review #142).
+ */
 export function cardExceptions(id: CharacterId): string[] {
   const byWhere = new Map<string, string[]>();
   for (const { where, phrase } of ruleChanges(id)) {
@@ -82,9 +90,10 @@ export function cardExceptions(id: CharacterId): string[] {
   const byText = new Map<string, string[]>();
   for (const [where, list] of byWhere) {
     const text = list.join('; ');
-    byText.set(text, [...(byText.get(text) ?? []), where]);
+    const key = / vagas$/.test(where) ? `${where}\n${text}` : text;
+    byText.set(key, [...(byText.get(key) ?? []), where]);
   }
-  return [...byText].map(([text, wheres]) => `Na ${joinWheres(wheres)}: ${text}.`);
+  return [...byText].map(([key, wheres]) => `Na ${joinWheres(wheres)}: ${key.slice(key.indexOf('\n') + 1)}.`);
 }
 
 /** "a", "a e b", "a, b e c". */

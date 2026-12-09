@@ -221,6 +221,8 @@ export class Hud {
       this.boxes.push(b);
     }
     const now = performance.now();
+    // Mesmas regras do sim para os modificadores da vaga (RACE INTERN: Aurelio sem o extra na chegada).
+    const rules = room ? { mode: room.config.mode, difficulty: room.config.difficulty } : null;
     this.boxes.forEach((b, i) => {
       const s = snap?.seats[i];
       const sc = screens[i];
@@ -234,10 +236,10 @@ export class Hud {
       // Cena congelada: o relogio da contagem para no instante da meta (o screenshot nao depende da lentidao do quadro).
       const since = this.reachedAt.get(i) ?? null;
       // Aurelio (Suite de Regressao): a espera da vaga soma o extra do elenco, entao a contagem comeca mais alta.
-      const count = finishCountdown(since, this.holdMs !== null && since !== null ? since : now, finishHoldFor(s.character, holdSeconds));
+      const count = finishCountdown(since, this.holdMs !== null && since !== null ? since : now, finishHoldFor(s.character, holdSeconds, rules, n));
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');
-      const extra = finishHoldFor(s.character, 0);
+      const extra = finishHoldFor(s.character, 0, rules, n);
       const cueTexts = [...(cues?.texts(i, now) ?? []), ...(count !== null && extra > 0 ? [`Regressão: +${secs(extra)}`] : [])];
       const signal = this.feedback.paint(i, now);
       const magic = signal?.magic;

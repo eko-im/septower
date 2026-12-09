@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { matchRules } from '@septower/shared';
 import type { ResultRow, RoomState, SelfSnapshot, ServerMsg } from '@septower/shared/net';
 import type { Cell, CharacterId, GameEvent, SeatSnapshot } from '@septower/shared/view';
 
@@ -20,8 +21,8 @@ const pwPath = process.env.PLAYWRIGHT;
 const pw = pwPath ? await import(pathToFileURL(pwPath).href) : await import('playwright' as string);
 const { chromium, devices } = pw.chromium ? pw : pw.default;
 
-/** Meta da RACE: a de verdade (12 m, rules.ts). E2E_GOAL troca via SEPTOWER_DEV_GOAL_HEIGHT, so para depurar. */
-const GOAL = Number(process.env.E2E_GOAL ?? 12);
+/** Meta da RACE INTERN: a de verdade (rules.ts matchRules; 7 m desde a R37). E2E_GOAL troca via SEPTOWER_DEV_GOAL_HEIGHT, so para depurar. */
+const GOAL = Number(process.env.E2E_GOAL ?? matchRules('RACE', 'INTERN').goalHeight);
 const MATCH_SEED = process.env.E2E_SEED ?? '42';
 /** Quem não precisa mais carregar evita empilhar perto da meta até ambas as magias saírem. */
 const HOLD_BACK_M = 6;

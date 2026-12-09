@@ -242,6 +242,9 @@ export class CueTracker {
   }
 }
 
-/** Segundos de espera na chegada para a vaga (Aurelio: Suite de Regressao soma ao modo). */
-export const finishHoldFor = (character: CharacterId | null, modeSeconds: number): number =>
-  modeSeconds + resolveModifiers(character).finishHoldExtraSeconds;
+/**
+ * Segundos de espera na chegada para a vaga (Aurelio: Suite de Regressao soma ao modo). Le os mesmos modificadores do sim
+ * (seatModifiers): na RACE INTERN o raceCharacterMods tira o extra do Aurelio, e a contagem tem que fechar junto com o sim.
+ */
+export const finishHoldFor = (character: CharacterId | null, modeSeconds: number, rules: CueRules | null = null, seats = 0): number =>
+  modeSeconds + seatModifiers(character, rules, seats).finishHoldExtraSeconds;

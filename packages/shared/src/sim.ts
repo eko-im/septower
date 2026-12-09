@@ -390,7 +390,8 @@ export class Match {
 
   fallSpeed(seat: SeatState): number {
     if (seat.hard) return PHYSICS.hardDropSpeed * seat.mods.hardDropMul;
-    let v = PHYSICS.baseFallSpeed * this.difficulty.fallSpeedMul * seat.mods.fallSpeedMul;
+    const d = this.difficulty;
+    let v = PHYSICS.baseFallSpeed * (this.config.mode === 'RACE' ? d.raceFallSpeedMul ?? d.fallSpeedMul : d.fallSpeedMul) * seat.mods.fallSpeedMul;
     if (this.duel) v *= this.difficulty.survivalDuel7p?.fallSpeedMul ?? 1;
     if (seat.active?.penalized) v *= seat.mods.lostBlockPenaltyFallMul;
     if (seat.soft) v *= PHYSICS.softDropMultiplier;

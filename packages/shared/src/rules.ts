@@ -12,6 +12,8 @@ export interface Difficulty {
   lockZ: boolean;
   rotationAxes: readonly ('x' | 'y' | 'z')[];
   fallSpeedMul: number;
+  /** Queda so na RACE desta dificuldade, no lugar de fallSpeedMul (o deficit do personagem vale por cima). */
+  raceFallSpeedMul?: number;
   windMul: number;
   /** Economia de magia da RACE nesta dificuldade, por cima de MODES.RACE (corrida 3D dura ~40 s, nao ~13 s). */
   raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
@@ -117,13 +119,33 @@ const SURVIVAL_6P_SEXTA_MODS = {
 // com 6 vagas a Sexta tem 2 vidas e o STAFF 3 (o valor da main), ordem 6/5/3/2. Sessao Sexta 3-5 vagas: quando sobram
 // 2 torres cada uma fica com pelo menos 2 vidas (duelLives); 3 vidas empatavam Sexta e STAFF com 3 vagas.
 // Sexta 7p volta a 1 vida (STAFF 2 > Sexta 1: 14,6 contra 9,9 s, 21/24 seeds; sessao 57-157 s, 0/24 acima de 180 s).
+// R37 (#79, #100): na RACE a curva estava fora de ordem para o novato (sim-playtest 3 vagas, 24 seeds x ep. 1-4,
+// 96 partidas por celula): perda 24,8 / 35,7 / 20,4 / 36,8% (INTERN / PLENO / STAFF / Sexta), STAFF > PLENO em 6/24
+// seeds; #79 (INTERN <= 25% em >= 80% de 108 partidas, 3/5/7 vagas) 59/108. Meta INTERN 7 m e PLENO 9 m, queda da
+// RACE STAFF 1,6 e Sexta 1,56: 11,6 / 22,6 / 31,2 / 42,3% (--seed-base=1: 14,9 / 21,5 / 34,4 / 40,7%), pares >= 16/24
+// seeds nas duas bases; #79 98/108 e 91/108. Queda INTERN mais lenta nao ajuda (0,6: 60/108): o erro do novato cai em
+// qualquer velocidade, torre mais baixa cai menos. Custo: sessao INTERN 30-89 s (main 48-150) e magia INTERN 1,5/jogador
+// (main 2,4). Ver reports/septower-race-r6.md. Ordem e portao guardados em race-order.test.ts.
+// R38 (#79, #100, #33): a queda da RACE virou campo da dificuldade (raceFallSpeedMul, lido por sim.ts so na RACE), sem
+// excecao por personagem no card. Magia da RACE INTERN 4/8 por pouso (3 e 3,5 dao 1,88 magias por jogador em
+// race-magic.test, 4 da 2,19). Com 4 o Aurelio ficava em 0,47 / 0,60 / 0,39 / 0,31 / 0,40x a media (winrate.test,
+// 240 partidas, bases 5000-9000) e o Fernando, que pula ao levar magia, em 0,40x na base do teste. So na RACE INTERN:
+// Aurelio sem o +0,25 s na chegada e Fernando sem o pulo: 0,99 / 0,89 / 0,88 / 0,89x e 0,75 / 0,67 / 0,90 / 0,44x
+// (bases 5000-8000). Sim-playtest com os valores deste commit: perda novato 11,6 / 22,6 / 32,8 / 42,3% (b1 13,1 / 21,5 /
+// 33,1 / 40,7%), pares >= 16/24 seeds; #79 97/108 e 95/108. Ver reports/septower-race-r6.md.
+const RACE_GOAL_INTERN = 7;
+const RACE_GOAL_PLENO = 9;
+const RACE_FALL_STAFF = 1.6;
+const RACE_FALL_SEXTA = 1.56;
+const RACE_MAGIC_INTERN = { startCharges: 1, chargePerLand: 4, magicCooldownSeconds: 1 } as const;
+const RACE_INTERN_MODS = { aurelio: { finishHoldExtraSeconds: 0 }, fernando: { layoutShift: 0 } } as const;
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
-  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, modeLives: { SURVIVAL: 6, PUZZLE: 5 }, survivalLives7p: 5, puzzleQualityGateBlocks: PUZZLE_GATE },
+  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, raceMagic: RACE_MAGIC_INTERN, raceGoalHeight: RACE_GOAL_INTERN, raceCharacterMods: RACE_INTERN_MODS, modeLives: { SURVIVAL: 6, PUZZLE: 5 }, survivalLives7p: 5, puzzleQualityGateBlocks: PUZZLE_GATE },
   // R15 (#33): PUZZLE PLENO com 4 pousos por carga dava 1,74 magia/jogador (sim, ep. 1-4, seeds 1-6); 3 pousos: 2,02,
   // e 1,91 nas seeds 7-12. 2 pousos: 2,36 (2,37 nas seeds 7-12), perda 16,7 -> 16,8% (reports/septower-r15-puzzle-magic.md).
-  PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67, modeLives: { SURVIVAL: 5, PUZZLE: 4 }, puzzleMagic: { chargePerLand: 4 }, puzzleQualityGateBlocks: PUZZLE_GATE },
+  PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67, raceGoalHeight: RACE_GOAL_PLENO, modeLives: { SURVIVAL: 5, PUZZLE: 4 }, puzzleMagic: { chargePerLand: 4 }, puzzleQualityGateBlocks: PUZZLE_GATE },
   // R7 (#33): com 12 m a sessao RACE STAFF (ep. 1-4) dava 185-331 s, acima dos 60-180 s, e 1 rodada no teto de 180 s.
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
   // R14 (#33): com a recarga de 3 s (R13) a sessao RACE STAFF 3p s2 (ep. 1-4) dava 203 s. 8 m: 6/6 na faixa (109-141 s),
@@ -132,7 +154,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // na meta de 8 m; sem ela 0,95x. Aqui a MEGA6 dele vem a cada 18 pecas (0,98x): ver reports/septower-r18-3d-roster.md.
   STAFF: {
     id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8, modeLives: { SURVIVAL: 2 }, survivalLives6p: 3,
-    raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
+    raceFallSpeedMul: RACE_FALL_STAFF, raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
   },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
@@ -140,7 +162,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10, modeLives: { SURVIVAL: 1, PUZZLE: 1 },
-    raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
+    raceFallSpeedMul: RACE_FALL_SEXTA, raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
     puzzleQualityGateBlocks: PUZZLE_GATE, survivalQualityGateBlocks: PUZZLE_GATE, duelLives: { SURVIVAL: 2, PUZZLE: 2 },
     // R22 (#33): na SURVIVAL Sexta o Emilson vencia 0,09x e o Nelcael 0,02x a media (1920 partidas). Causa: a light
     // do Emilson e a viga do Nelcael, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,

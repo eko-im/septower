@@ -339,7 +339,7 @@ describe('implemented.ui so com desenho', () => {
     expect(scene).toMatch(/this\.cues\.flashing\(now\)/);
     expect(inst).toMatch(/const col = bodyColor\(body\.id/);
     expect(hud).toMatch(/cues\?\.texts\(i, now\)/);
-    expect(hud).toMatch(/finishHoldFor\(s\.character, holdSeconds\)/);
+    expect(hud).toMatch(/finishHoldFor\(s\.character, holdSeconds, rules, n\)/);
     expect(hud).toMatch(/cueTexts\.map\(\(t\) => el\('span', 'badge cue', t\)\)/);
     expect(phone).toMatch(/traitChips\(resolveModifiers\(self\.character\)\)/);
     expect(phone).toMatch(/chip\.dataset\.trait = t\.id/);

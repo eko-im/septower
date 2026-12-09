@@ -30,6 +30,8 @@ describe('Fernando: pulo ao levar magia na SURVIVAL Sexta 6 vagas (R31)', () => 
       for (const mode of Object.keys(MODES) as ModeId[]) {
         for (const seats of [1, 3, 5, 6, 7]) {
           if (mode === 'SURVIVAL' && d === 'FRIDAY_18H' && seats === 6) continue;
+          // R38 (#33): na RACE INTERN o Fernando nao pula (winrate.test, magia 4/8 por pouso); race-order.test guarda.
+          if (mode === 'RACE' && d === 'INTERN') { expect(mods(mode, d, seats).layoutShift, `${mode}/${d}/${seats}`).toBe(0); continue; }
           expect(mods(mode, d, seats).layoutShift, `${mode}/${d}/${seats}`).toBe(resolveModifiers('fernando').layoutShift);
         }
       }
