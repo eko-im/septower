@@ -1,0 +1,70 @@
+// R37 (#79, #100): RACE por dificuldade. Sim-playtest 3 vagas, 24 seeds x ep. 1-4 (96 partidas por celula), novato
+// = 1 de 3 vagas, perda = blocos perdidos / pecas do novato, pareado com a main (b343517) na mesma --seed-base:
+//   main      INTERN 24,8 / PLENO 35,7 / STAFF 20,4 / Sexta 36,8%  (STAFF > PLENO em 6/24 seeds)
+//   R37       INTERN 11,6 / PLENO 22,6 / STAFF 31,2 / Sexta 42,3%  (--seed-base=0; pares 16, 16 e 18 de 24 seeds)
+//             INTERN 14,9 / PLENO 21,5 / STAFF 34,4 / Sexta 40,7%  (--seed-base=1; pares 16, 20 e 16 de 24 seeds)
+// Knobs, so na RACE: meta INTERN 12 -> 7 m e PLENO 12 -> 9 m; queda STAFF 1,1 -> 1,6 e Sexta 1,3 -> 1,56 (via
+// raceCharacterMods, entao SURVIVAL e PUZZLE seguem com a queda da dificuldade). #79 (novato INTERN RACE perda <= 25%
+// em >= 80% de 108 partidas, 3/5/7 vagas x ep. 1-4 x 9 seeds): main 59/108; meta 9 m 82/108 (76%), 8 m 92/108, 7 m 98/108 (--seed-base=1: 91/108).
+// Com 8 m o INTERN empatava com o PLENO na --seed-base=1 (13/24 seeds).
+// A queda mais lenta no INTERN nao ajuda (0,6: 60/108; 0,4: 61/108): o erro do novato (25% das pecas) cai da torre
+// em qualquer velocidade; torre mais baixa cai menos. O sim e lento demais para CI; o teste guarda os valores medidos.
+// Ver reports/septower-race-r6.md.
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  DIFFICULTIES, MODES, Match, ROSTER, initPhysics, matchRules, resolveModifiers,
+  type CharacterId, type DifficultyId, type ModeId,
+} from '../src/index.js';
+
+beforeAll(async () => { await initPhysics(); });
+
+const ORDER: readonly DifficultyId[] = ['INTERN', 'PLENO', 'STAFF', 'FRIDAY_18H'];
+
+const fall = (mode: ModeId, difficulty: DifficultyId, character: CharacterId) => {
+  const m = new Match({ seed: 42, seats: [{ character }], mode, difficulty, episode: 1, theme: 'vek' });
+  const v = m.fallSpeed(m.seats[0]!);
+  m.free();
+  return v;
+};
+
+describe('RACE: INTERN < PLENO < STAFF < Sexta 18h (R37, #100)', () => {
+  it('meta da RACE: INTERN 7 m, PLENO 9 m, STAFF 8 m, Sexta 10 m', () => {
+    expect(ORDER.map((d) => matchRules('RACE', d).goalHeight)).toEqual([7, 9, 8, 10]);
+    // 2.5D: torre do INTERN mais baixa que a do PLENO.
+    expect(matchRules('RACE', 'INTERN').goalHeight).toBeLessThan(matchRules('RACE', 'PLENO').goalHeight);
+    expect(MODES.RACE.goalHeight).toBe(12);
+  });
+
+  it('queda da RACE por dificuldade (personagem sem deficit de queda): 0,8 / 1 / 1,6 / 1,56', () => {
+    const base = fall('RACE', 'INTERN', 'fernando') / 0.8;
+    const rel = ORDER.map((d) => +(fall('RACE', d, 'fernando') / base).toFixed(3));
+    expect(rel).toEqual([0.8, 1, 1.6, 1.56]);
+    // 2.5D: PLENO mais rapido que INTERN; 3D: STAFF e Sexta acima dos dois.
+    expect(rel[1]).toBeGreaterThan(rel[0]!);
+    expect(Math.min(rel[2]!, rel[3]!)).toBeGreaterThan(rel[1]!);
+  });
+
+  it('o deficit de queda do personagem continua valendo na RACE', () => {
+    for (const d of ORDER) {
+      for (const c of ROSTER) {
+        const want = fall('RACE', d, 'fernando') * resolveModifiers(c.id).fallSpeedMul;
+        expect(fall('RACE', d, c.id), `${d}/${c.id}`).toBeCloseTo(want, 9);
+      }
+    }
+  });
+
+  it('SURVIVAL e PUZZLE seguem com a queda da dificuldade', () => {
+    const base = fall('RACE', 'INTERN', 'fernando') / 0.8;
+    for (const mode of ['SURVIVAL', 'PUZZLE'] as const) {
+      for (const d of ORDER) expect(fall(mode, d, 'fernando') / base, `${mode}/${d}`).toBeCloseTo(DIFFICULTIES[d].fallSpeedMul, 9);
+    }
+    expect(ORDER.map((d) => DIFFICULTIES[d].fallSpeedMul)).toEqual([0.8, 1, 1.1, 1.3]);
+  });
+});
+
+describe('#79: novato INTERN RACE perde <= 25% em >= 80% das partidas (R37)', () => {
+  it('meta da RACE INTERN no maximo 8 m (12 m: 59/108; 9 m: 82/108 = 76%; 8 m: 92/108; 7 m: 98/108)', () => {
+    expect(matchRules('RACE', 'INTERN').goalHeight).toBeLessThanOrEqual(8);
+    expect(DIFFICULTIES.INTERN.raceGoalHeight).toBe(7);
+  });
+});
