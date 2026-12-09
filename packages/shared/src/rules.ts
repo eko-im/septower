@@ -1,15 +1,5 @@
 /** SSOT de temas, dificuldades, episodios e modos. */
-import { ROSTER, resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
-
-type CharacterMods = Readonly<Partial<Record<CharacterId, Readonly<Partial<Modifiers>>>>>;
-/**
- * Queda so na RACE: cada personagem cai `raceFall / difficultyFall` vezes o seu fallSpeedMul de roster.ts, entao a
- * queda efetiva da RACE e `raceFall` (com o deficit do personagem por cima). SURVIVAL e PUZZLE seguem com difficultyFall.
- */
-function raceFallMods(difficultyFall: number, raceFall: number, extra: CharacterMods = {}): CharacterMods {
-  const k = raceFall / difficultyFall;
-  return Object.fromEntries(ROSTER.map((c) => [c.id, { fallSpeedMul: resolveModifiers(c.id).fallSpeedMul * k, ...extra[c.id] }]));
-}
+import type { CharacterId, Modifiers } from './roster.js';
 
 export type ThemeId = 'arcane' | 'vek';
 export type DifficultyId = 'INTERN' | 'PLENO' | 'STAFF' | 'FRIDAY_18H';
@@ -22,6 +12,8 @@ export interface Difficulty {
   lockZ: boolean;
   rotationAxes: readonly ('x' | 'y' | 'z')[];
   fallSpeedMul: number;
+  /** Queda so na RACE desta dificuldade, no lugar de fallSpeedMul (o deficit do personagem vale por cima). */
+  raceFallSpeedMul?: number;
   windMul: number;
   /** Economia de magia da RACE nesta dificuldade, por cima de MODES.RACE (corrida 3D dura ~40 s, nao ~13 s). */
   raceMagic?: Readonly<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>;
@@ -138,10 +130,12 @@ const RACE_GOAL_INTERN = 7;
 const RACE_GOAL_PLENO = 9;
 const RACE_FALL_STAFF = 1.6;
 const RACE_FALL_SEXTA = 1.56;
+const RACE_MAGIC_INTERN = { startCharges: 1, chargePerLand: 4, magicCooldownSeconds: 1 } as const;
+const RACE_INTERN_MODS = { aurelio: { finishHoldExtraSeconds: 0 }, fernando: { layoutShift: 0 } } as const;
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
-  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, raceGoalHeight: RACE_GOAL_INTERN, modeLives: { SURVIVAL: 6, PUZZLE: 5 }, survivalLives7p: 5, puzzleQualityGateBlocks: PUZZLE_GATE },
+  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, raceMagic: RACE_MAGIC_INTERN, raceGoalHeight: RACE_GOAL_INTERN, raceCharacterMods: RACE_INTERN_MODS, modeLives: { SURVIVAL: 6, PUZZLE: 5 }, survivalLives7p: 5, puzzleQualityGateBlocks: PUZZLE_GATE },
   // R15 (#33): PUZZLE PLENO com 4 pousos por carga dava 1,74 magia/jogador (sim, ep. 1-4, seeds 1-6); 3 pousos: 2,02,
   // e 1,91 nas seeds 7-12. 2 pousos: 2,36 (2,37 nas seeds 7-12), perda 16,7 -> 16,8% (reports/septower-r15-puzzle-magic.md).
   PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67, raceGoalHeight: RACE_GOAL_PLENO, modeLives: { SURVIVAL: 5, PUZZLE: 4 }, puzzleMagic: { chargePerLand: 4 }, puzzleQualityGateBlocks: PUZZLE_GATE },
@@ -153,7 +147,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // na meta de 8 m; sem ela 0,95x. Aqui a MEGA6 dele vem a cada 18 pecas (0,98x): ver reports/septower-r18-3d-roster.md.
   STAFF: {
     id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8, modeLives: { SURVIVAL: 2 }, survivalLives6p: 3,
-    raceCharacterMods: raceFallMods(1.1, RACE_FALL_STAFF, { nelcael: { megaPieceEvery: 18 } }), puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
+    raceFallSpeedMul: RACE_FALL_STAFF, raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
   },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
@@ -161,7 +155,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10, modeLives: { SURVIVAL: 1, PUZZLE: 1 },
-    raceCharacterMods: raceFallMods(1.3, RACE_FALL_SEXTA, { rose: { hardDropMul: 0.85 } }), puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
+    raceFallSpeedMul: RACE_FALL_SEXTA, raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
     puzzleQualityGateBlocks: PUZZLE_GATE, survivalQualityGateBlocks: PUZZLE_GATE, duelLives: { SURVIVAL: 2, PUZZLE: 2 },
     // R22 (#33): na SURVIVAL Sexta o Emilson vencia 0,09x e o Nelcael 0,02x a media (1920 partidas). Causa: a light
     // do Emilson e a viga do Nelcael, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,

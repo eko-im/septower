@@ -23,6 +23,10 @@ export function modPhrase<K extends keyof Mods>(key: K, value: Mods[K], base: Mo
       const v = value as number;
       return v > 0 ? `a peça acoplada vem a cada ${v} peças` : 'sem peça acoplada';
     }
+    case 'finishHoldExtraSeconds': {
+      const v = value as number;
+      return v === 0 ? 'chega sem a estabilidade extra' : `precisa de +${secs(v)} de estabilidade na chegada`;
+    }
     case 'layoutShift': return (value as number) === 0 ? 'a peça não pula ao levar magia' : 'a peça pula ao levar magia';
     case 'rivalLasso': return value ? null : 'o laço da suprema não puxa a peça do rival';
     case 'selfShield': return value ? null : 'a Planta Aprovada não dá escudo';
