@@ -10,6 +10,7 @@ import {
 import { PHYSICS, resolveModifiers, ROSTER } from './shared.js';
 // shortcut: caminho relativo como em ./shared.js (portrait.ts e texto puro, sem Babylon); trocar por '@septower/avatars/portrait' se o controle declarar a dependencia.
 import { portraitUrl } from '../../../packages/avatars/src/portrait.js';
+import { cardExceptions } from './exceptions.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -191,6 +192,12 @@ for (const c of ROSTER) {
   ability('Passiva', c.passive);
   ability('Suprema', c.supreme);
   ability('Limitação na arena', c.deficiency);
+  // Regra de modo e dificuldade que muda o efeito (rules.ts): o card avisa.
+  for (const note of cardExceptions(c.id)) {
+    const row = textNode('div', '', 'ab exc');
+    row.append(textNode('b', 'Exceção:'), ` ${note}`);
+    b.append(row);
+  }
   const taken = textNode('div', 'ja escolhido', 'taken');
   taken.hidden = true;
   b.append(taken);
