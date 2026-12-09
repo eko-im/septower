@@ -1,8 +1,9 @@
-// R36: casos reais do gate de 1920 (7 bots do servidor, elenco como winrate.test.ts). No main 577ba25 as
-// ultimas vagas de pe saiam no mesmo tick e a partida ia sem vencedor ate o teto de 300 s.
+// R36: casos reais do gate de 1920 (7 bots do servidor, elenco como winrate.test.ts). No main as ultimas
+// vagas de pe saiam no mesmo tick e a partida ia sem vencedor ate o teto de 300 s. Casos de b343517
+// (com as vidas do #139); em 577ba25 eram PUZZLE INTERN 5144, PLENO 5004 e 5115.
 // Com a regra: acaba no tick da saida, e vence a torre mais alta entre as que sairam juntas.
 import { describe, expect, it } from 'vitest';
-import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId, type DifficultyId } from '@septower/shared';
+import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId, type DifficultyId, type ModeId } from '@septower/shared';
 import { botTurn, type Bot } from '../src/room.js';
 
 function castOf(seed: number): CharacterId[] {
@@ -15,13 +16,13 @@ function castOf(seed: number): CharacterId[] {
   return pool.slice(0, 7);
 }
 
-const CASES: [DifficultyId, number][] = [['INTERN', 5144], ['PLENO', 5004], ['PLENO', 5115]];
+const CASES: [ModeId, DifficultyId, number][] = [['SURVIVAL', 'FRIDAY_18H', 5040]];
 
-describe('R36: PUZZLE com 7 bots, ultimas de pe saem juntas', () => {
-  it.each(CASES)('PUZZLE %s seed %i: acaba no tick da saida, vence a mais alta das ultimas', async (difficulty, seed) => {
+describe('R36: 7 bots, ultimas de pe saem juntas', () => {
+  it.each(CASES)('%s %s seed %i: acaba no tick da saida, vence a mais alta das ultimas', async (mode, difficulty, seed) => {
     await initPhysics();
     const cast = castOf(seed);
-    const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode: 'PUZZLE', difficulty, episode: 1, theme: 'vek' });
+    const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode, difficulty, episode: 1, theme: 'vek' });
     const bots: Bot[] = cast.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(seed * 31 + i) }));
     let before: number[] = [];
     let alive = m.seats.map((s) => s.index);
