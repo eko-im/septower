@@ -98,13 +98,20 @@ const SURVIVAL_6P_SEXTA_MODS = {
   rose: { selfShield: false },
 } as const;
 
+// R35 (#100, #79): na SURVIVAL e na PUZZLE a curva estava invertida para o novato (sim-playtest 3 vagas, 24 seeds,
+// 96 partidas por celula): 1a eliminacao SURVIVAL 12,6 / 12,0 / 16,1 / 16,1 s e PUZZLE 12,3 / 10,4 / 12,9 / 13,7 s
+// (INTERN / PLENO / STAFF / Sexta). Com vidas iguais o 3D dura mais (~5-7 s por vida contra ~4-5 s no 2.5D).
+// Vidas por dificuldade SURVIVAL 6/5/2/1, PUZZLE 5/4/2/1: 16,5 / 14,9 / 13,3 / 10,3 s e 15,3 / 13,8 / 12,9 / 10,8 s,
+// mesmas seeds (--seed-base=1: 16,5 / 14,6 / 14,0 / 10,5 s e 15,9 / 13,4 / 12,6 / 10,3 s). SURVIVAL 5/4/2/1 nao ordena:
+// PLENO 13,4 s, STAFF 13,3 s. Com 7 vagas a INTERN fica com 5 vidas: 6 davam perda de 26,3% com 7 bots (portao 25%,
+// survival-magic.test.ts), 5 dao 22,3%. Ver reports/septower-100-79-balance.md. Ordem guardada em difficulty-order.test.ts.
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
-  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, modeLives: { PUZZLE: 3 }, puzzleQualityGateBlocks: PUZZLE_GATE },
+  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, modeLives: { SURVIVAL: 6, PUZZLE: 5 }, survivalLives7p: 5, puzzleQualityGateBlocks: PUZZLE_GATE },
   // R15 (#33): PUZZLE PLENO com 4 pousos por carga dava 1,74 magia/jogador (sim, ep. 1-4, seeds 1-6); 3 pousos: 2,02,
   // e 1,91 nas seeds 7-12. 2 pousos: 2,36 (2,37 nas seeds 7-12), perda 16,7 -> 16,8% (reports/septower-r15-puzzle-magic.md).
-  PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67, puzzleMagic: { chargePerLand: 4 }, puzzleQualityGateBlocks: PUZZLE_GATE },
+  PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67, modeLives: { SURVIVAL: 5, PUZZLE: 4 }, puzzleMagic: { chargePerLand: 4 }, puzzleQualityGateBlocks: PUZZLE_GATE },
   // R7 (#33): com 12 m a sessao RACE STAFF (ep. 1-4) dava 185-331 s, acima dos 60-180 s, e 1 rodada no teto de 180 s.
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
   // R14 (#33): com a recarga de 3 s (R13) a sessao RACE STAFF 3p s2 (ep. 1-4) dava 203 s. 8 m: 6/6 na faixa (109-141 s),
@@ -112,7 +119,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R18 (#33): Nelcael 1,61x na RACE STAFF (1920 partidas). Causa: a MEGA6 a cada 12 pecas soma altura rapido
   // na meta de 8 m; sem ela 0,95x. Aqui a MEGA6 dele vem a cada 18 pecas (0,98x): ver reports/septower-r18-3d-roster.md.
   STAFF: {
-    id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8,
+    id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8, modeLives: { SURVIVAL: 2 },
     raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
   },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
@@ -120,7 +127,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R17 (#33): Rose 0,42x na RACE Sexta (1920 partidas). Causa: hard drop 30% mais lento; sem ele 1,39x.
   // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
   FRIDAY_18H: {
-    id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10,
+    id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10, modeLives: { SURVIVAL: 1, PUZZLE: 1 },
     raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
     // R22 (#33): na SURVIVAL Sexta o Emilson vencia 0,09x e o Nelcael 0,02x a media (1920 partidas). Causa: a light
     // do Emilson e a viga do Nelcael, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,

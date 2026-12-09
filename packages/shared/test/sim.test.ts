@@ -53,7 +53,7 @@ describe('nucleo fisico', () => {
     for (let i = 0; i < 40; i++) { m.push(0, { t: 'move', dx: 1, dz: 0 }); m.run(PHYSICS.inputCooldownTicks); }
     m.run(PHYSICS.tickHz * 10);
     expect(m.seats[0]!.lostBlocks).toBeGreaterThanOrEqual(1);
-    expect(m.seats[0]!.lives).toBeLessThan(3);
+    expect(m.seats[0]!.lives).toBeLessThan(m.mode.lives);
     m.free();
   });
 

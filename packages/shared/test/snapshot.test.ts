@@ -18,7 +18,7 @@ describe('snapshot (review #2, #15, #25, #26)', () => {
     expect(snap.winner).toBeNull();
     expect(snap.seats).toHaveLength(2);
     const s0 = snap.seats[0]!;
-    expect(s0).toMatchObject({ index: 0, character: 'suleiman', lives: 3, lostBlocks: 0, finished: false, eliminated: false, lockedTicks: 0, effects: [] });
+    expect(s0).toMatchObject({ index: 0, character: 'suleiman', lives: m.mode.lives, lostBlocks: 0, finished: false, eliminated: false, lockedTicks: 0, effects: [] });
     expect(s0.queue).toHaveLength(3);
     expect(s0.holds).toEqual([null]);
     expect(s0.height).toBeCloseTo(m.towerHeight(m.seats[0]!), 9);
