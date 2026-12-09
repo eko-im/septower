@@ -94,6 +94,8 @@ export interface SeatState {
   atGoal: boolean;
   finished: boolean;
   eliminated: boolean;
+  /** Saiu por AFK (forfeit): nunca vence pelo fim sem ninguem de pe (R36). */
+  forfeited: boolean;
   /** Lauma: ticks restantes de amortecimento e de recarga. */
   tiltTicks: number;
   tiltCooldown: number;
@@ -150,6 +152,8 @@ export class Match {
   winner: number | null = null;
   /** SURVIVAL com 6 ou 7 vagas: sobraram 2 torres (ver startDuel). */
   private duel = false;
+  /** SURVIVAL/PUZZLE: vagas de pe no ultimo checkSurvival (null = todas). */
+  private standing: SeatState[] | null = null;
   private readonly pending: Command[][];
   /** Por handle do Rapier. Apagado no remove: o Rapier reusa handles. */
   private readonly meta = new Map<number, BodyShape>();
@@ -205,7 +209,7 @@ export class Match {
       piecesSpawned: 0, lostBlocks: 0,
       lives: this.mode.lives, cooldown: 0, lockedTicks: 0,
       soft: false, hard: false, penaltyPiecesLeft: 0,
-      finishTicks: 0, atGoal: false, finished: false, eliminated: false,
+      finishTicks: 0, atGoal: false, finished: false, eliminated: false, forfeited: false,
       tiltTicks: 0, tiltCooldown: 0, tremorTicks: 0,
       charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
@@ -889,6 +893,7 @@ export class Match {
   forfeit(index: number): void {
     const seat = this.seats[index];
     if (!seat || seat.eliminated || seat.finished || this.winner !== null) return;
+    seat.forfeited = true;
     this.eliminate(seat);
   }
 
@@ -1067,10 +1072,21 @@ export class Match {
     return best[new Rng((this.config.seed ^ 0x9e3779b9 ^ this.tick) >>> 0).int(best.length)]!;
   }
 
+  /**
+   * Vence a ultima de pe. R36: se as ultimas saem no mesmo tick (0 de pe), vence uma delas pela regra
+   * do fim forcado: torre mais alta, depois menos blocos perdidos, depois sorteio pela seed. Elas cairam
+   * juntas, entao a torre decide, como no Encerrar. Antes a partida seguia sem vencedor ate o teto.
+   * Quem saiu por AFK nao concorre: parado nunca vence; so AFK no fim = sem vencedor.
+   */
   private checkSurvival(): void {
     if (this.winner !== null || this.seats.length < 2) return;
     const alive = this.seats.filter((s) => !s.eliminated);
     if (alive.length === 1) this.winner = alive[0]!.index;
+    else if (alive.length === 0) {
+      const last = (this.standing ?? this.seats).filter((s) => !s.forfeited);
+      if (last.length) this.winner = this.raceTieBreak(last).index;
+    }
+    this.standing = alive;
   }
 
   run(ticks: number): void {
