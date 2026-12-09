@@ -361,10 +361,10 @@ export class Room {
   /**
    * Auditoria 2 G1: parado, a peca cai reto no meio e a torre sobe sozinha. Contra 1 bot no ritmo de
    * gente (INTERN ep. 1, seeds 1-6) a pessoa parada vencia 1 de 6 na SURVIVAL e 2 de 6 na RACE. Pessoa que
-   * deixa AFK_PIECES pecas seguidas cair sem nenhum toque sai da partida. Partida de uma vaga so: nunca.
+   * deixa AFK_PIECES pecas seguidas cair sem nenhum toque sai da partida. R36 (auditoria A1): vale tambem
+   * com uma vaga so; antes a pessoa parada sozinha vencia a RACE no tempo-limite.
    */
   private dropAfk(match: Match): void {
-    if (match.seats.length < 2) return;
     for (const [i, at] of this.lastInput) {
       if (match.seats[i]!.piecesSpawned - at > AFK_PIECES) {
         match.forfeit(i);
