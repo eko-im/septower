@@ -49,6 +49,8 @@ export interface Difficulty {
   duelLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
   /** Numeros de personagem trocados so na SURVIVAL desta dificuldade com 6 vagas, por cima de roster.ts. */
   survivalCharacterMods6p?: Readonly<Partial<Record<CharacterId, Readonly<Partial<Modifiers>>>>>;
+  /** Episodios da serie do lobby nesta dificuldade (#100), por cima de SERIES_EPISODES. Passa de 4: repete 1, 2, 3... */
+  seriesEpisodes?: number;
 }
 
 // R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
@@ -139,10 +141,16 @@ const RACE_FALL_STAFF = 1.6;
 const RACE_FALL_SEXTA = 1.56;
 const RACE_MAGIC_INTERN = { startCharges: 1, chargePerLand: 4, magicCooldownSeconds: 1 } as const;
 const RACE_INTERN_MODS = { aurelio: { finishHoldExtraSeconds: 0 }, fernando: { layoutShift: 0 } } as const;
+// #100: com 4 episodios a serie RACE INTERN (partidas + 3 intervalos de 8 s) dava 54-60 s com 7 vagas (sim-playtest,
+// 24 seeds em 2 bases). 5: 68-107 s em toda celula INTERN, nenhum episodio cortado no teto de 180 s; 6 ja cortava.
+// A partida nao muda (mesmas seeds nos ep. 1-4); so entra o ep. 5. Ver reports/septower-100-sessions.md.
+const SERIES_EPISODES_INTERN = 5;
+
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
-  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, raceMagic: RACE_MAGIC_INTERN, raceGoalHeight: RACE_GOAL_INTERN, raceCharacterMods: RACE_INTERN_MODS, modeLives: { SURVIVAL: 6, PUZZLE: 5 }, survivalLives7p: 5, puzzleQualityGateBlocks: PUZZLE_GATE },
+  INTERN: { id: 'INTERN', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 0.8, windMul: 0.5, raceMagic: RACE_MAGIC_INTERN, raceGoalHeight: RACE_GOAL_INTERN, raceCharacterMods: RACE_INTERN_MODS, modeLives: { SURVIVAL: 6, PUZZLE: 5 }, survivalLives7p: 5, puzzleQualityGateBlocks: PUZZLE_GATE,
+    seriesEpisodes: SERIES_EPISODES_INTERN },
   // R15 (#33): PUZZLE PLENO com 4 pousos por carga dava 1,74 magia/jogador (sim, ep. 1-4, seeds 1-6); 3 pousos: 2,02,
   // e 1,91 nas seeds 7-12. 2 pousos: 2,36 (2,37 nas seeds 7-12), perda 16,7 -> 16,8% (reports/septower-r15-puzzle-magic.md).
   PLENO: { id: 'PLENO', lockZ: true, rotationAxes: ['z'], fallSpeedMul: 1, windMul: 0.67, raceGoalHeight: RACE_GOAL_PLENO, modeLives: { SURVIVAL: 5, PUZZLE: 4 }, puzzleMagic: { chargePerLand: 4 }, puzzleQualityGateBlocks: PUZZLE_GATE },
@@ -193,6 +201,19 @@ export const EPISODES: Readonly<Record<EpisodeId, Episode>> = {
   3: { id: 3, names: { arcane: 'Cidadela Glacial', vek: 'Caos Operacional (Piso Molhado)' }, windForcePerCell: 0, frictionMul: 0.2 },
   4: { id: 4, names: { arcane: 'Vortice Astral', vek: 'Tempestade de Webhooks' }, windForcePerCell: 0.5, frictionMul: 1 },
 };
+
+/** #100: episodios da serie do lobby quando a dificuldade nao troca (os 4 mapas, uma vez cada). */
+export const SERIES_EPISODES = 4;
+
+/**
+ * Lista de episodios da serie desta dificuldade: 1, 2, 3, 4 e, passando de 4, de novo 1, 2... A serie ainda para
+ * antes do teto de 180 s da sala (apps/server/src/room.ts SERIES_MAX_SECONDS).
+ */
+export function seriesEpisodes(difficulty: DifficultyId): EpisodeId[] {
+  const ids = Object.values(EPISODES).map((e) => e.id);
+  const n = DIFFICULTIES[difficulty].seriesEpisodes ?? SERIES_EPISODES;
+  return Array.from({ length: n }, (_, i) => ids[i % ids.length]!);
+}
 
 /** Economia de magia (docs/0002 secao 3). */
 export const MAGIC = {

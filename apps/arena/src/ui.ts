@@ -44,7 +44,8 @@ export const tagline = (mode: ModeId, difficulty: DifficultyId): string => {
 };
 
 const SERIES_OPTION = 'series';
-const SERIES_LABEL = 'Série 1 a 4';
+// #100: o numero de episodios vem da dificuldade (rules.ts seriesEpisodes); a tela da serie mostra "Ep. i de N".
+const SERIES_LABEL = 'Série';
 
 /** "Ep. 2 de 4" no alto da partida; vazio fora de serie. */
 export const seriesLabel = (sr: SeriesState | null | undefined): string => (sr ? `Ep. ${sr.index} de ${sr.of}` : '');

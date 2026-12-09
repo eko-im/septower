@@ -1,6 +1,6 @@
 // Uma sala: lobby, vagas, partida e bots. Nao sabe de sockets: fala com `Peer`.
 import { randomInt } from 'node:crypto';
-import { EPISODES, Match, MAX_SEATS, PHYSICS, ROSTER, Rng, SERIES_BREAK_SECONDS, SNAPSHOT_EVERY_TICKS, DEFAULT_ROOM_CONFIG, placerCommand, type PlacerBot } from '@septower/shared';
+import { Match, MAX_SEATS, PHYSICS, ROSTER, Rng, SERIES_BREAK_SECONDS, SNAPSHOT_EVERY_TICKS, DEFAULT_ROOM_CONFIG, seriesEpisodes, placerCommand, type PlacerBot } from '@septower/shared';
 import type {
   CharacterId, ClientMsg, Command, EpisodeId, ErrorCode, ModeRules, Phase, ResultRow, RoomConfig, RoomState, SeatInfo, SeriesState, SeriesTotal, ServerMsg,
 } from '@septower/shared';
@@ -296,7 +296,7 @@ export class Room {
     if (playing.length === 0) return 'no_seats';
     playing.forEach((s, i) => { s.matchIndex = i; });
     this.series = this.config.series
-      ? { seed, episodes: Object.values(EPISODES).map((e) => e.id), at: 0, totals: new Map(playing.map((s) => [s.matchIndex!, { matchIndex: s.matchIndex!, wins: 0, height: 0, lostBlocks: 0 }])), breakTicks: 0, playedTicks: 0 }
+      ? { seed, episodes: seriesEpisodes(this.config.difficulty), at: 0, totals: new Map(playing.map((s) => [s.matchIndex!, { matchIndex: s.matchIndex!, wins: 0, height: 0, lostBlocks: 0 }])), breakTicks: 0, playedTicks: 0 }
       : null;
     this.play(seed, this.series ? this.series.episodes[0]! : this.config.episode);
     return null;
