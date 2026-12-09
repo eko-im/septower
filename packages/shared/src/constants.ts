@@ -23,6 +23,11 @@ export const PHYSICS = {
   pedestalHalfDepth3D: 2,
   spawnClearance: 6,
   killPlaneY: -10,
+  /**
+   * A4 (auditoria): peca ATIVA cuja celula mais baixa passa da base do pedestal ja nao pousa em nada.
+   * Antes ela caia ate o killPlaneY: ~6 s sem nada para fazer. Blocos pousados seguem no killPlaneY.
+   */
+  activeLostY: -1,
   baseFriction: 0.9,
   baseDensity: 1.0,
   /** Iteracoes do solver do Rapier no 3D (padrao 4). Ver Match: custo do STAFF com 7 torres. */

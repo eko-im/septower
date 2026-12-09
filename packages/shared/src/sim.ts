@@ -980,7 +980,8 @@ export class Match {
           // Auditoria 2 F1: com a contagem correndo a peca espera no alto. A queda (2,3-3,75 s) era
           // menor ou igual aos 3 s e cada pouso zerava a conta: torre de 40 m sem vencer. So durante a
           // contagem: segurar sempre que a torre passa da meta derrubava a Rose a 0,25x no winrate.
-        } else if (target.y < PHYSICS.killPlaneY) {
+        } else if (target.y + Math.min(...p.cells.map((c) => c[1])) - 0.5 < PHYSICS.activeLostY) {
+          // A4: abaixo da base do pedestal sem ter pousado, nada pega a peca. Sai ja, nao a -10 m.
           this.removeBody(p.body);
           seat.active = null;
           this.loseBlock(seat);
