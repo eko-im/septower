@@ -15,7 +15,9 @@ const BEFORE: Readonly<Record<ModeId, Readonly<Record<DifficultyId, number>>>> =
   SURVIVAL: { INTERN: 2, PLENO: 2, STAFF: 2, FRIDAY_18H: 2 },
   PUZZLE: { INTERN: 2, PLENO: 4, STAFF: 2, FRIDAY_18H: 2 },
 };
-const base = (mode: ModeId, d: DifficultyId) => BEFORE[mode][d];
+// R38 (#33): a RACE INTERN passa a 4 (race-magic.test: 3 dava 1,88 magias por jogador, abaixo de 2).
+const R38: Readonly<Partial<Record<ModeId, Readonly<Partial<Record<DifficultyId, number>>>>>> = { RACE: { INTERN: 4 } };
+const base = (mode: ModeId, d: DifficultyId) => R38[mode]?.[d] ?? BEFORE[mode][d];
 
 describe('SURVIVAL Sexta 18h: carga a cada 6 pousos (R24)', () => {
   it('1,5 so na SURVIVAL Sexta 18h; os outros modos e niveis seguem os seus, para todo personagem', () => {
@@ -36,7 +38,7 @@ describe('SURVIVAL Sexta 18h: carga a cada 6 pousos (R24)', () => {
     const r = matchRules('SURVIVAL', 'FRIDAY_18H');
     expect(r.startCharges).toBe(MODES.SURVIVAL.startCharges);
     expect(r.magicCooldownSeconds).toBe(MODES.SURVIVAL.magicCooldownSeconds);
-    expect(r.lives).toBe(MODES.SURVIVAL.lives);
+    expect(r.lives).toBe(1); // R35 (#100): vidas por dificuldade
     expect(Math.ceil(MAGIC.piecesPerCharge / r.chargePerLand)).toBe(6);
   });
 });

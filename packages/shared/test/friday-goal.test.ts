@@ -13,7 +13,7 @@ describe('RACE Sexta 18h: meta 10 m (R13)', () => {
     for (const d of Object.keys(DIFFICULTIES) as DifficultyId[]) {
       for (const mode of Object.keys(MODES) as ModeId[]) {
         if (mode === 'RACE' && d === 'FRIDAY_18H') continue;
-        const want = mode === 'RACE' ? (d === 'STAFF' ? 8 : 12) : Infinity;
+        const want = mode === 'RACE' ? ({ INTERN: 7, PLENO: 9, STAFF: 8 } as Record<string, number>)[d]! : Infinity; // R37 (#79)
         expect(matchRules(mode, d).goalHeight, `${mode}/${d}`).toBe(want);
       }
     }

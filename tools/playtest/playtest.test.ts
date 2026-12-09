@@ -1,5 +1,6 @@
 // Guarda do playtest: uma partida inteira no servidor real (1 arena + 2 humanos de script + 5 bots) tem que chegar em results.
 import { describe, expect, it } from 'vitest';
+import { matchRules } from '@septower/shared';
 import { runPlaytest } from './playtest.js';
 
 describe('playtest headless no servidor real', () => {
@@ -9,10 +10,12 @@ describe('playtest headless no servidor real', () => {
     expect(r.seats).toHaveLength(7);
     expect(r.seats.filter((s) => !s.bot)).toHaveLength(2);
     expect(r.seats.every((s) => s.landed > 0)).toBe(true);
-    // SURVIVAL tem 3 vidas: quem caiu fora perdeu 3 blocos, quem ficou perdeu menos. Prova que perdidos vem do servidor.
+    // SURVIVAL INTERN 7 vagas tem `lives` vidas (R35, #100): quem caiu fora perdeu `lives` blocos, quem ficou perdeu menos.
+    // Prova que perdidos vem do servidor.
     expect(r.seats.filter((s) => s.eliminated).length).toBeGreaterThan(0);
     // So campos do results (lives vem do ultimo snapshot, que pode estar 1 frame atras).
-    expect(r.seats.filter((s) => s.eliminated !== s.lostBlocks >= 3)).toEqual([]);
+    const lives = matchRules('SURVIVAL', 'INTERN', 7).lives;
+    expect(r.seats.filter((s) => s.eliminated !== s.lostBlocks >= lives)).toEqual([]);
     expect(r.errors).toEqual({});
     expect(r.disconnects).toEqual([]);
     expect(r.nanFields).toBe(0);

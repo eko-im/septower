@@ -88,10 +88,10 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     for (const d of ['INTERN', 'STAFF', 'FRIDAY_18H'] as const) {
       expect(matchRules('PUZZLE', d), d).toMatchObject({ startCharges: 1, chargePerLand: 2, magicCooldownSeconds: 1 });
     }
-    // R15 (#33): PUZZLE PLENO enche em 2 pousos (1,74 -> 2,36 magia/jogador); as vidas do INTERN seguem.
-    expect(matchRules('PUZZLE', 'PLENO')).toMatchObject({ startCharges: 1, chargePerLand: 4, magicCooldownSeconds: 1, lives: 2 });
-    expect(matchRules('PUZZLE', 'INTERN').lives).toBe(3);
-    expect(matchRules('SURVIVAL', 'PLENO')).toBe(MODES.SURVIVAL);
+    // R15 (#33): PUZZLE PLENO enche em 2 pousos (1,74 -> 2,36 magia/jogador). Vidas por dificuldade: R35 (difficulty-order.test.ts).
+    expect(matchRules('PUZZLE', 'PLENO')).toMatchObject({ startCharges: 1, chargePerLand: 4, magicCooldownSeconds: 1, lives: 4 });
+    expect(matchRules('PUZZLE', 'INTERN').lives).toBe(5);
+    expect(matchRules('SURVIVAL', 'PLENO')).toEqual({ ...MODES.SURVIVAL, lives: 5 });
     m.free();
   });
 
@@ -573,9 +573,9 @@ describe('supremos: light e dark', () => {
       until(m, () => s.active !== p);
     };
     for (let i = 0; i < SUPREME.aurelio.qualityGateBlocks; i++) drop();
-    expect([s.lostBlocks, s.lives]).toEqual([0, 3]);
+    expect([s.lostBlocks, s.lives]).toEqual([0, m.mode.lives]);
     drop();
-    expect([s.lostBlocks, s.lives]).toEqual([1, 2]);
+    expect([s.lostBlocks, s.lives]).toEqual([1, m.mode.lives - 1]);
     m.free();
   });
 

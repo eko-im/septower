@@ -1,7 +1,7 @@
 // Smoke do playtest simulado: corrida curta (meta 3 m) com 3 "pessoas" no servidor real.
 // Falha se o harness quebrar (lobby, TV, planejador, latencia, KPIs). A rodada completa fica fora do CI.
 import { describe, expect, it } from 'vitest';
-import { runKpis } from './kpi.js';
+import { gameJson, runKpis } from './kpi.js';
 import { Person, runSim, SimClock, towerShift, type SimResult } from './sim.js';
 
 const verdict = (r: SimResult, id: string) => runKpis(r).find((k) => k.id === id)!.verdict;
@@ -25,12 +25,18 @@ describe('playtest simulado (bots com jeito de gente)', () => {
   it('mesma seed e mesma config, duas vezes: saida identica (#91)', async () => {
     // So o custo do tick no servidor e de parede (consultivo); todo o resto sai do relogio do jogo.
     const o = { mode: 'RACE', difficulty: 'INTERN', episode: 2, seats: 3, seed: 11, devGoalHeight: 6, maxSeconds: 60 } as const;
-    const game = ({ tickP99Ms: _a, tick: _b, ...rest }: SimResult) => rest;
+    // Mesmo serializador do run.ts (sim-playtest.game.json): compara bytes, KPIs inclusos.
+    const game = (r: SimResult) => gameJson({ ...r, kpis: runKpis(r) });
     const a = await runSim(o);
     const b = await runSim(o);
     expect(a.seats.reduce((n, s) => n + s.taps, 0)).toBeGreaterThan(20);
-    expect(game(b)).toEqual(game(a));
+    expect(game(b)).toBe(game(a));
   }, 90_000);
+
+  it('gameJson tira so os campos de parede (#91)', () => {
+    const j = JSON.parse(gameJson({ wallSeconds: 9, runs: [{ matchSeconds: 12.3, tickP99Ms: 6, tick: { p50: 1 }, kpis: [{ id: 'tickP99Ms', value: 6 }, { id: 'lossPct', value: 15 }] }] }));
+    expect(j).toEqual({ runs: [{ matchSeconds: 12.3, kpis: [{ id: 'lossPct', value: 15 }] }] });
+  });
 
   it('quebra de proposito: ninguem lanca, casts vai a 0 e o KPI reprova', async () => {
     const r = await runSim({ mode: 'RACE', difficulty: 'INTERN', episode: 2, seats: 3, seed: 7, devGoalHeight: 3, maxSeconds: 45, noCast: true });

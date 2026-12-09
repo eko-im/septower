@@ -95,6 +95,8 @@ function applyRoom(next: RoomState): void {
     : null;
   room = next;
   const c = next.config;
+  // Textos de evento seguem as regras da sala (ex.: na SURVIVAL Sexta 6 vagas o laço do Rafael não puxa).
+  arena.cues.setRules(c.mode, c.difficulty);
   if (arena.theme !== c.theme) arena.setTheme(c.theme);
   const goal = matchRules(c.mode, c.difficulty).goalHeight;
   arena.setGoal(Number.isFinite(goal) ? goal : null);

@@ -77,6 +77,21 @@ export function runKpis(r: SimResult): Kpi[] {
 
 const ROUND_NOTE = 'por rodada, sem meta (faixa vale p/ sessao)';
 
+/** Campos medidos no relogio de parede (custo do tick no servidor, duracao da rodada): mudam com a carga do host (#91). */
+const WALL_KEYS = new Set(['tickP99Ms', 'tick', 'wallSeconds']);
+
+/**
+ * JSON so do jogo (#91): tira os campos de parede e o KPI `tickP99Ms`. Mesma seed e mesmas opcoes = mesmos bytes,
+ * entao `cmp` de duas rodadas (ou main x branch) mede so a mudanca, sem ruido de carga.
+ */
+export function gameJson(x: unknown): string {
+  return JSON.stringify(x, (k, v: unknown) => {
+    if (WALL_KEYS.has(k)) return undefined;
+    if (Array.isArray(v)) return v.filter((e) => !(e && typeof e === 'object' && (e as { id?: unknown }).id === 'tickP99Ms'));
+    return v;
+  }, 1);
+}
+
 export interface SessionKpi { session: string; episodes: number[]; rounds: number; ended: boolean; seconds: number; target: string; verdict: Verdict }
 
 /** Chave da sessao: a de run.ts, ou modo/dificuldade/vagas quando a rodada nao traz uma. */
@@ -139,4 +154,13 @@ export function markdown(rs: SimResult[]): string {
   out.push('', '| personagem | jogou | venceu | razão vs média | veredito |', '|---|---|---|---|---|');
   for (const w of winRatios(rs)) out.push(`| ${w.character} | ${w.played} | ${w.wins} | ${w.ratio} | ${w.verdict} |`);
   return out.join('\n');
+}
+
+/**
+ * sim-series.json (run.ts --series). `seedBase` e a `seed` efetiva de cada linha permitem repetir a serie so com o
+ * relatorio: o rotulo da sessao (`.../s<indice>`) e igual para qualquer --seed-base (#100).
+ */
+export function seriesReport(results: SimResult[], meta: { concurrency: number; wallSeconds: number; breakSeconds: number; seedBase: number }) {
+  const rows = results.map((r) => ({ session: r.options.session, seed: r.options.seed, seriesSeconds: r.seriesSeconds ?? null, episodes: r.seriesEpisodes ?? 0, episodeSeconds: r.seriesEpisodeSeconds ?? [] }));
+  return { concurrency: meta.concurrency, wallSeconds: meta.wallSeconds, breakSeconds: meta.breakSeconds, seedBase: meta.seedBase, rows };
 }

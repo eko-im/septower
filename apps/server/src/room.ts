@@ -96,6 +96,8 @@ export class Room {
   phase: Phase = 'lobby';
   config: RoomConfig = { ...DEFAULT_ROOM_CONFIG };
   host: Peer | null = null;
+  /** A primeira arena (a do `create`) e o unico host da sala; ninguem herda o papel (#78). */
+  private hostTaken = false;
   readonly arenas = new Set<Peer>();
   readonly seats: (Seat | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   match: Match | null = null;
@@ -161,7 +163,8 @@ export class Room {
 
   addArena(peer: Peer): void {
     this.arenas.add(peer);
-    this.host ??= peer;
+    // #78: `watch` com codigo adivinhado nunca vira host, nem com a TV fora. So a conexao do create e host.
+    if (!this.hostTaken) { this.host = peer; this.hostTaken = true; }
     peer.send({ t: 'role', role: this.host === peer ? 'host' : 'spectator' });
     peer.send({ t: 'room', state: this.state() });
     this.replayResults(peer);
@@ -201,10 +204,7 @@ export class Room {
   drop(peer: Peer): void {
     this.lastSeen = Date.now();
     if (this.arenas.delete(peer)) {
-      if (this.host === peer) {
-        this.host = this.arenas.values().next().value ?? null;
-        this.host?.send({ t: 'role', role: 'host' });
-      }
+      if (this.host === peer) this.host = null; // #78: sem heranca; a sala segue, sem host
       return;
     }
     const seat = this.bySeatPeer.get(peer);
@@ -370,10 +370,10 @@ export class Room {
   /**
    * Auditoria 2 G1: parado, a peca cai reto no meio e a torre sobe sozinha. Contra 1 bot no ritmo de
    * gente (INTERN ep. 1, seeds 1-6) a pessoa parada vencia 1 de 6 na SURVIVAL e 2 de 6 na RACE. Pessoa que
-   * deixa AFK_PIECES pecas seguidas cair sem nenhum toque sai da partida. Partida de uma vaga so: nunca.
+   * deixa AFK_PIECES pecas seguidas cair sem nenhum toque sai da partida. R36 (auditoria A1): vale tambem
+   * com uma vaga so; antes a pessoa parada sozinha vencia a RACE no tempo-limite.
    */
   private dropAfk(match: Match): void {
-    if (match.seats.length < 2) return;
     for (const [i, at] of this.lastInput) {
       if (match.seats[i]!.piecesSpawned - at > AFK_PIECES) {
         match.forfeit(i);

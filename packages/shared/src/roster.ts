@@ -55,6 +55,10 @@ export interface Modifiers {
   lasso: { every: number; seconds: number; linearDamping: number; angularDamping: number } | null;
   /** Rafael: a cada `every` pousos, comandos travados por `seconds` (lockedTicks). */
   helpDesk: { every: number; seconds: number } | null;
+  /** Rafael: a magia dark (laco) leva a peca ativa do rival para o meio do pedestal. false = a dark nao move nada. */
+  rivalLasso: boolean;
+  /** Rose: a magia light da 1 escudo. false = a light nao da escudo (a carga e gasta). */
+  selfShield: boolean;
   /** Rose: multiplicador do atrito no pouso. */
   landFrictionMul: number;
   /** Rose: multiplicador da velocidade do hard drop. */
@@ -85,6 +89,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   shields: 0,
   lasso: null,
   helpDesk: null,
+  rivalLasso: true,
+  selfShield: true,
   landFrictionMul: 1,
   hardDropMul: 1,
 };

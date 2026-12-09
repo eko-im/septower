@@ -1,7 +1,7 @@
 // R7/R8 (#33): ritmo da sessao (SESSION_DURATION, todos os episodios) na RACE STAFF e na PUZZLE.
 // Medicao e escolha dos valores: reports/septower-r7-pacing.md.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EPISODES, Match, PHYSICS, initPhysics, placerCommand, type DifficultyId, type EpisodeId, type PlacerBot } from '@septower/shared';
+import { EPISODES, Match, PHYSICS, initPhysics, matchRules, placerCommand, type DifficultyId, type EpisodeId, type PlacerBot } from '@septower/shared';
 import { SESSION_DURATION } from './kpi.js';
 
 beforeAll(async () => { await initPhysics(); });
@@ -61,14 +61,11 @@ describe('ritmo da sessao (R7)', () => {
   }
 
   // Com 1 vida a rodada PUZZLE acabava em ~6-10 s (a torre cai em bloco depois de ~8-10 pecas) e a
-  // sessao de 4 episodios ficava em 30-55 s. A primeira perda nao elimina mais; a segunda sim.
-  it.each(['PLENO', 'STAFF'] as DifficultyId[])('PUZZLE %s: a primeira perda nao elimina, a segunda elimina', (difficulty) => {
-    expect(puzzleLosses(difficulty, 2)).toEqual([[1, false, null], [2, true, 1]]);
-  });
-
-  // R8 (#33): com 2 vidas a sessao PUZZLE INTERN (ep. 1-4) dava 39-62 s, 1 de 9 na faixa.
-  // 3 vidas: 7 de 9 (reports/septower-r8-pacing.md). A terceira perda elimina.
-  it('PUZZLE INTERN: a segunda perda nao elimina, a terceira elimina', () => {
-    expect(puzzleLosses('INTERN', 3)).toEqual([[1, false, null], [2, false, null], [3, true, 1]]);
+  // sessao de 4 episodios ficava em 30-55 s. R8 (#33): PUZZLE INTERN com 3 vidas (reports/septower-r8-pacing.md).
+  // R35 (#100): vidas por dificuldade, PUZZLE 5 / 4 / 2 / 1. Cada perda tira 1 vida; a ultima elimina.
+  it.each([['INTERN', 5], ['PLENO', 4], ['STAFF', 2], ['FRIDAY_18H', 1]] as [DifficultyId, number][])('PUZZLE %s: %i vidas, so a ultima perda elimina', (difficulty, lives) => {
+    expect(matchRules('PUZZLE', difficulty).lives).toBe(lives);
+    const want: [number, boolean, number | null][] = Array.from({ length: lives }, (_, k) => [k + 1, k + 1 === lives, k + 1 === lives ? 1 : null]);
+    expect(puzzleLosses(difficulty, lives)).toEqual(want);
   });
 });

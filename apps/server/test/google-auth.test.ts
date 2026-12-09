@@ -338,6 +338,31 @@ describe('/admin/', () => {
     expect((await get(s.port, '/arena/', { cookie: sess })).status).toBe(200);
   });
 
+  it('#78: watch recusado pelo convite nao conta como palpite (nem fecha o socket, nem bloqueia o IP)', async () => {
+    const s = await boot({ guessFailsPerIp: 2 });
+    const sess = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
+    const arena = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: sess } });
+    const msgs: Array<Record<string, any>> = [];
+    arena.on('message', (d) => msgs.push(JSON.parse(d.toString())));
+    await new Promise<void>((ok) => arena.on('open', () => ok()));
+    arena.send(JSON.stringify({ t: 'create' }));
+    for (let i = 0; i < 50 && !msgs.some((m) => m.t === 'room'); i++) await new Promise((ok) => setTimeout(ok, 20));
+    const state = msgs.find((m) => m.t === 'room')!.state;
+    const jt = new URL(state.joinUrl).searchParams.get('j')!;
+    const jc = cookieNamed(await get(s.port, `/play/?j=${jt}&room=${state.code}`), JOIN_COOKIE)!;
+    const phone = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { cookie: jc } });
+    const got: Array<Record<string, any>> = [];
+    let closed: number | null = null;
+    phone.on('message', (d) => got.push(JSON.parse(d.toString())));
+    phone.on('close', (c) => { closed = c; });
+    await new Promise<void>((ok) => phone.on('open', () => ok()));
+    for (let i = 0; i < 6; i++) phone.send(JSON.stringify({ t: 'watch', room: state.code }));
+    phone.send(JSON.stringify({ t: 'join', room: state.code, name: 'Ana' }));
+    for (let i = 0; i < 100 && !got.some((m) => m.t === 'seat') && closed === null; i++) await new Promise((ok) => setTimeout(ok, 20));
+    expect(closed).toBeNull();
+    expect(got.some((m) => m.t === 'seat')).toBe(true);
+  });
+
   it('fecha sala so com token anti-CSRF, sessao admin e Origin do proprio site', async () => {
     const s = await boot();
     const sess = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;

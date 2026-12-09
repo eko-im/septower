@@ -30,11 +30,14 @@ describe('SURVIVAL Sexta 18h com 7 vagas: duelo final (R26)', () => {
             m.forfeit(2);
           }
           const duel = mode === 'SURVIVAL' && d === 'FRIDAY_18H' && seats >= 6;
+          // R36 (#100): Sexta 3-5 vagas, SURVIVAL e PUZZLE: no duelo pelo menos 2 vidas (duelLives), queda igual.
+          const floor = mode !== 'RACE' && d === 'FRIDAY_18H' && seats >= 3 && seats <= 5 ? 2 : 0;
+          const want = duel ? 1 : Math.max(lives, floor);
           for (const s of [m.seats[0]!, m.seats[1]!]) {
-            expect(s.lives, `vidas ${mode}/${d}/${seats}p`).toBe(duel ? 1 : lives);
+            expect(s.lives, `vidas ${mode}/${d}/${seats}p`).toBe(want);
             expect(m.fallSpeed(s), `queda ${mode}/${d}/${seats}p`).toBeCloseTo(duel ? fall * 1.5 : fall, 9);
           }
-          expect(m.snapshot().seats[0]!.lives ?? Infinity, `snapshot ${mode}/${d}/${seats}p`).toBe(duel ? 1 : lives);
+          expect(m.snapshot().seats[0]!.lives ?? Infinity, `snapshot ${mode}/${d}/${seats}p`).toBe(want);
           expect(m.winner, `${mode}/${d}/${seats}p`).toBe(null);
           m.free();
         }

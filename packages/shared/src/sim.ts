@@ -94,6 +94,8 @@ export interface SeatState {
   atGoal: boolean;
   finished: boolean;
   eliminated: boolean;
+  /** Saiu por AFK (forfeit): nunca vence pelo fim sem ninguem de pe (R36). */
+  forfeited: boolean;
   /** Lauma: ticks restantes de amortecimento e de recarga. */
   tiltTicks: number;
   tiltCooldown: number;
@@ -150,6 +152,8 @@ export class Match {
   winner: number | null = null;
   /** SURVIVAL com 6 ou 7 vagas: sobraram 2 torres (ver startDuel). */
   private duel = false;
+  /** SURVIVAL/PUZZLE: vagas de pe no ultimo checkSurvival (null = todas). */
+  private standing: SeatState[] | null = null;
   private readonly pending: Command[][];
   /** Por handle do Rapier. Apagado no remove: o Rapier reusa handles. */
   private readonly meta = new Map<number, BodyShape>();
@@ -205,7 +209,7 @@ export class Match {
       piecesSpawned: 0, lostBlocks: 0,
       lives: this.mode.lives, cooldown: 0, lockedTicks: 0,
       soft: false, hard: false, penaltyPiecesLeft: 0,
-      finishTicks: 0, atGoal: false, finished: false, eliminated: false,
+      finishTicks: 0, atGoal: false, finished: false, eliminated: false, forfeited: false,
       tiltTicks: 0, tiltCooldown: 0, tremorTicks: 0,
       charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
@@ -386,7 +390,8 @@ export class Match {
 
   fallSpeed(seat: SeatState): number {
     if (seat.hard) return PHYSICS.hardDropSpeed * seat.mods.hardDropMul;
-    let v = PHYSICS.baseFallSpeed * this.difficulty.fallSpeedMul * seat.mods.fallSpeedMul;
+    const d = this.difficulty;
+    let v = PHYSICS.baseFallSpeed * (this.config.mode === 'RACE' ? d.raceFallSpeedMul ?? d.fallSpeedMul : d.fallSpeedMul) * seat.mods.fallSpeedMul;
     if (this.duel) v *= this.difficulty.survivalDuel7p?.fallSpeedMul ?? 1;
     if (seat.active?.penalized) v *= seat.mods.lostBlockPenaltyFallMul;
     if (seat.soft) v *= PHYSICS.softDropMultiplier;
@@ -676,7 +681,7 @@ export class Match {
         t.shields--; // Rogerio: anula sem contar como magia recebida
         this.events.push({ ...ev, type: 'blocked', to: target });
       } else {
-        this.dark(t, id);
+        this.dark(t, id, seat.mods);
         this.darkReceived(t);
         t.hitsTaken++;
         this.events.push({ ...ev, type: 'hit', to: target });
@@ -765,9 +770,12 @@ export class Match {
         return;
       }
       case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
-      case 'aurelio': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : undefined) ?? SUPREME.aurelio.qualityGateBlocks; return;
+      case 'aurelio': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalQualityGateBlocks : undefined) ?? SUPREME.aurelio.qualityGateBlocks; return;
       case 'rafael': seat.rodeoTicks = this.ticks(SUPREME.rafael.rodeoSeconds); return;
-      case 'rose': seat.shields = Math.min(seat.shields + 1, SUPREME.rose.maxShields); return;
+      case 'rose':
+        if (!seat.mods.selfShield) return; // R34: SURVIVAL Sexta 6 vagas, a light nao da escudo
+        seat.shields = Math.min(seat.shields + 1, SUPREME.rose.maxShields);
+        return;
     }
   }
 
@@ -793,7 +801,7 @@ export class Match {
     }
   }
 
-  private dark(t: SeatState, id: CharacterId): void {
+  private dark(t: SeatState, id: CharacterId, caster: Modifiers): void {
     switch (id) {
       case 'suleiman': t.forcedNext = 'MEGA6'; return;
       case 'lauma': t.fx.set('rotation-lock', this.ticks(SUPREME.lauma.rotationLockSeconds)); return;
@@ -818,7 +826,7 @@ export class Match {
       case 'rafael': {
         // Laco: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
         const p = t.active;
-        if (!p) return;
+        if (!p || !caster.rivalLasso) return;
         const pos = p.body.translation();
         const mid = { x: t.originX, y: pos.y, z: 0 };
         if ((pos.x !== mid.x || pos.z !== 0) && this.canPlace(p.cells, mid, p.body)) {
@@ -886,6 +894,7 @@ export class Match {
   forfeit(index: number): void {
     const seat = this.seats[index];
     if (!seat || seat.eliminated || seat.finished || this.winner !== null) return;
+    seat.forfeited = true;
     this.eliminate(seat);
   }
 
@@ -905,10 +914,13 @@ export class Match {
    * Ver reports/septower-r28-survival-sexta-6p-duel.md. shortcut: o nome survivalDuel7p fica; vale com 6 e 7 vagas.
    */
   private startDuel(): void {
-    const duel = this.difficulty.survivalDuel7p;
-    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length < 6) return;
     const alive = this.seats.filter((s) => !s.eliminated);
     if (alive.length !== 2) return;
+    // R36 (#100): com 3-5 vagas, quem sobra no duelo fica com pelo menos `duelLives` vidas (alonga a rodada, nao a 1a vida).
+    const floor = this.seats.length < 6 && this.config.mode !== 'RACE' ? this.difficulty.duelLives?.[this.config.mode] : undefined;
+    if (floor !== undefined) for (const s of alive) s.lives = Math.max(s.lives, floor);
+    const duel = this.difficulty.survivalDuel7p;
+    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length < 6) return;
     this.duel = true;
     if (duel.lives !== undefined) for (const s of alive) s.lives = Math.min(s.lives, duel.lives);
   }
@@ -977,7 +989,8 @@ export class Match {
           // Auditoria 2 F1: com a contagem correndo a peca espera no alto. A queda (2,3-3,75 s) era
           // menor ou igual aos 3 s e cada pouso zerava a conta: torre de 40 m sem vencer. So durante a
           // contagem: segurar sempre que a torre passa da meta derrubava a Rose a 0,25x no winrate.
-        } else if (target.y < PHYSICS.killPlaneY) {
+        } else if (target.y + Math.min(...p.cells.map((c) => c[1])) - 0.5 < PHYSICS.activeLostY) {
+          // A4: abaixo da base do pedestal sem ter pousado, nada pega a peca. Sai ja, nao a -10 m.
           this.removeBody(p.body);
           seat.active = null;
           this.loseBlock(seat);
@@ -1060,10 +1073,21 @@ export class Match {
     return best[new Rng((this.config.seed ^ 0x9e3779b9 ^ this.tick) >>> 0).int(best.length)]!;
   }
 
+  /**
+   * Vence a ultima de pe. R36: se as ultimas saem no mesmo tick (0 de pe), vence uma delas pela regra
+   * do fim forcado: torre mais alta, depois menos blocos perdidos, depois sorteio pela seed. Elas cairam
+   * juntas, entao a torre decide, como no Encerrar. Antes a partida seguia sem vencedor ate o teto.
+   * Quem saiu por AFK nao concorre: parado nunca vence; so AFK no fim = sem vencedor.
+   */
   private checkSurvival(): void {
     if (this.winner !== null || this.seats.length < 2) return;
     const alive = this.seats.filter((s) => !s.eliminated);
     if (alive.length === 1) this.winner = alive[0]!.index;
+    else if (alive.length === 0) {
+      const last = (this.standing ?? this.seats).filter((s) => !s.forfeited);
+      if (last.length) this.winner = this.raceTieBreak(last).index;
+    }
+    this.standing = alive;
   }
 
   run(ticks: number): void {
