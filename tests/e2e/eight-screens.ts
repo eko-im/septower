@@ -361,6 +361,24 @@ try {
       p.page.click(sel).then(() => true),
       p.page.waitForSelector('#s-results:not([hidden])', { timeout: WAIT_MS }).then(() => false),
     ]);
+    // Prova do SOLTAR (fastestActive), #33: a primeira soltura de cada celular sai logo na primeira peca,
+    // antes de qualquer magia e longe da meta. Depois disso o jogo descarta o SOLTAR de proposito:
+    // sob CORS (Nelcael dark) metade dos ticks ignora input (run local: a Lauma soltou no tick 416, 1 tick
+    // par dentro do CORS, e a peca 9 seguiu a 1,6 m/s), e na contagem da meta a peca fica parada no alto.
+    // Com a meta de 7 m (R37) a partida dura 9 a 19 s e a primeira soltura caia nessas janelas (#64 a #33).
+    await until(arena, `peca nova de ${p.name}`, () => {
+      const s = lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === me);
+      const b = activeBody(s);
+      return over() || (!!b && !!s && b.pos.y - s.height > FRESH_M);
+    }, WAIT_MS).catch((e) => { if (!over()) throw e; });
+    if (!over()) {
+      const mark = arena.msgs.length;
+      if (await press('#pad-act button[data-action="hard"]')) {
+        drops++;
+        await until(arena, `pouso de ${p.name}`, (m) => over() || events(arena, mark).some((e) => (e.type === 'land' || e.type === 'lost') && e.from === me), WAIT_MS)
+          .catch((e) => { if (!over()) throw e; });
+      }
+    }
     while (!over()) {
       const self = selfOf(p);
       const tick = lastOf(arena.msgs, 'snapshot')?.snap.tick ?? 0;
@@ -408,25 +426,13 @@ try {
       } else {
         // Os lançadores continuam conquistando a carga por pousos; o antigo holdBack os parava
         // já a 6 m. Depois da prova de magia, todos voltam a disputar a meta real no ritmo normal.
-        // A primeira soltura sai sem o ritmo de 2 s: e ela que prova o SOLTAR deste celular (#64).
-        if (!needsCharge && drops > 0) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
+        if (!needsCharge) await until(arena, 'ticks', (m) => (lastOf(m, 'snapshot')?.snap.tick ?? 0) >= tick + 240 || over(), WAIT_MS);
         if (over()) break;
         const mv = moves[drops % moves.length]!;
         if (drops % 2 === 1 && !(await press('#pad-act button[data-action="rotZn"]'))) break;
         let moved = true;
         for (let k = 0; k < Math.abs(mv) && moved; k++) moved = await press(`#pad-move button[data-action="${mv < 0 ? 'left' : 'right'}"]`);
         if (!moved) break;
-      }
-      if (drops === 0) {
-        // Prova do SOLTAR (fastestActive): a primeira soltura vai numa peca que a arena ja mostra alta, longe
-        // da torre. Antes, com 240 ticks de espera, a peca ja vinha baixa ou ja tinha pousado sozinha, e em
-        // partida de 24 s a Lauma nunca foi vista a mais de 1,6 m/s (c71cd72, c6d4961).
-        await until(arena, `peca nova de ${p.name}`, () => {
-          const s = lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === me);
-          const b = activeBody(s);
-          return over() || (!!b && !!s && b.pos.y - s.height > FRESH_M);
-        }, WAIT_MS).catch((e) => { if (!over()) throw e; });
-        if (over()) break;
       }
       const mark = arena.msgs.length;
       if (!(await press('#pad-act button[data-action="hard"]'))) break;
