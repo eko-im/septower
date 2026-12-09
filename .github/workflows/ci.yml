@@ -29,6 +29,9 @@ jobs:
       - run: npm run build
       # Teste de tela do controle. O Playwright fica fora do repo (--prefix em /tmp, sem tocar no package-lock).
       - name: controller screens (playwright)
+        # Medido em 60 runs verdes (2026-12-09): 23-354 s, p50 31 s. Limite proprio para uma trava falhar neste passo
+        # com nome, em vez de estourar o timeout do job inteiro como `cancelled`.
+        timeout-minutes: 10
         env:
           PLAYWRIGHT: /tmp/pw/node_modules/playwright/index.js
           OUT: /tmp/screens

@@ -143,6 +143,8 @@ export async function startServer(port: number, host = '0.0.0.0') {
     ws.close(); match?.free(); match = null;
     const closed = once(http, 'close');
     http.close();
+    // close() so fecha conexoes ociosas; um socket do navegador sem request terminado segura o close para sempre.
+    http.closeAllConnections();
     await closed;
   } };
 }
