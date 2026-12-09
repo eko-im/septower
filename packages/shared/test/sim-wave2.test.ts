@@ -23,7 +23,7 @@ const dropIntoAbyss = (m: Match) => {
 };
 
 const eliminateSeat0 = (m: Match) => {
-  for (let k = 0; k < 3 && !m.seats[0]!.eliminated; k++) dropIntoAbyss(m);
+  for (let k = 0; k < m.mode.lives && !m.seats[0]!.eliminated; k++) dropIntoAbyss(m);
   expect(m.seats[0]!.eliminated).toBe(true);
 };
 

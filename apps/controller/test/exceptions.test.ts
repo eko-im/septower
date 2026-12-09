@@ -28,8 +28,8 @@ describe('card: exceções das regras', () => {
     expect(cardExceptions('nelcael')).toContain('Na RACE STAFF: a peça acoplada vem a cada 18 peças.');
     expect(cardExceptions('nelcael').some((x) => x.includes('SURVIVAL Sexta 18h') && x.includes('não faz ponte'))).toBe(true);
   });
-  it('Aurélio: na PUZZLE INTERN, PLENO e STAFF o Quality Gate perdoa 1 perda; na Sexta, 3 (sem linha)', () => {
-    expect(cardExceptions('aurelio')).toEqual(['Na PUZZLE INTERN, PUZZLE PLENO e PUZZLE STAFF: o Quality Gate perdoa 1 perda, não 3.']);
+  it('Aurélio: na PUZZLE e na SURVIVAL Sexta 18h o Quality Gate perdoa 1 perda (R19, R36)', () => {
+    expect(cardExceptions('aurelio')).toEqual(['Na PUZZLE INTERN, PUZZLE PLENO, PUZZLE STAFF, PUZZLE Sexta 18h e SURVIVAL Sexta 18h: o Quality Gate perdoa 1 perda, não 3.']);
   });
   it('quem nenhuma regra muda não ganha linha', () => {
     expect(cardExceptions('lauma')).toEqual([]);

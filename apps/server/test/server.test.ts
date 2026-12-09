@@ -288,8 +288,8 @@ describe('servidor: limites e ciclo de vida', () => {
     const server = await boot(), arena = await client(server), phone = await client(server);
     arena.send({ t: 'create' });
     const { code } = (await arena.next('room')).state;
-    // PLENO: PUZZLE com 2 vidas (INTERN tem 3 desde o R8, #33).
-    arena.send({ t: 'config', config: { mode: 'PUZZLE', difficulty: 'PLENO', episode: 2, theme: 'arcane', bots: 1 } });
+    // STAFF: PUZZLE com 2 vidas (R35, #100: vidas por dificuldade, INTERN 5 / PLENO 4 / STAFF 2 / Sexta 1).
+    arena.send({ t: 'config', config: { mode: 'PUZZLE', difficulty: 'STAFF', episode: 2, theme: 'arcane', bots: 1 } });
     phone.send({ t: 'join', room: code, name: 'Copiloto' });
     await phone.next('seat');
     phone.send({ t: 'pick', character: 'emilson' });
@@ -305,17 +305,21 @@ describe('servidor: limites e ciclo de vida', () => {
     // no meio do caminho, então há passos de sobra para esperar o efeito passar.
     const dropOff = async () => {
       const from = arena.mark();
-      let tick = 0, x = 0;
+      let tick = 0, x = 0, lives = -1;
       for (let step = 0; step < 64; step++) {
         const { snap } = await arena.next('snapshot', ({ snap }) => snap.tick >= tick, 5000, from);
-        x = snap.seats[0]!.bodies.at(-1)!.pos.x;
+        const s0 = snap.seats[0]!;
+        if (lives < 0) lives = s0.lives ?? 0;
+        // A4 (#140): fora do pedestal e abaixo da base a peca sai na hora. No STAFF o cors do bot (tick ~90, seed 42)
+        // trava a peca em x 3,5 e ela cai antes do hard: essa ja e a perda desta descida.
+        if ((s0.lives ?? 0) < lives || s0.eliminated) return;
+        x = s0.bodies.at(-1)!.pos.x;
         if (x >= 5) break;
         phone.send({ t: 'cmd', cmd: { t: 'move', dx: 1, dz: 0 } });
         tick = snap.tick + 12;
       }
       expect(x).toBeGreaterThanOrEqual(5);
       // cors descarta comando em tick par: repete o hard ate a vida cair.
-      const lives = (await phone.next('self', () => true, 5000, phone.mark() - 1)).seat.lives ?? 0;
       for (let k = 0; k < 20; k++) {
         const mark = phone.mark();
         phone.send({ t: 'cmd', cmd: { t: 'hard' } });

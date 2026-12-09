@@ -12,7 +12,7 @@ describe('RACE STAFF: meta 8 m (R14)', () => {
     const want: Record<DifficultyId, number> = { INTERN: 12, PLENO: 12, STAFF: 8, FRIDAY_18H: 10 };
     for (const d of Object.keys(DIFFICULTIES) as DifficultyId[]) expect(matchRules('RACE', d).goalHeight, d).toBe(want[d]);
     expect(MODES.RACE.goalHeight).toBe(12);
-    expect(matchRules('SURVIVAL', 'STAFF')).toBe(MODES.SURVIVAL);
+    expect(matchRules('SURVIVAL', 'STAFF')).toEqual({ ...MODES.SURVIVAL, lives: 2 }); // R35 (#100)
     expect(matchRules('PUZZLE', 'STAFF')).toBe(MODES.PUZZLE);
   });
 });

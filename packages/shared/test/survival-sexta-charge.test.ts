@@ -36,7 +36,7 @@ describe('SURVIVAL Sexta 18h: carga a cada 6 pousos (R24)', () => {
     const r = matchRules('SURVIVAL', 'FRIDAY_18H');
     expect(r.startCharges).toBe(MODES.SURVIVAL.startCharges);
     expect(r.magicCooldownSeconds).toBe(MODES.SURVIVAL.magicCooldownSeconds);
-    expect(r.lives).toBe(MODES.SURVIVAL.lives);
+    expect(r.lives).toBe(1); // R35 (#100): vidas por dificuldade
     expect(Math.ceil(MAGIC.piecesPerCharge / r.chargePerLand)).toBe(6);
   });
 });
