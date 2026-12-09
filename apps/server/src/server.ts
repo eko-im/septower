@@ -87,6 +87,14 @@ export interface SeptowerServer {
   stats(): Stats;
   /** So com manualClock: avanca `ticks` passos de 1/120 s. */
   step(ticks?: number): void;
+  /** Partidas em curso agora (Room.live). */
+  liveMatches(): number;
+  /**
+   * #77: para de criar salas e espera as partidas em curso acabarem, ate `maxMs`.
+   * Devolve quantas ainda estavam em curso no fim (0 = saiu limpo).
+   */
+  drain(maxMs: number): Promise<number>;
+  /** Fecha tudo; os sockets das salas recebem 1012 (servidor reiniciando). */
   close(): Promise<void>;
 }
 
@@ -284,6 +292,10 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const dirs = { arena: resolve(o.staticDirs.arena), play: resolve(o.staticDirs.play) };
 
   const rooms = new Map<string, Room>();
+  /** #77: em encerramento nao nasce sala nova; as em curso terminam. */
+  let draining = false;
+  let closing: Promise<void> | null = null;
+  const liveMatches = () => { let n = 0; for (const r of rooms.values()) if (r.live) n++; return n; };
   /** Codigo da sala -> IP de quem criou (teto por IP). */
   const roomIp = new Map<string, string>();
   /** seatToken -> sala + vaga. O token so existe aqui e no celular dono dele. */
@@ -356,6 +368,14 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
     }
     // Checagem de saude do host (Fly, Docker HEALTHCHECK): so diz que o processo responde.
     if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('ok\n'); return; }
+    // /** [decision] contagem de partidas em curso fora da chave, ao lado do /healthz
+    //  · @context #77: cada deploy reiniciava a unica maquina e derrubava as partidas; o job do deploy precisa saber se pode reiniciar
+    //  · @reason o runner do GitHub nao tem a chave do time; o numero nao revela sala, codigo, nome nem IP
+    //  · @impact deploy.yml espera live=0 antes de trocar a maquina; draining=true enquanto o processo encerra */
+    if (path === '/healthz/matches') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(`${JSON.stringify({ live: liveMatches(), draining })}\n`);
+      return;
+    }
     if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(ROBOTS_TXT); return; }
     if (accessKey) {
       const raw = req.url ?? '/';
@@ -552,7 +572,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       case 'create': {
         if (conn.room) return 'wrong_phase';
         if (conn.scope) return 'no_room';
-        if (rooms.size >= maxRooms) return 'server_full';
+        if (draining || rooms.size >= maxRooms) return 'server_full';
         let mine = 0;
         for (const ip of roomIp.values()) if (ip === conn.ip) mine++;
         if (mine >= maxRoomsPerIp) return 'server_full';
@@ -567,6 +587,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
           humanBotEveryTicks: o.humanBotEveryTicks ?? 330,
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
           ...(o.matchSeed !== undefined ? { matchSeed: o.matchSeed } : {}),
+          draining: () => draining,
         });
         rooms.set(room.code, room);
         roomIp.set(room.code, conn.ip);
@@ -653,16 +674,37 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       if (!o.manualClock) throw new Error('step() so com manualClock');
       for (let i = 0; i < ticks; i++) { manualMs += PHYSICS.dt * 1000; scheduler.advance(PHYSICS.dt, rooms); }
     },
-    async close() {
-      clearInterval(loop);
-      clearInterval(sweep);
-      for (const room of rooms.values()) room.dispose();
-      rooms.clear();
-      for (const c of wss.clients) c.terminate();
-      await new Promise<void>((ok) => wss.close(() => ok()));
-      await new Promise<void>((ok) => http.close(() => ok()));
+    liveMatches,
+    async drain(maxMs: number) {
+      draining = true;
+      const deadline = Date.now() + Math.max(0, maxMs);
+      while (liveMatches() > 0 && Date.now() < deadline) await new Promise((ok) => setTimeout(ok, Math.min(250, deadline - Date.now())));
+      return liveMatches();
+    },
+    close() {
+      // Idempotente: SIGINT durante o dreno e o fim do dreno chamam close() e recebem a mesma promessa.
+      closing ??= closeAll();
+      return closing;
     },
   };
+
+  async function closeAll(): Promise<void> {
+    clearInterval(loop);
+    clearInterval(sweep);
+    for (const room of rooms.values()) room.dispose(1012, 'server restart');
+    rooms.clear();
+    // Socket sem sala (tela inicial) tambem recebe 1012, nao 1006.
+    for (const c of wss.clients) if (c.readyState === c.OPEN) c.close(1012, 'server restart');
+    // Da ~1 s para o quadro de fechamento (1012) chegar antes de cortar; sem isso o cliente ve 1006.
+    const open = [...wss.clients].filter((c) => c.readyState !== c.CLOSED);
+    await Promise.race([
+      Promise.all(open.map((c) => new Promise<void>((ok) => { if (c.readyState === c.CLOSED) ok(); else c.once('close', () => ok()); }))),
+      new Promise<void>((ok) => setTimeout(ok, 1000)),
+    ]);
+    for (const c of wss.clients) c.terminate();
+    await new Promise<void>((ok) => wss.close(() => ok()));
+    await new Promise<void>((ok) => http.close(() => ok()));
+  }
 }
 
 function decodeURIComponentSafe(s: string): string | null {

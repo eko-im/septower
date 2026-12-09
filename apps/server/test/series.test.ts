@@ -1,7 +1,7 @@
 // R10: serie opt-in no lobby. Padrao segue 1 episodio; com `series` os ep. 1..4 seguem sozinhos na mesma sala.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { initPhysics, PHYSICS, SERIES_BREAK_SECONDS, type ResultRow, type RoomState, type ServerMsg } from '@septower/shared';
-import { Room, SERIES_MAX_SECONDS, type Peer } from '../src/room.js';
+import { LIVE_GRACE_MS, Room, SERIES_MAX_SECONDS, type Peer } from '../src/room.js';
 
 beforeAll(async () => { await initPhysics(); });
 
@@ -170,4 +170,39 @@ describe('serie de episodios (R10)', () => {
     expect(r.phase).toBe('playing');
     expect(r.state().series).toMatchObject({ index: 1 });
   }, 60_000);
+
+  it('#77: live conta a partida e o intervalo da serie, nao o placar final nem sala sem ninguem', () => {
+    const { r, t } = room(true);
+    expect(r.live).toBe(true);
+    until(r, 'results');
+    expect(r.state().series!.done).toBe(false);
+    expect(r.live).toBe(true); // intervalo: o proximo episodio comeca sozinho
+    const single = room(false);
+    expect(single.r.live).toBe(true);
+    until(single.r, 'results');
+    expect(single.r.live).toBe(false);
+    const now = Date.now();
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+    try {
+      r.drop(t.peer); // ninguem conectado: queda de Wi-Fi ainda conta por LIVE_GRACE_MS
+      expect(r.connected).toBe(0);
+      expect(r.live).toBe(true);
+      vi.setSystemTime(now + LIVE_GRACE_MS + 1); // sala abandonada: nao segura o deploy
+      expect(r.live).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('#77: em dreno o host nao comeca partida nova', () => {
+    let draining = false;
+    const r = new Room('ABCE', { joinUrl: 'http://x/play/', botEveryTicks: 30, matchSeed: 7, devGoalHeight: 2, draining: () => draining });
+    const t = tv();
+    r.addArena(t.peer);
+    r.config = { ...r.config, mode: 'RACE', difficulty: 'INTERN', bots: 3 };
+    draining = true;
+    expect(r.handle(t.peer, { t: 'start' })).toBe('server_full');
+    expect(r.phase).toBe('lobby');
+    draining = false;
+    expect(r.handle(t.peer, { t: 'start' })).toBeNull();
+    expect(r.phase).toBe('playing');
+  });
 });

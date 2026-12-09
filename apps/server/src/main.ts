@@ -9,6 +9,14 @@ const seed = process.env.SEPTOWER_DEV_MATCH_SEED;
 if (seed !== undefined && (!/^\d{1,10}$/.test(seed) || Number(seed) > 0x7fffffff)) {
   throw new Error('SEPTOWER_DEV_MATCH_SEED deve ser um inteiro entre 0 e 2147483647');
 }
+// /** [decision] SIGTERM espera as partidas em curso (ate SEPTOWER_DRAIN_SECONDS) antes de fechar
+//  · @context #77: deploy e migracao do Fly mandam SIGTERM; antes o processo fechava na hora e a partida morria
+//  · @reason o deploy.yml ja espera live=0, mas uma partida pode comecar entre a checagem e a troca da maquina
+//  · @impact fly.toml da 240 s (kill_timeout 300); sem a variavel (dev, testes) fecha na hora; SIGINT sempre fecha na hora */
+const drainSeconds = Number(process.env.SEPTOWER_DRAIN_SECONDS ?? 0);
+if (!Number.isFinite(drainSeconds) || drainSeconds < 0 || drainSeconds > 290) {
+  throw new Error('SEPTOWER_DRAIN_SECONDS deve ficar entre 0 e 290 (kill_timeout do Fly e no maximo 300 s)');
+}
 const server = await startServer({
   port,
   ...(process.env.HOST ? { host: process.env.HOST } : {}),
@@ -33,6 +41,24 @@ const server = await startServer({
 });
 console.log(`septower: arena ${server.url}/arena/  controle ${server.url}/play/  ws ${server.url.replace('http', 'ws')}/ws`);
 if (!process.env.PUBLIC_URL) console.log('PUBLIC_URL ausente: o QR usa o primeiro IPv4 da LAN');
-const stop = () => { void server.close().then(() => process.exit(0)); };
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
+let stopping = false;
+let forced = false;
+const stop = (drainMs: number, force = false) => {
+  // Segundo sinal durante o dreno: SIGINT (Ctrl-C) fecha na hora; SIGTERM repetido nao muda nada.
+  if (stopping) {
+    if (force && !forced) { forced = true; void server.close().then(() => process.exit(0)); }
+    return;
+  }
+  stopping = true;
+  void (async () => {
+    if (drainMs > 0 && server.liveMatches() > 0) {
+      console.log(`septower: encerrando; esperando ${server.liveMatches()} partida(s) em curso (ate ${drainMs / 1000} s)`);
+      const left = await server.drain(drainMs);
+      console.log(left ? `septower: ${left} partida(s) ainda em curso no limite; fechando` : 'septower: partidas encerradas; fechando');
+    }
+    await server.close();
+    process.exit(0);
+  })();
+};
+process.on('SIGINT', () => stop(0, true));
+process.on('SIGTERM', () => stop(drainSeconds * 1000));

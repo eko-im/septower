@@ -393,6 +393,50 @@ describe('servidor: limites e ciclo de vida', () => {
     expect((await httpGet(s.port, '/healthz?x=1')).status).toBe(200);
   });
 
+  it('#77: /healthz/matches conta partidas em curso; drain recusa sala nova e espera a partida acabar; close manda 1012', async () => {
+    const s = await boot({ devGoalHeight: 0.5, botEveryTicks: 30 });
+    expect(JSON.parse((await httpGet(s.port, '/healthz/matches')).body)).toEqual({ live: 0, draining: false });
+    const arena = await client(s);
+    arena.send({ t: 'create' });
+    const code = (await arena.next('room')).state.code;
+    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'vek', bots: 2 } });
+    const p = await client(s);
+    p.send({ t: 'join', room: code, name: 'solo' });
+    await p.next('seat');
+    p.send({ t: 'pick', character: 'suleiman' });
+    p.send({ t: 'ready', on: true });
+    await arena.next('room', (r) => r.state.seats[0]?.ready === true);
+    arena.send({ t: 'start' });
+    await arena.next('room', (r) => r.state.phase === 'playing');
+    expect(s.liveMatches()).toBe(1);
+    expect(JSON.parse((await httpGet(s.port, '/healthz/matches')).body)).toEqual({ live: 1, draining: false });
+    const drained = s.drain(15000);
+    const other = await client(s);
+    other.send({ t: 'create' });
+    expect((await other.next('error')).code).toBe('server_full');
+    expect(JSON.parse((await httpGet(s.port, '/healthz/matches')).body)).toMatchObject({ draining: true });
+    expect(await drained).toBe(0);
+    expect((await arena.next('results', undefined, 1000)).rows).toHaveLength(3);
+    await s.close();
+    expect(await arena.closedWith()).toBe(1012);
+    expect(await p.closedWith()).toBe(1012);
+  }, 25000);
+
+  it('#77: drain sem partida em curso volta na hora com 0; no limite devolve quantas seguem', async () => {
+    const s = await boot();
+    expect(await s.drain(0)).toBe(0);
+    const s2 = await boot({ botEveryTicks: 30 });
+    const arena = await client(s2);
+    arena.send({ t: 'create' });
+    await arena.next('room');
+    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 1, theme: 'vek', bots: 3 } });
+    arena.send({ t: 'start' });
+    await arena.next('room', (r) => r.state.phase === 'playing');
+    const t0 = Date.now();
+    expect(await s2.drain(300)).toBe(1);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
   it('HTTP: robots.txt bloqueia tudo e toda resposta leva X-Robots-Tag noindex (audit r5 P1)', async () => {
     const s = await boot();
     expect(await httpGet(s.port, '/robots.txt')).toEqual({ status: 200, body: 'User-agent: *\nDisallow: /\n', robots: 'noindex, nofollow' });

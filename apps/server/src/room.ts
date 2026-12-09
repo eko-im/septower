@@ -62,6 +62,8 @@ export interface RoomOptions {
   /** Ritmo do bot quando a partida tem pelo menos um humano (CA-04). Sem isto: botEveryTicks. */
   humanBotEveryTicks?: number;
   matchSeed?: number;
+  /** #77: servidor encerrando; o host nao comeca partida nova (a serie em curso segue). */
+  draining?: () => boolean;
 }
 
 /** Serie em curso (R10). `seed` e a da sala; o episodio i usa seed + i (o primeiro joga igual ao modo de 1 episodio). */
@@ -84,6 +86,9 @@ interface Series {
  */
 export const SERIES_MAX_SECONDS = 180;
 
+/** #77: depois do ultimo socket sair, a partida ainda conta como em curso por este tempo. */
+export const LIVE_GRACE_MS = 60_000;
+
 /** Auditoria 2 G1: pecas seguidas sem nenhum toque ate a pessoa sair da partida (~15 s no INTERN). */
 export const AFK_PIECES = 4;
 
@@ -103,6 +108,8 @@ export class Room {
   private finalResults: string | null = null;
   private bySeatPeer = new Map<Peer, Seat>();
   lastActive = Date.now();
+  /** Ultima saida de socket (#77): queda de Wi-Fi da sala inteira ainda conta como partida em curso por LIVE_GRACE_MS. */
+  private lastSeen = 0;
 
   constructor(readonly code: string, private readonly opts: RoomOptions) {}
 
@@ -195,6 +202,7 @@ export class Room {
 
   /** Socket caiu: arena sai; vaga humana fica guardada para o resume. */
   drop(peer: Peer): void {
+    this.lastSeen = Date.now();
     if (this.arenas.delete(peer)) {
       if (this.host === peer) this.host = null; // #78: sem heranca; a sala segue, sem host
       return;
@@ -223,6 +231,7 @@ export class Room {
         return null;
       case 'start':
         if (!isHost) return 'not_host';
+        if (this.opts.draining?.()) return 'server_full';
         return this.start();
       case 'end':
         if (!isHost) return 'not_host';
@@ -448,9 +457,18 @@ export class Room {
     return this.seats.flatMap((s) => (s?.token ? [s.token] : []));
   }
 
-  dispose(): void {
+  /** Partida em curso com alguem conectado (ou que saiu ha menos de LIVE_GRACE_MS): jogando, ou no intervalo de uma serie com episodio pela frente (#77: deploy espera isto zerar). */
+  get live(): boolean {
+    // Sem ninguem conectado ha LIVE_GRACE_MS ninguem assiste: nao segura deploy nem dreno (a sala some pelo sweep).
+    // A folga cobre a queda curta do Wi-Fi da sala: celulares e TV voltam pelo resume com backoff de ate 5 s.
+    const watched = this.connected > 0 || Date.now() - this.lastSeen < LIVE_GRACE_MS;
+    return watched && (this.phase === 'playing' || (this.phase === 'results' && (this.series?.breakTicks ?? 0) > 0));
+  }
+
+  /** 4000 = sala expirou; 1012 = servidor reiniciando (deploy), o cliente reconecta e entra de novo. */
+  dispose(code = 4000, reason = 'room expired'): void {
     this.match?.free();
     this.match = null;
-    for (const p of this.everyone()) p.close(4000, 'room expired');
+    for (const p of this.everyone()) p.close(code, reason);
   }
 }

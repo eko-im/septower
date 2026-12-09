@@ -113,9 +113,11 @@ describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
     expect(head).toBe(401);
   });
 
-  it('/healthz e /robots.txt continuam abertos', async () => {
+  it('/healthz, /healthz/matches e /robots.txt continuam abertos', async () => {
     const s = await boot({ accessKey: KEY });
     expect((await get(s.port, '/healthz')).status).toBe(200);
+    // #77: o deploy le esta rota sem a chave; 401 aqui faria o gate tratar a producao como versao anterior.
+    expect((await get(s.port, '/healthz/matches')).status).toBe(200);
     expect((await get(s.port, '/robots.txt')).status).toBe(200);
   });
 

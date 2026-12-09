@@ -141,7 +141,9 @@ function connect(): void {
   ws.addEventListener('close', (e) => {
     arena.setPlacementVisible(false);
     // 4003: acesso revogado (sessao Google venceu ou o email saiu da lista); recarregar leva ao login.
-    status.textContent = e.code === 4003 ? 'acesso encerrado: recarregue a página para entrar de novo' : 'desconectado do servidor';
+    // 1012: servidor reiniciando (deploy, #77); a sala nova nasce ao recarregar.
+    status.textContent = e.code === 4003 ? 'acesso encerrado: recarregue a página para entrar de novo'
+      : e.code === 1012 ? 'servidor atualizando: recarregue a página em alguns segundos' : 'desconectado do servidor';
   });
   ws.addEventListener('message', (e) => {
     const m = parseServerMsg(String(e.data));
@@ -152,7 +154,8 @@ function connect(): void {
       case 'shapes': arena.addShapes(m.shapes); break;
       case 'snapshot': arena.push(m.snap, performance.now()); break;
       case 'results': results = { winner: m.winner, rows: m.rows }; showPhase(); break;
-      case 'error': lobby.error(`servidor: ${m.code}`); break;
+      // server_full tambem sai durante o dreno do deploy (#77): o texto cobre os dois casos.
+      case 'error': lobby.error(m.code === 'server_full' ? 'servidor cheio ou atualizando: tente de novo em instantes' : `servidor: ${m.code}`); break;
       case 'seat': case 'self': break;
       default: { const never: never = m; return never; }
     }
