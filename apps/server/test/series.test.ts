@@ -1,6 +1,6 @@
 // R10: serie opt-in no lobby. Padrao segue 1 episodio; com `series` os ep. 1..4 seguem sozinhos na mesma sala.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { initPhysics, PHYSICS, SERIES_BREAK_SECONDS, type ResultRow, type RoomState, type ServerMsg } from '@septower/shared';
+import { DIFFICULTIES, initPhysics, PHYSICS, SERIES_BREAK_SECONDS, seriesEpisodes, type DifficultyId, type ResultRow, type RoomState, type ServerMsg } from '@septower/shared';
 import { LIVE_GRACE_MS, Room, SERIES_MAX_SECONDS, type Peer } from '../src/room.js';
 
 beforeAll(async () => { await initPhysics(); });
@@ -17,11 +17,11 @@ const tv = (): Tv => {
 };
 
 /** Sala so de bots, RACE com meta baixa (dev): cada episodio acaba em poucos segundos de jogo. */
-function room(series: boolean, devGoalHeight = 2): { r: Room; t: Tv } {
+function room(series: boolean, devGoalHeight = 2, difficulty: DifficultyId = 'INTERN'): { r: Room; t: Tv } {
   const r = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 30, matchSeed: 7, devGoalHeight });
   const t = tv();
   r.addArena(t.peer);
-  r.config = { ...r.config, mode: 'RACE', difficulty: 'INTERN', bots: 3, ...(series ? { series: true } : {}) };
+  r.config = { ...r.config, mode: 'RACE', difficulty, bots: 3, ...(series ? { series: true } : {}) };
   expect(r.handle(t.peer, { t: 'start' })).toBeNull();
   return { r, t };
 }
@@ -46,16 +46,18 @@ describe('serie de episodios (R10)', () => {
     expect(r.phase).toBe('lobby');
   });
 
-  it('serie: ep. 1..4 seguem sozinhos, com intervalo, e para no fim', () => {
+  it('serie: ep. 1..N seguem sozinhos, com intervalo, e para no fim', () => {
     const { r, t } = room(true);
+    const n = seriesEpisodes('INTERN').length;
     const episodes: number[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < n; i++) {
       expect(r.phase).toBe('playing');
       episodes.push(r.state().series!.episode);
       until(r, 'results');
       const sr = r.state().series!;
       expect(sr.index).toBe(i + 1);
-      if (i < 3) {
+      expect(sr.of).toBe(n);
+      if (i < n - 1) {
         expect(sr.done).toBe(false);
         expect(sr.nextInSeconds).toBe(SERIES_BREAK_SECONDS);
         // O intervalo dura exatamente SERIES_BREAK_SECONDS.
@@ -65,18 +67,20 @@ describe('serie de episodios (R10)', () => {
         expect(sr.nextInSeconds).toBeNull();
       }
     }
-    expect(episodes).toEqual([1, 2, 3, 4]);
+    expect(episodes).toEqual(seriesEpisodes('INTERN'));
     for (let k = 0; k < BREAK * 2; k++) r.step(parts());
     expect(r.phase).toBe('results');
-    expect(t.results).toHaveLength(4);
+    expect(t.results).toHaveLength(n);
     expect(r.handle(t.peer, { t: 'again' })).toBeNull();
     expect(r.phase).toBe('lobby');
     expect(r.state().series).toBeUndefined();
   });
 
-  it('placar da serie = soma dos 4 resultados', () => {
+  it('placar da serie = soma dos N resultados', () => {
     const { r, t } = room(true);
-    for (let i = 0; i < 4; i++) { until(r, 'results'); if (i < 3) until(r, 'playing', BREAK); }
+    const n = seriesEpisodes('INTERN').length;
+    for (let i = 0; i < n; i++) { until(r, 'results'); if (i < n - 1) until(r, 'playing', BREAK); }
+    expect(t.results).toHaveLength(n);
     const want = new Map<number, { wins: number; height: number; lostBlocks: number }>();
     for (const res of t.results) {
       for (const row of res.rows) {
@@ -191,6 +195,50 @@ describe('serie de episodios (R10)', () => {
       expect(r.live).toBe(false);
     } finally { vi.useRealTimers(); }
   });
+
+  it('#100: episodios por serie vem da dificuldade (INTERN 5, as outras 4)', () => {
+    expect(DIFFICULTIES.INTERN.seriesEpisodes).toBe(5);
+    expect(seriesEpisodes('INTERN')).toEqual([1, 2, 3, 4, 1]);
+    for (const d of ['PLENO', 'STAFF', 'FRIDAY_18H'] as const) expect(seriesEpisodes(d)).toEqual([1, 2, 3, 4]);
+    for (const d of ['INTERN', 'PLENO', 'STAFF', 'FRIDAY_18H'] as const) {
+      const { r, t } = room(true, 2, d);
+      const n = seriesEpisodes(d).length;
+      const seen: number[] = [];
+      for (let i = 0; i < n; i++) {
+        seen.push(r.state().series!.episode);
+        until(r, 'results');
+        expect(r.state().series).toMatchObject({ index: i + 1, of: n, done: i === n - 1 });
+        if (i < n - 1) until(r, 'playing', BREAK);
+      }
+      for (let k = 0; k < BREAK * 2; k++) r.step(parts());
+      expect(r.phase).toBe('results');
+      expect(seen).toEqual(seriesEpisodes(d));
+      expect(t.results).toHaveLength(n);
+      // Copa: o placar soma as N partidas.
+      const totals = r.state().series!.totals;
+      expect(totals.reduce((a, x) => a + x.wins, 0)).toBe(t.results.filter((x) => x.winner !== null).length);
+      expect(totals.reduce((a, x) => a + x.lostBlocks, 0)).toBe(t.results.reduce((a, x) => a + x.rows.reduce((b, y) => b + y.lostBlocks, 0), 0));
+    }
+  }, 120_000);
+
+  // #100: a serie que a pessoa ve (partidas + intervalos) fica em 60-180 s em cada dificuldade. Bots do servidor no ritmo
+  // do probe do #100 (90 ticks por peca), RACE, 3 vagas, seed 1. Com 4 episodios a RACE INTERN dava 55 s.
+  for (const d of ['INTERN', 'PLENO', 'STAFF', 'FRIDAY_18H'] as const) {
+    it(`#100: serie RACE ${d} (bots, seed 1) dura 60-180 s`, () => {
+      const r = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 90, matchSeed: 1 });
+      const t = tv();
+      r.addArena(t.peer);
+      r.config = { ...r.config, mode: 'RACE', difficulty: d, bots: 3, series: true };
+      expect(r.handle(t.peer, { t: 'start' })).toBeNull();
+      let k = 0;
+      while (!(r.phase === 'results' && r.state().series!.done) && k < 400 * PHYSICS.tickHz) { r.step(parts()); k++; }
+      expect(r.state().series!.done).toBe(true);
+      expect(t.results).toHaveLength(seriesEpisodes(d).length);
+      const seconds = k / PHYSICS.tickHz;
+      expect(seconds).toBeGreaterThanOrEqual(60);
+      expect(seconds).toBeLessThanOrEqual(SERIES_MAX_SECONDS);
+    }, 120_000);
+  }
 
   it('#77: em dreno o host nao comeca partida nova', () => {
     let draining = false;
