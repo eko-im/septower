@@ -21,7 +21,8 @@ describe('card: exceções das regras', () => {
     expect(cardExceptions('pablo')).toEqual(['Na SURVIVAL Sexta 18h com 6 vagas: o encaixe torto não treme e a folga do encaixe é maior.']);
   });
   it('R31 Fernando: SURVIVAL Sexta 6 vagas e RACE INTERN (R38), a peça não pula', () => {
-    expect(cardExceptions('fernando')).toEqual(['Na RACE INTERN e SURVIVAL Sexta 18h com 6 vagas: a peça não pula ao levar magia.']);
+    // Review #142: linhas separadas, para "com 6 vagas" não parecer valer também na RACE INTERN.
+    expect(cardExceptions('fernando')).toEqual(['Na RACE INTERN: a peça não pula ao levar magia.', 'Na SURVIVAL Sexta 18h com 6 vagas: a peça não pula ao levar magia.']);
   });
   it('R22 Emilson e Nelcael: light sem efeito onde a regra desliga', () => {
     expect(cardExceptions('emilson')).toEqual(['Na PUZZLE Sexta 18h e SURVIVAL Sexta 18h: a Orquestração Swarm não corrige bloco.']);

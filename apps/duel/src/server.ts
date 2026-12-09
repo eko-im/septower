@@ -4,7 +4,18 @@ import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { once } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
-import { initPhysics, Match, parseCommand, PHYSICS } from '@septower/shared';
+import { initPhysics, Match, MODES, parseCommand, PHYSICS } from '@septower/shared';
+import type { ModeRules } from '@septower/shared';
+
+/** Meta do duelo de dois celulares: 12 m (MODES.RACE), fixa. A RACE INTERN da arena tem meta propria (7 m desde o #142);
+ * arena.js, controller/index.html e o README mostram 12 m, entao o duelo nao herda a meta da dificuldade. */
+export const DUEL_GOAL_HEIGHT = MODES.RACE.goalHeight;
+
+export function newDuelMatch(seed: number): Match {
+  const match = new Match({ seed, seats: [{ character: null }, { character: null }], mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'arcane' });
+  (match as { mode: ModeRules }).mode = { ...match.mode, goalHeight: DUEL_GOAL_HEIGHT };
+  return match;
+}
 
 // Explicit routes: never map an arbitrary request path onto the filesystem.
 const routes = [
@@ -47,7 +58,7 @@ export async function startServer(port: number, host = '0.0.0.0') {
   }
   function newRace() {
     match?.free();
-    match = new Match({ seed: randomInt(0x7fffffff), seats: [{ character: null }, { character: null }], mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'arcane' });
+    match = newDuelMatch(randomInt(0x7fffffff));
   }
   function frame(recipients: Iterable<WebSocket>) {
     if (!match) return;
