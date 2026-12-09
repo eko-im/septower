@@ -27,6 +27,8 @@ export interface Difficulty {
   modeLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
   /** Blocos perdidos que o Quality Gate do Aurelio perdoa na PUZZLE desta dificuldade, por cima de SUPREME.aurelio. */
   puzzleQualityGateBlocks?: number;
+  /** Blocos perdidos que o Quality Gate do Aurelio perdoa na SURVIVAL desta dificuldade, por cima de SUPREME.aurelio. */
+  survivalQualityGateBlocks?: number;
   /** Segundos da viga (light do Nelcael) na PUZZLE desta dificuldade, por cima de SUPREME.nelcael. */
   puzzleBridgeSeconds?: number;
   /** false = a light do Emilson (corrige o bloco mais torto) nao faz nada na PUZZLE desta dificuldade. */
@@ -35,10 +37,14 @@ export interface Difficulty {
   survivalSwarmFix?: boolean;
   /** Segundos da viga (light do Nelcael) na SURVIVAL desta dificuldade, por cima de SUPREME.nelcael. */
   survivalBridgeSeconds?: number;
+  /** Vidas da SURVIVAL desta dificuldade com 6 vagas, por cima de modeLives e MODES.SURVIVAL.lives. */
+  survivalLives6p?: number;
   /** Vidas da SURVIVAL desta dificuldade com 7 vagas, por cima de modeLives e MODES.SURVIVAL.lives. */
   survivalLives7p?: number;
   /** Duelo final da SURVIVAL desta dificuldade com 6 ou 7 vagas (sobram 2 torres): vidas no maximo e queda mais rapida. */
   survivalDuel7p?: Readonly<{ lives?: number; fallSpeedMul?: number }>;
+  /** SURVIVAL e PUZZLE com 3-5 vagas: quando sobram 2 torres, cada uma fica com pelo menos estas vidas. */
+  duelLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
   /** Numeros de personagem trocados so na SURVIVAL desta dificuldade com 6 vagas, por cima de roster.ts. */
   survivalCharacterMods6p?: Readonly<Partial<Record<CharacterId, Readonly<Partial<Modifiers>>>>>;
 }
@@ -105,6 +111,12 @@ const SURVIVAL_6P_SEXTA_MODS = {
 // mesmas seeds (--seed-base=1: 16,5 / 14,6 / 14,0 / 10,5 s e 15,9 / 13,4 / 12,6 / 10,3 s). SURVIVAL 5/4/2/1 nao ordena:
 // PLENO 13,4 s, STAFF 13,3 s. Com 7 vagas a INTERN fica com 5 vidas: 6 davam perda de 26,3% com 7 bots (portao 25%,
 // survival-magic.test.ts), 5 dao 22,3%. Ver reports/septower-100-79-balance.md. Ordem guardada em difficulty-order.test.ts.
+// R36 (#100): com 1 vida na Sexta o Quality Gate do Aurelio (3 blocos perdoados) valia 3 vidas: Aurelio 1,98x na
+// SURVIVAL Sexta 6p (120 partidas, 6 bots); com 1 bloco 1,21x. A Sexta perdoa 1 bloco nos dois modos, como as outras.
+// Mesmo assim a Sexta 6p com 1 vida dava pior |ln| 0,96 (Emilson 0,38x, 480 partidas) contra 0,51 da main (3 vidas):
+// com 6 vagas a Sexta tem 2 vidas e o STAFF 3 (o valor da main), ordem 6/5/3/2. Sessao Sexta 3-5 vagas: quando sobram
+// 2 torres cada uma fica com pelo menos 2 vidas (duelLives); 3 vidas empatavam Sexta e STAFF com 3 vagas.
+// Sexta 7p volta a 1 vida (STAFF 2 > Sexta 1: 14,6 contra 9,9 s, 21/24 seeds; sessao 57-157 s, 0/24 acima de 180 s).
 export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R8 (#33): PUZZLE INTERN com 2 vidas dava sessao (ep. 1-4) de 39-62 s, 1 de 9 na faixa 60-180 s.
   // 3 vidas: 7 de 9 (50-80 s), perda PUZZLE 16,2% -> 21,2% (reports/septower-r8-pacing.md).
@@ -119,7 +131,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // R18 (#33): Nelcael 1,61x na RACE STAFF (1920 partidas). Causa: a MEGA6 a cada 12 pecas soma altura rapido
   // na meta de 8 m; sem ela 0,95x. Aqui a MEGA6 dele vem a cada 18 pecas (0,98x): ver reports/septower-r18-3d-roster.md.
   STAFF: {
-    id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8, modeLives: { SURVIVAL: 2 },
+    id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8, modeLives: { SURVIVAL: 2 }, survivalLives6p: 3,
     raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
   },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
@@ -129,6 +141,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10, modeLives: { SURVIVAL: 1, PUZZLE: 1 },
     raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
+    puzzleQualityGateBlocks: PUZZLE_GATE, survivalQualityGateBlocks: PUZZLE_GATE, duelLives: { SURVIVAL: 2, PUZZLE: 2 },
     // R22 (#33): na SURVIVAL Sexta o Emilson vencia 0,09x e o Nelcael 0,02x a media (1920 partidas). Causa: a light
     // do Emilson e a viga do Nelcael, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,
     // pior |ln| 3,70 -> 2,09 (1920). Ver reports/septower-r22-survival-emilson.md.
@@ -137,9 +150,9 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
     // R25 (#33): na SURVIVAL Sexta com 7 vagas a sessao (ep. 1-4) passava de 180 s em 12 de 44 seeds (ate 232 s);
     // 3 e 5 vagas: 0 de 44. Rodada 7p mais longa (mediana 30-42 s, cauda 129 s). 2 vidas so com 7 vagas: 5 de 44,
     // magia 7p 2,85 -> 2,46, pior |ln| 2,09 -> 1,91 (1920). Ver reports/septower-r25-survival-sexta-length.md.
-    survivalLives7p: 2,
     survivalDuel7p: SURVIVAL_DUEL_7P_SEXTA,
     survivalCharacterMods6p: SURVIVAL_6P_SEXTA_MODS,
+    survivalLives6p: 2,
   },
 };
 
@@ -202,7 +215,8 @@ export const MODES: Readonly<Record<ModeId, ModeRules>> = {
 export function matchRules(mode: ModeId, difficulty: DifficultyId, seats?: number): ModeRules {
   const d = DIFFICULTIES[difficulty];
   if (mode !== 'RACE') {
-    const lives = mode === 'SURVIVAL' && seats === 7 && d.survivalLives7p !== undefined ? d.survivalLives7p : d.modeLives?.[mode];
+    const seatLives = mode !== 'SURVIVAL' ? undefined : seats === 7 ? d.survivalLives7p : seats === 6 ? d.survivalLives6p : undefined;
+    const lives = seatLives ?? d.modeLives?.[mode];
     const magic = mode === 'PUZZLE' ? d.puzzleMagic : d.survivalMagic;
     if (lives === undefined && magic === undefined) return MODES[mode];
     return { ...MODES[mode], ...magic, ...(lives === undefined ? {} : { lives }) };

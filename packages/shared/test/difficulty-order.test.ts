@@ -4,7 +4,8 @@
 //   PUZZLE    vidas 5/4/2/1 -> 15,3 / 13,8 / 12,9 / 10,8 s (main 3/2/2/2: 12,3 / 10,4 / 12,9 / 13,7 s), --seed-base=0
 // (INTERN / PLENO / STAFF / Sexta 18h). O 3D dura mais por vida que o 2.5D, entao a ordem so sai com vidas
 // estritamente decrescentes: SURVIVAL 5/4/2/1 deu PLENO 13,4 s contra STAFF 13,3 s (PLENO na frente em 11 de 24 seeds).
-// SURVIVAL com 7 vagas fica fora: a INTERN tem 5 vidas ali (portao de perda <= 25% com 7 bots) e a Sexta 2 (R25).
+// SURVIVAL com 7 vagas fica fora: a INTERN tem 5 vidas ali (portao de perda <= 25% com 7 bots), como a PLENO.
+// R36: a Sexta 7p passa de 2 para 1 vida (STAFF 2 > Sexta 1); com 6 vagas STAFF 3 e Sexta 2 (roster da Sexta 6p).
 // O sim e lento demais para CI; o teste guarda a ordem medida. Ver reports/septower-100-79-balance.md.
 import { describe, expect, it } from 'vitest';
 import { matchRules, type DifficultyId } from '../src/index.js';
@@ -25,6 +26,7 @@ describe('SURVIVAL e PUZZLE: mais dificil = menos vidas (R35, #100)', () => {
   it('valores medidos', () => {
     expect(ORDER.map((d) => matchRules('SURVIVAL', d, 3).lives)).toEqual([6, 5, 2, 1]);
     expect(ORDER.map((d) => matchRules('PUZZLE', d, 3).lives)).toEqual([5, 4, 2, 1]);
-    expect(ORDER.map((d) => matchRules('SURVIVAL', d, 7).lives)).toEqual([5, 5, 2, 2]);
+    expect(ORDER.map((d) => matchRules('SURVIVAL', d, 6).lives)).toEqual([6, 5, 3, 2]);
+    expect(ORDER.map((d) => matchRules('SURVIVAL', d, 7).lives)).toEqual([5, 5, 2, 1]);
   });
 });

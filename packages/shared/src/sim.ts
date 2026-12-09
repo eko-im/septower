@@ -765,7 +765,7 @@ export class Match {
         return;
       }
       case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
-      case 'aurelio': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : undefined) ?? SUPREME.aurelio.qualityGateBlocks; return;
+      case 'aurelio': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalQualityGateBlocks : undefined) ?? SUPREME.aurelio.qualityGateBlocks; return;
       case 'rafael': seat.rodeoTicks = this.ticks(SUPREME.rafael.rodeoSeconds); return;
       case 'rose':
         if (!seat.mods.selfShield) return; // R34: SURVIVAL Sexta 6 vagas, a light nao da escudo
@@ -908,10 +908,13 @@ export class Match {
    * Ver reports/septower-r28-survival-sexta-6p-duel.md. shortcut: o nome survivalDuel7p fica; vale com 6 e 7 vagas.
    */
   private startDuel(): void {
-    const duel = this.difficulty.survivalDuel7p;
-    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length < 6) return;
     const alive = this.seats.filter((s) => !s.eliminated);
     if (alive.length !== 2) return;
+    // R36 (#100): com 3-5 vagas, quem sobra no duelo fica com pelo menos `duelLives` vidas (alonga a rodada, nao a 1a vida).
+    const floor = this.seats.length < 6 && this.config.mode !== 'RACE' ? this.difficulty.duelLives?.[this.config.mode] : undefined;
+    if (floor !== undefined) for (const s of alive) s.lives = Math.max(s.lives, floor);
+    const duel = this.difficulty.survivalDuel7p;
+    if (!duel || this.duel || this.config.mode !== 'SURVIVAL' || this.seats.length < 6) return;
     this.duel = true;
     if (duel.lives !== undefined) for (const s of alive) s.lives = Math.min(s.lives, duel.lives);
   }
