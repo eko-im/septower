@@ -2,7 +2,7 @@
 // sobe sozinha; na SURVIVAL quem nao solta perde menos blocos e sobrevive ao bot.
 // Regra: pessoa que deixa AFK_PIECES pecas seguidas cair sem nenhum toque sai da partida.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { initPhysics, PHYSICS, type ModeId } from '@septower/shared';
+import { initPhysics, MODES, PHYSICS, type ModeId } from '@septower/shared';
 import { AFK_PIECES, Room, type Peer } from '../src/room.js';
 
 beforeAll(async () => { await initPhysics(); });
@@ -10,9 +10,9 @@ beforeAll(async () => { await initPhysics(); });
 const peer = (): Peer => ({ send: () => undefined, sendRaw: () => undefined, close: () => undefined });
 const CAP = 180 * PHYSICS.tickHz;
 
-/** 1 pessoa + 1 bot no ritmo de gente. `touch`: a pessoa manda 1 comando por peca. */
-function play(mode: ModeId, seed: number, touch: boolean, bots = 1) {
-  const room = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 90, humanBotEveryTicks: 330, matchSeed: seed });
+/** 1 pessoa + 1 bot no ritmo de gente. `touch`: a pessoa manda 1 comando por peca. `goal`: meta fixa (devGoalHeight). */
+function play(mode: ModeId, seed: number, touch: boolean, bots = 1, goal?: number) {
+  const room = new Room('ABCD', { joinUrl: 'http://x/play/', botEveryTicks: 90, humanBotEveryTicks: 330, matchSeed: seed, devGoalHeight: goal });
   const arena = peer();
   room.addArena(arena);
   const phone = peer();
@@ -57,8 +57,10 @@ describe('auditoria 2 G1: AFK nao empata com o bot', () => {
     for (const r of runs) { expect(r.out).toBe(true); expect(r.over).toBe(true); expect(r.spawned).toBe(AFK_PIECES + 1); }
   }, 120_000);
 
+  // Meta fixa em 12 m (base da RACE): com a meta da RACE INTERN (7 m, #142) a pessoa chega antes de AFK_PIECES+2 pecas
+  // e o teste deixa de provar o AFK. O que se prova e o AFK, nao a altura da meta.
   it('sozinha, um toque por peca basta: nao sai por AFK', () => {
-    const r = play('RACE', 1, true, 0);
+    const r = play('RACE', 1, true, 0, MODES.RACE.goalHeight);
     expect(r.spawned).toBeGreaterThan(AFK_PIECES + 1);
     expect(r.out).toBe(false);
   }, 120_000);
