@@ -33,13 +33,22 @@ jobs:
           fail=""
           # Corpo em arquivo: com -o o curl zera a saida a cada retentativa (num pipe, os corpos se somam).
           hz=$(mktemp)
-          hcode=$(curl -sS -o "$hz" --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors -w '%{http_code}' "$BASE/healthz" 2>/dev/null || true)
+          # /** [decision] HTTP 000 leva o motivo do curl (ultima linha do stderr) e o tempo da ultima tentativa
+          #  · @context #148: 11 tentativas deram 000 e o stderr ia para /dev/null; so o tempo do passo mostrou que foram timeouts
+          #  · @reason "Connection timed out", "Could not resolve host" e "Operation timed out ... 0 bytes" apontam causas diferentes (rede, DNS, maquina que nao sobe)
+          #  · @impact a issue de queda ja diz que tipo de falha foi, sem precisar abrir o log */
+          motivo() { local m; m=$(tail -n 1 "$1" | tr -d '\r\n' | cut -c1-140); [ -z "$m" ] || printf ' [%s]' "$m"; }
+          herr=$(mktemp); rerr=$(mktemp)
+          hcode=$(curl -sS -o "$hz" --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors -w '%{http_code} %{time_total}' "$BASE/healthz" 2>"$herr" || true)
+          htime=${hcode#* }; hcode=${hcode%% *}
           # Uma linha so: corpo HTML de erro com quebra quebraria o GITHUB_OUTPUT.
           body=$(head -c 200 "$hz" | tr -d '\r\n')
-          [ "${hcode:-000}" = 200 ] && [ "$body" = "ok" ] || fail="healthz HTTP ${hcode:-000} '${body:0:80}'"
-          code=$(curl -sS -o /dev/null --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code}' "$BASE/" 2>/dev/null || true)
+          [ "${hcode:-000}" = 200 ] && [ "$body" = "ok" ] || fail="healthz HTTP ${hcode:-000} '${body:0:80}' em ${htime:-?}s$(motivo "$herr")"
+          # Corpo em arquivo, nao /dev/null: no 5xx o curl tenta truncar a saida antes da retentativa e sai com 23 sem -w.
+          code=$(curl -sS -o "$(mktemp)" --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code} %{time_total}' "$BASE/" 2>"$rerr" || true)
+          rtime=${code#* }; code=${code%% *}
           code=${code:-000}
-          [ "$code" = "401" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 401 do portao)"
+          [ "$code" = "401" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 401 do portao) em ${rtime:-?}s$(motivo "$rerr")"
           echo "fail=$fail" >> "$GITHUB_OUTPUT"
           if [ -n "$fail" ]; then echo "::error::$fail"; else echo "ok: healthz=ok raiz=401"; fi
       - name: issue de queda
