@@ -2,7 +2,7 @@ name: uptime
 
 # Monitor externo de producao (septower.fly.dev). Distingue "no ar com portao" de "fora":
 #  - /healthz precisa responder 200 "ok" (processo vivo; tolera partida a frio do auto_stop do Fly);
-#  - / precisa responder 401 (o proprio servidor atende; erro do proxy do Fly vem como 5xx).
+#  - / precisa responder 200 (landing publica, #151) e /arena/ sem credencial 401 (o portao segue ligado; erro do proxy do Fly vem como 5xx).
 # Falhou: abre (ou comenta) uma issue com o rotulo `uptime`. Voltou: comenta e fecha.
 # /** [decision] a cada 2 h, so na main · @context repo privado, minutos de Actions contam
 #  · @reason ~360 min/mes cabem na franquia; para mais rapido, troque o cron · @impact queda vista em ate 2 h */
@@ -45,12 +45,19 @@ jobs:
           body=$(head -c 200 "$hz" | tr -d '\r\n')
           [ "${hcode:-000}" = 200 ] && [ "$body" = "ok" ] || fail="healthz HTTP ${hcode:-000} '${body:0:80}' em ${htime:-?}s$(motivo "$herr")"
           # Corpo em arquivo, nao /dev/null: no 5xx o curl tenta truncar a saida antes da retentativa e sai com 23 sem -w.
+          # /** [decision] raiz 200 (landing publica) + /arena/ 401 (portao) · @context #151 tornou / publica
+          #  · @reason so 401 na raiz abriria queda falsa a cada 2 h; /arena/ sem chave ainda prova que o portao esta ligado */
           code=$(curl -sS -o "$(mktemp)" --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code} %{time_total}' "$BASE/" 2>"$rerr" || true)
           rtime=${code#* }; code=${code%% *}
           code=${code:-000}
-          [ "$code" = "401" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 401 do portao) em ${rtime:-?}s$(motivo "$rerr")"
+          [ "$code" = "200" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 200 da landing) em ${rtime:-?}s$(motivo "$rerr")"
+          aerr=$(mktemp)
+          acode=$(curl -sS -o "$(mktemp)" --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code} %{time_total}' "$BASE/arena/" 2>"$aerr" || true)
+          atime=${acode#* }; acode=${acode%% *}
+          acode=${acode:-000}
+          [ "$acode" = "401" ] || fail="${fail:+$fail; }/arena/ sem chave devolveu HTTP $acode (esperado 401 do portao) em ${atime:-?}s$(motivo "$aerr")"
           echo "fail=$fail" >> "$GITHUB_OUTPUT"
-          if [ -n "$fail" ]; then echo "::error::$fail"; else echo "ok: healthz=ok raiz=401"; fi
+          if [ -n "$fail" ]; then echo "::error::$fail"; else echo "ok: healthz=ok raiz=200 arena=401"; fi
       - name: issue de queda
         if: always()
         env:
@@ -74,6 +81,6 @@ jobs:
             fi
             exit 1
           elif [ -n "$open" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Voltou: healthz=ok, raiz=401 ($RUN)" >/dev/null
+            gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Voltou: healthz=ok, raiz=200, arena=401 ($RUN)" >/dev/null
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f state=closed >/dev/null
           fi

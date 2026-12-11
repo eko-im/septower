@@ -26,10 +26,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/avatars/package.json packages/avatars/
+COPY packages/design-tokens/package.json packages/design-tokens/
 COPY apps/server/package.json apps/server/
 COPY apps/arena/package.json apps/arena/
 COPY apps/controller/package.json apps/controller/
 COPY apps/duel/package.json apps/duel/
+COPY apps/site/package.json apps/site/
 RUN npm ci --omit=dev --workspace @septower/server --include-workspace-root --no-audit --no-fund
 
 # 3) runtime: usuario sem root, so dist + node_modules de producao.

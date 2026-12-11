@@ -10,7 +10,18 @@
   --st-violet: #c58bff;
   --st-surface: #141a2c;
   --st-border: #ffffff26;
+  --st-border-strong: #ffffff55;
   --st-danger: #ff8a80;
+
+  /* Derivados: realce, véus e brilhos de fundo. */
+  --st-gold-soft: #ffe3a6;
+  --st-veil: #ffffff0a;
+  --st-veil-strong: #ffffff12;
+  --st-glow-violet: #3b2d5a;
+  --st-glow-teal: #123d48;
+  --st-panel-violet: #292043;
+  --st-panel-teal: #102f38;
+  --st-shadow-sm: 0 0.5rem 1rem #0005;
 
   --st-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --st-space-1: 0.25rem;

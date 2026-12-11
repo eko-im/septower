@@ -30,6 +30,11 @@ describe('landing pública', () => {
   it('respeita movimento reduzido e mantém alvos de toque confortáveis', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(css).toMatch(/\.button\s*\{[^}]*min-height:\s*3rem/s);
+    expect(css).toMatch(/\.brand\s*\{[^}]*min-height:\s*2\.75rem/s);
     expect(css).toContain(':focus-visible');
+  });
+
+  it('usa só tokens do design system: nenhuma cor hexadecimal solta no CSS da landing', () => {
+    expect(css.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).toEqual([]);
   });
 });

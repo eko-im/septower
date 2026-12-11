@@ -1,4 +1,4 @@
-// Chave de acesso do time (#33, LGPD): sem a chave o site publico nao mostra nada.
+// Chave de acesso do time (#33, LGPD): sem a chave so a landing publica abre (sem nomes); jogo, controle e /ws ficam fechados.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';

@@ -10,8 +10,8 @@ body {
   margin: 0;
   min-width: 320px;
   background:
-    radial-gradient(circle at 80% 10%, #3b2d5a 0, transparent 34rem),
-    radial-gradient(circle at 5% 45%, #123d48 0, transparent 28rem),
+    radial-gradient(circle at 80% 10%, var(--st-glow-violet) 0, transparent 34rem),
+    radial-gradient(circle at 5% 45%, var(--st-glow-teal) 0, transparent 28rem),
     var(--st-ink);
   color: var(--st-paper);
   font-family: var(--st-font);
@@ -31,6 +31,9 @@ a { color: inherit; }
 }
 
 .brand {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
   color: var(--st-gold);
   font-size: 1.5rem;
   font-weight: 900;
@@ -123,8 +126,8 @@ h2 {
 }
 
 .primary { background: var(--st-gold); color: var(--st-ink); }
-.primary:hover { background: #ffe3a6; }
-.secondary { border-color: #ffffff55; background: #ffffff0a; }
+.primary:hover { background: var(--st-gold-soft); }
+.secondary { border-color: var(--st-border-strong); background: var(--st-veil); }
 
 .fine { margin: var(--st-space-4) 0 0; color: var(--st-muted); font-size: 0.9rem; }
 
@@ -137,7 +140,7 @@ h2 {
 .orbit {
   position: absolute;
   inset: 50% auto auto 50%;
-  border: 1px solid #ffffff24;
+  border: 1px solid var(--st-border);
   border-radius: 50%;
   transform: translate(-50%, -50%) rotate(-12deg);
 }
@@ -157,9 +160,9 @@ h2 {
   position: absolute;
   left: 50%;
   height: 2.7rem;
-  border: 2px solid #ffffff40;
+  border: 2px solid var(--st-border-strong);
   border-radius: 0.35rem;
-  box-shadow: 0 0.5rem 1rem #0005;
+  box-shadow: var(--st-shadow-sm);
   transform: translateX(-50%);
 }
 
@@ -186,7 +189,7 @@ h2 {
   height: 2.5rem;
   display: grid;
   place-items: center;
-  background: #ffffff12;
+  background: var(--st-veil-strong);
   border-radius: 0.5rem;
 }
 
@@ -269,7 +272,7 @@ h2 {
   margin-block: var(--st-space-8);
   padding: clamp(2rem, 6vw, 5rem);
   text-align: center;
-  background: linear-gradient(135deg, #292043, #102f38);
+  background: linear-gradient(135deg, var(--st-panel-violet), var(--st-panel-teal));
   border: 1px solid var(--st-border);
   border-radius: var(--st-radius-md);
 }
