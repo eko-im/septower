@@ -20,11 +20,18 @@ Tokens canônicos ficam em `packages/design-tokens/tokens.css` e são consumidos
 | `--st-paper` | texto principal e superfícies claras |
 | `--st-muted` | texto secundário com contraste AA |
 | `--st-gold` | marca, foco e ação principal |
+| `--st-gold-strong` | variação escura do dourado (peças da ilustração) |
 | `--st-teal` | jogador 1 e ações de confirmação |
 | `--st-violet` | jogador 2 e detalhes secundários |
 | `--st-surface` | cartões e agrupamentos |
 | `--st-border` | bordas de cartões e separadores |
 | `--st-danger` | estados de erro |
+| `--st-border-strong` | borda de botão secundário e peças da ilustração |
+| `--st-gold-soft` | hover da ação principal |
+| `--st-veil`, `--st-veil-strong` | véus translúcidos sobre o fundo (botão secundário, teclas do celular) |
+| `--st-glow-violet`, `--st-glow-teal` | brilhos radiais do fundo da página |
+| `--st-panel-violet`, `--st-panel-teal` | gradiente do painel de chamada final |
+| `--st-shadow`, `--st-shadow-sm` | sombras de cartão e de peça |
 
 Tipografia: `system-ui` com fallback de sistema. Não usar fontes remotas. Títulos usam peso 800; corpo usa peso 400-600. Espaçamento segue a escala `--st-space-1` ... `--st-space-8`. Raios usam `--st-radius-sm`, `--st-radius-md` e `--st-radius-full`.
 
