@@ -178,7 +178,7 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: 
 
   function sessionCookie(s: Grant): string {
     const payload = Buffer.from(JSON.stringify({
-      i: randomBytes(12).toString('base64url'), e: s.email, a: s.admin ? 1 : 0, d: s.hd, x: Math.floor(Date.now() / 1000) + maxAge,
+      i: randomBytes(12).toString('base64url'), e: s.email, a: s.admin ? 1 : 0, d: s.hd, x: Date.now() / 1000 + maxAge,
     })).toString('base64url');
     return `${sessionName}=${payload}.${sign(payload)}; ${cookieAttrs('/', maxAge, secure)}`;
   }
