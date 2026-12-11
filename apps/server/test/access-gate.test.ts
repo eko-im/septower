@@ -1,5 +1,5 @@
 // Chave de acesso do time (#33, LGPD): sem a chave o site publico nao mostra nada.
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,8 +9,12 @@ import { ACCESS_COOKIE, startServer, type SeptowerServer, type ServerOptions } f
 
 const KEY = 'chave-de-teste-123';
 const dist = mkdtempSync(join(tmpdir(), 'septower-gate-'));
+const site = mkdtempSync(join(tmpdir(), 'septower-site-'));
+mkdirSync(join(site, 'site-assets'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Emilson Fernando</title>');
-const opts = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist }, matchSeed: 42, ...extra });
+writeFileSync(join(site, 'index.html'), '<!doctype html><title>septower</title><main>landing pública</main>');
+writeFileSync(join(site, 'site-assets', 'site.css'), 'body{}');
+const opts = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist, site }, matchSeed: 42, ...extra });
 const servers: SeptowerServer[] = [];
 async function boot(extra: Partial<ServerOptions> = {}) {
   const s = await startServer(opts(extra));
@@ -43,9 +47,9 @@ function wsTry(port: number, cookie?: string): Promise<'open' | number> {
 const cookieOf = (r: Res) => String((r.headers['set-cookie'] as string[] | undefined)?.[0] ?? '').split(';')[0]!;
 
 describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
-  it('sem chave: 401 neutro em todas as paginas, sem nomes', async () => {
+  it('sem chave: 401 neutro nas paginas do jogo, sem nomes', async () => {
     const s = await boot({ accessKey: KEY });
-    for (const p of ['/', '/arena/', '/play/', '/play/?room=ABCD', '/arena/index.html', '/nada']) {
+    for (const p of ['/arena/', '/play/', '/play/?room=ABCD', '/arena/index.html', '/nada']) {
       const r = await get(s.port, p);
       expect(r.status, p).toBe(401);
       expect(r.body).not.toMatch(/Emilson|Fernando/);
@@ -55,6 +59,23 @@ describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
     }
     expect((await get(s.port, '/arena/?k=errada')).status).toBe(401);
     expect((await get(s.port, '/arena/', { cookie: `${ACCESS_COOKIE}=errada` })).status).toBe(401);
+  });
+
+  it('landing publica: / e /site-assets/ abrem sem chave, sem cookie e com CSP; o jogo segue fechado', async () => {
+    const s = await boot({ accessKey: KEY });
+    for (const p of ['/', '/index.html', '/site-assets/site.css']) {
+      const r = await get(s.port, p);
+      expect(r.status, p).toBe(200);
+      expect(r.headers['set-cookie'], p).toBeUndefined();
+      expect(String(r.headers['content-security-policy']), p).toMatch(/connect-src 'none'/);
+      expect(r.headers['x-frame-options'], p).toBe('DENY');
+      expect(r.headers['x-robots-tag'], p).toBe('noindex, nofollow');
+    }
+    expect((await get(s.port, '/')).body).not.toMatch(/Emilson|Fernando/);
+    for (const p of ['/site-assets/../arena/', '/site-assets/%2e%2e/arena/index.html', '/index.html/../arena/']) {
+      expect((await get(s.port, p)).status, p).not.toBe(200);
+    }
+    expect(await wsTry(s.port)).toBe(401);
   });
 
   it('?k= certo vira cookie HttpOnly SameSite=Lax e o cookie basta', async () => {

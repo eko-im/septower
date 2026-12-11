@@ -10,10 +10,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/avatars/package.json packages/avatars/
+COPY packages/design-tokens/package.json packages/design-tokens/
 COPY apps/server/package.json apps/server/
 COPY apps/arena/package.json apps/arena/
 COPY apps/controller/package.json apps/controller/
 COPY apps/duel/package.json apps/duel/
+COPY apps/site/package.json apps/site/
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build && npm run build -w @septower/server
@@ -38,6 +40,7 @@ COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/apps/server/dist ./apps/server/dist
 COPY --from=build --chown=node:node /app/apps/arena/dist ./apps/arena/dist
 COPY --from=build --chown=node:node /app/apps/controller/dist ./apps/controller/dist
+COPY --from=build --chown=node:node /app/apps/site/dist ./apps/site/dist
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \

@@ -19,8 +19,8 @@ export interface ServerOptions {
   host?: string;
   /** Base do QR/join (ex. https://sala.exemplo). Sem isso: primeiro IPv4 da LAN. */
   publicUrl?: string;
-  /** Pastas de build do Vite servidas em /arena/ e /play/. */
-  staticDirs: { arena: string; play: string };
+  /** Pastas de build do Vite servidas em `/arena/`, `/play/` e, opcionalmente, na raiz. */
+  staticDirs: { arena: string; play: string; site?: string };
   /** Sala sem nenhum socket por este tempo some. */
   roomIdleMs?: number;
   /** Balde de mensagens por socket: capacidade e recarga por segundo. */
@@ -175,6 +175,14 @@ const MIME: Record<string, string> = {
 
 export const ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
 
+/** Landing sem script/estilo inline, cookies ou chamadas de rede. */
+const SITE_HEADERS = {
+  'cache-control': 'no-cache',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'same-origin',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+};
 export const ACCESS_COOKIE = 'septower_k';
 /** Convite de uma sala so (login Google ligado). */
 export const JOIN_COOKIE = 'septower_j';
@@ -220,7 +228,7 @@ function newRoomCode(taken: (c: string) => boolean): string {
   }
 }
 
-function serveStatic(root: string, rel: string, res: ServerResponse): void {
+function serveStatic(root: string, rel: string, res: ServerResponse, headers: Record<string, string> = {}): void {
   let file = normalize(join(root, rel));
   if (file !== root && !file.startsWith(root + sep)) {
     res.writeHead(404).end();
@@ -233,7 +241,7 @@ function serveStatic(root: string, rel: string, res: ServerResponse): void {
     // Sem isto um EACCES/EISDIR depois do stat vira excecao nao tratada e derruba o servidor.
     stream.on('error', () => { if (res.headersSent) res.destroy(); else res.writeHead(404).end(); });
     stream.once('open', () => {
-      res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'content-length': st.size });
+      res.writeHead(200, { ...headers, 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'content-length': st.size });
       stream.pipe(res);
     });
   } catch {
@@ -289,8 +297,11 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const roomIdleMs = o.roomIdleMs ?? 10 * 60_000;
   const burst = o.rateBurst ?? 60;
   const perSec = o.ratePerSec ?? 40;
-  const dirs = { arena: resolve(o.staticDirs.arena), play: resolve(o.staticDirs.play) };
-
+  const dirs = {
+    arena: resolve(o.staticDirs.arena),
+    play: resolve(o.staticDirs.play),
+    site: o.staticDirs.site ? resolve(o.staticDirs.site) : null,
+  };
   const rooms = new Map<string, Room>();
   /** #77: em encerramento nao nasce sala nova; as em curso terminam. */
   let draining = false;
@@ -419,12 +430,20 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
         adminRoute(req, res, path, google);
         return;
       }
-      if (!allowed(req) && !((path === '/play' || path.startsWith('/play/')) && joinTokensOf(req).length > 0)) {
+      // Raiz e assets da landing são públicos; as rotas do jogo e o WS seguem atrás do gate.
+      const sitePublic = dirs.site !== null && (path === '/' || path === '/index.html' || path === '/site-assets' || path.startsWith('/site-assets/'));
+      if (!sitePublic && !allowed(req) && !((path === '/play' || path.startsWith('/play/')) && joinTokensOf(req).length > 0)) {
         res.writeHead(401, PAGE_HEADERS).end(DENIED_HTML(google ? raw : undefined));
         return;
       }
     }
-    if (path === '/' || path === '/arena') { res.writeHead(302, { location: '/arena/' }).end(); return; }
+    if (path === '/' || path === '/arena') {
+      if (path === '/' && dirs.site) return serveStatic(dirs.site, '/', res, SITE_HEADERS);
+      res.writeHead(302, { location: '/arena/' }).end();
+      return;
+    }
+    if (path === '/index.html' && dirs.site) return serveStatic(dirs.site, '/index.html', res, SITE_HEADERS);
+    if ((path === '/site-assets' || path.startsWith('/site-assets/')) && dirs.site) return serveStatic(dirs.site, path, res, SITE_HEADERS);
     if (path === '/play') { res.writeHead(302, { location: '/play/' + (req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') }).end(); return; }
     if (path.startsWith('/arena/')) return serveStatic(dirs.arena, path.slice('/arena'.length), res);
     if (path.startsWith('/play/')) return serveStatic(dirs.play, path.slice('/play'.length), res);

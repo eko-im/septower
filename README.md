@@ -33,7 +33,7 @@ O [caderno de jogabilidade e elenco](docs/0003-jogabilidade-e-elenco.md) reúne 
 npm install
 npm start          # build das 2 paginas + servidor na porta 8080
 npm run check      # typecheck + anti-theater + testes
-npm run build      # so o build Vite (arena e controle)
+npm run build      # so o build Vite (arena, controle e landing)
 npm run bench      # resumo do tick de servidor com 7 vagas (BENCH_SECONDS=30)
 ```
 
@@ -47,6 +47,7 @@ Um porto so (padrao `8080`, mude com `PORT`):
 
 | Caminho | O que e |
 | --- | --- |
+| `/` | landing publica (sem chave, sem cookie, sem nomes do elenco); tokens em `packages/design-tokens`, regras em `DESIGN.md` |
 | `/arena/` | tela da TV (cria a sala; `?room=ABCD` assiste como espectadora) |
 | `/play/` | controle do celular (`?room=ABCD` ja preenche a sala) |
 | `/ws` | WebSocket do jogo |

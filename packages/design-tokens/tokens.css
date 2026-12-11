@@ -1,0 +1,29 @@
+/* Tokens compartilhados do septower. Sem imports: primeiro paint não depende de rede. */
+:root {
+  color-scheme: dark;
+  --st-ink: #0b1020;
+  --st-paper: #f7f3e8;
+  --st-muted: #c5bdd8;
+  --st-gold: #ffd27a;
+  --st-gold-strong: #e8913a;
+  --st-teal: #62edda;
+  --st-violet: #c58bff;
+  --st-surface: #141a2c;
+  --st-border: #ffffff26;
+  --st-danger: #ff8a80;
+
+  --st-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --st-space-1: 0.25rem;
+  --st-space-2: 0.5rem;
+  --st-space-3: 0.75rem;
+  --st-space-4: 1rem;
+  --st-space-5: 1.5rem;
+  --st-space-6: 2rem;
+  --st-space-7: 3rem;
+  --st-space-8: 4rem;
+
+  --st-radius-sm: 0.5rem;
+  --st-radius-md: 1rem;
+  --st-radius-full: 999px;
+  --st-shadow: 0 1rem 3rem #0005;
+}

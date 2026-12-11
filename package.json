@@ -11,7 +11,7 @@
   "scripts": {
     "start": "npm run build && npm run start -w @septower/server",
     "duel": "npm run start -w @septower/duel",
-    "build": "npm run build -w @septower/arena -w @septower/controller",
+    "build": "npm run build -w @septower/arena -w @septower/controller -w @septower/site",
     "bench": "npm run bench -w @septower/server",
     "playtest": "tsx tools/playtest/run.ts",
     "playtest:sim": "tsx tools/sim-playtest/run.ts",
