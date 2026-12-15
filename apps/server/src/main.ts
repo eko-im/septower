@@ -37,9 +37,9 @@ const server = await startServer({
   ...(seed === undefined ? {} : { matchSeed: Number(seed) }),
   // No Fly todo pedido passa pelo proxy, que poe o IP real em Fly-Client-IP (FLY_APP_NAME so existe la).
   ...(process.env.FLY_APP_NAME ? { clientIpHeader: 'fly-client-ip' } : {}),
-  staticDirs: { arena: `${apps}arena/dist`, play: `${apps}controller/dist` },
+  staticDirs: { arena: `${apps}arena/dist`, play: `${apps}controller/dist`, site: `${apps}site/dist` },
 });
-console.log(`septower: arena ${server.url}/arena/  controle ${server.url}/play/  ws ${server.url.replace('http', 'ws')}/ws`);
+console.log(`septower: site ${server.url}/  arena ${server.url}/arena/  controle ${server.url}/play/  ws ${server.url.replace('http', 'ws')}/ws`);
 if (!process.env.PUBLIC_URL) console.log('PUBLIC_URL ausente: o QR usa o primeiro IPv4 da LAN');
 let stopping = false;
 let forced = false;

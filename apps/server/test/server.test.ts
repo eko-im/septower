@@ -43,8 +43,10 @@ class Client {
 }
 
 const dist = mkdtempSync(join(tmpdir(), 'septower-dist-'));
+const site = mkdtempSync(join(tmpdir(), 'septower-site-'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>ok</title>');
-const base = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist }, matchSeed: 42, ...extra });
+writeFileSync(join(site, 'index.html'), '<!doctype html><title>landing</title>');
+const base = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist, site }, matchSeed: 42, ...extra });
 const servers: SeptowerServer[] = [];
 async function boot(extra: Partial<ServerOptions> = {}) {
   const s = await startServer(base(extra));
@@ -377,14 +379,18 @@ describe('servidor: limites e ciclo de vida', () => {
     expect((await again.next('error')).code).toBe('bad_token');
   });
 
-  it('HTTP: /arena/ e /play/ servem o build; path traversal nao sai da pasta', async () => {
+  it('HTTP: /, /arena/ e /play/ servem o build; path traversal nao sai da pasta', async () => {
     const s = await boot();
+    expect((await httpGet(s.port, '/')).body).toContain('<title>landing</title>');
     expect((await httpGet(s.port, '/arena/')).body).toContain('<title>ok</title>');
     expect((await httpGet(s.port, '/play/')).status).toBe(200);
-    expect((await httpGet(s.port, '/')).status).toBe(302);
+    expect((await httpGet(s.port, '/site-assets/%2e%2e/%2e%2e/package.json')).status).toBe(404);
     expect((await httpGet(s.port, '/arena/%2e%2e/%2e%2e/package.json')).status).toBe(404);
     expect((await httpGet(s.port, '/arena/..%2f..%2fpackage.json')).status).toBe(404);
     expect((await httpGet(s.port, '/outra')).status).toBe(404);
+    // Sem a pasta da landing, a raiz segue redirecionando para a arena (dev antigo).
+    const old = await boot({ staticDirs: { arena: dist, play: dist } });
+    expect((await httpGet(old.port, '/')).status).toBe(302);
   });
 
   it('HTTP: /healthz responde 200 ok (checagem do host em producao)', async () => {
