@@ -23,6 +23,16 @@
   --st-panel-teal: #102f38;
   --st-shadow-sm: 0 0.5rem 1rem #0005;
 
+  /* Céu, relevo e faces das peças da arena ilustrada. */
+  --st-night: #191942;
+  --st-ridge: #39336e;
+  --st-horizon: #7562c8;
+  --st-moon: #c4baff;
+  --st-amethyst: #9250ed;
+  --st-jade: #14bcb3;
+  --st-coral: #ff625f;
+  --st-amber: #ffae24;
+
   --st-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --st-space-1: 0.25rem;
   --st-space-2: 0.5rem;

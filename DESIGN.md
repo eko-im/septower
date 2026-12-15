@@ -32,6 +32,8 @@ Tokens canônicos ficam em `packages/design-tokens/tokens.css` e são consumidos
 | `--st-glow-violet`, `--st-glow-teal` | brilhos radiais do fundo da página |
 | `--st-panel-violet`, `--st-panel-teal` | gradiente do painel de chamada final |
 | `--st-shadow`, `--st-shadow-sm` | sombras de cartão e de peça |
+| `--st-night`, `--st-ridge`, `--st-horizon`, `--st-moon` | planos da paisagem noturna da landing, do primeiro plano à lua |
+| `--st-amethyst`, `--st-jade`, `--st-coral`, `--st-amber` | faces das peças em SVG; luz e sombra resultam da sobreposição de `--st-paper` e `--st-ink` |
 
 Tipografia: `system-ui` com fallback de sistema. Não usar fontes remotas. Títulos usam peso 800; corpo usa peso 400-600. Espaçamento segue a escala `--st-space-1` ... `--st-space-8`. Raios usam `--st-radius-sm`, `--st-radius-md` e `--st-radius-full`.
 
