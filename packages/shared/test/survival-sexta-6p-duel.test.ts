@@ -8,7 +8,7 @@ import { Match, initPhysics, matchRules } from '../src/index.js';
 beforeAll(async () => { await initPhysics(); });
 
 function match(seats: number): Match {
-  return new Match({ seed: 7, seats: Array.from({ length: seats }, () => ({ character: null })), mode: 'SURVIVAL', difficulty: 'FRIDAY_18H', episode: 3, theme: 'vek' });
+  return new Match({ seed: 7, seats: Array.from({ length: seats }, () => ({ character: null })), mode: 'SURVIVAL', difficulty: 'FRIDAY_18H', episode: 3, theme: 'datacenter' });
 }
 
 describe('SURVIVAL Sexta 18h com 6 vagas: duelo final (R28)', () => {

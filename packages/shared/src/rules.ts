@@ -1,7 +1,7 @@
 /** SSOT de temas, dificuldades, episodios e modos. */
 import type { CharacterId, Modifiers } from './roster.js';
 
-export type ThemeId = 'arcane' | 'vek';
+export type ThemeId = 'arcane' | 'datacenter';
 export type DifficultyId = 'INTERN' | 'PLENO' | 'STAFF' | 'FRIDAY_18H';
 export type ModeId = 'RACE' | 'SURVIVAL' | 'PUZZLE';
 export type EpisodeId = 1 | 2 | 3 | 4;
@@ -27,17 +27,17 @@ export interface Difficulty {
   survivalMagic?: Readonly<Partial<Pick<ModeRules, 'startCharges' | 'chargePerLand' | 'magicCooldownSeconds'>>>;
   /** Vidas da SURVIVAL e da PUZZLE nesta dificuldade, por cima de MODES[mode].lives. */
   modeLives?: Readonly<Partial<Record<'SURVIVAL' | 'PUZZLE', number>>>;
-  /** Blocos perdidos que o Quality Gate do Aurelio perdoa na PUZZLE desta dificuldade, por cima de SUPREME.aurelio. */
+  /** Blocos perdidos que o Quality Gate do Ciro perdoa na PUZZLE desta dificuldade, por cima de SUPREME.ciro. */
   puzzleQualityGateBlocks?: number;
-  /** Blocos perdidos que o Quality Gate do Aurelio perdoa na SURVIVAL desta dificuldade, por cima de SUPREME.aurelio. */
+  /** Blocos perdidos que o Quality Gate do Ciro perdoa na SURVIVAL desta dificuldade, por cima de SUPREME.ciro. */
   survivalQualityGateBlocks?: number;
-  /** Segundos da viga (light do Nelcael) na PUZZLE desta dificuldade, por cima de SUPREME.nelcael. */
+  /** Segundos da viga (light do Otto) na PUZZLE desta dificuldade, por cima de SUPREME.otto. */
   puzzleBridgeSeconds?: number;
-  /** false = a light do Emilson (corrige o bloco mais torto) nao faz nada na PUZZLE desta dificuldade. */
+  /** false = a light do Tavio (corrige o bloco mais torto) nao faz nada na PUZZLE desta dificuldade. */
   puzzleSwarmFix?: boolean;
-  /** false = a light do Emilson nao faz nada na SURVIVAL desta dificuldade. */
+  /** false = a light do Tavio nao faz nada na SURVIVAL desta dificuldade. */
   survivalSwarmFix?: boolean;
-  /** Segundos da viga (light do Nelcael) na SURVIVAL desta dificuldade, por cima de SUPREME.nelcael. */
+  /** Segundos da viga (light do Otto) na SURVIVAL desta dificuldade, por cima de SUPREME.otto. */
   survivalBridgeSeconds?: number;
   /** Vidas da SURVIVAL desta dificuldade com 6 vagas, por cima de modeLives e MODES.SURVIVAL.lives. */
   survivalLives6p?: number;
@@ -53,20 +53,20 @@ export interface Difficulty {
   seriesEpisodes?: number;
 }
 
-// R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Aurelio 1,65x (INTERN),
+// R19 (#33): na PUZZLE (2-3 vidas) os 3 blocos perdoados do Quality Gate valiam vida extra: Ciro 1,65x (INTERN),
 // 1,90x (PLENO) e 1,97x (STAFF) a media (1920 partidas, 7 bots do servidor). Sem o gate 0,74x; com 1 bloco 1,14x
 // (PLENO, 960 partidas). Ver reports/septower-r19-puzzle-roster.md.
 const PUZZLE_GATE = 1;
 
-// R20b (#33): na PUZZLE 3D o Nelcael vencia 0,09x (STAFF) e 0,04x (Sexta 18h) a media (1920 partidas). Causa: a viga.
+// R20b (#33): na PUZZLE 3D o Otto vencia 0,09x (STAFF) e 0,04x (Sexta 18h) a media (1920 partidas). Causa: a viga.
 // Sem lancar magia 0,80x/0,56x; so sem a viga 0,94x (STAFF, 120 partidas); sem CORS 0,10x (nao e a causa).
-// shortcut: viga de 0 s = some no tick seguinte; trocar por outra light se o jogo pedir. Ver reports/septower-r20b-puzzle-nelcael.md.
+// shortcut: viga de 0 s = some no tick seguinte; trocar por outra light se o jogo pedir. Ver reports/septower-r20b-puzzle-otto.md.
 const PUZZLE_BRIDGE_3D = 0;
 
-// R21 (#33): na PUZZLE Sexta 18h o Emilson vencia 0,09x a media (1920 partidas). Causa: a light, que leva o bloco
+// R21 (#33): na PUZZLE Sexta 18h o Tavio vencia 0,09x a media (1920 partidas). Causa: a light, que leva o bloco
 // mais torto para z=0 e o endireita dentro da torre 3D. Sem magia 0,63x (480 partidas); sem o rate limit 429 e sem a
 // dark: iguais a main partida a partida. Sem a light: 0,76x, pior |ln| da Sexta 2,42 -> 1,95. No STAFF tambem tirava
-// o Emilson de 0,14x (0,70x), mas o Pablo caia de 0,19x para 0,12x (pior |ln| 1,97 -> 2,09): fica de fora.
+// o Tavio de 0,14x (0,70x), mas o Ivo caia de 0,19x para 0,12x (pior |ln| 1,97 -> 2,09): fica de fora.
 // Ver reports/septower-r21-puzzle-roster.md.
 // shortcut: light desligada na PUZZLE Sexta; trocar por um conserto que respeite o z se o jogo pedir.
 const PUZZLE_SWARM_FIX_SEXTA = false;
@@ -86,26 +86,26 @@ const SURVIVAL_MAGIC_SEXTA = { chargePerLand: 1.5 } as const;
 // Ver reports/septower-r26-survival-sexta-7p.md.
 const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
 
-// R30 (#33): na SURVIVAL Sexta com 6 vagas o Pablo vencia 0,17x a media (1920 partidas, 6 bots do servidor). Causa: o
+// R30 (#33): na SURVIVAL Sexta com 6 vagas o Ivo vencia 0,17x a media (1920 partidas, 6 bots do servidor). Causa: o
 // tremor de 2 s do encaixe torto. Sem o tremor 0,74x (480); sem magia 0,12x; sem o snap inteiro 0,37x.
 // Ver reports/septower-r30-survival-sexta-6p-spread.md.
 // shortcut: tremor desligado so na SURVIVAL Sexta 6p; trocar por um encaixe 3D mais justo se o jogo pedir.
-// R31 (#33): ali o Fernando vencia 0,19x (1920). Causa: o pulo de meio bloco ao levar magia (layoutShift).
+// R31 (#33): ali o Zeno vencia 0,19x (1920). Causa: o pulo de meio bloco ao levar magia (layoutShift).
 // Sem o pulo 1,02x (480); sem toque rapido 0,23x; sem light 0,20x; sem magia 0,03x.
-// Ver reports/septower-r31-survival-sexta-6p-fernando.md.
+// Ver reports/septower-r31-survival-sexta-6p-zeno.md.
 // shortcut: pulo desligado so na SURVIVAL Sexta 6p; rever se a magia dark mudar.
-// R32 (#33): sem tremor o Pablo ainda vencia 0,44x ali (1920). Nao sobra deficiencia: sem snap 0,53x, sem magia 0,38x
+// R32 (#33): sem tremor o Ivo ainda vencia 0,44x ali (1920). Nao sobra deficiencia: sem snap 0,53x, sem magia 0,38x
 // (480). Folga do encaixe 0,05 -> 0,1 m: 0,60x (480); atrito 1,8x deu 0,28x. Ver reports/septower-r32-survival-sexta-6p-spread.md.
 // shortcut: folga maior so na SURVIVAL Sexta 6p; rever junto com o tremor.
-// R34 (#33, PR #135): ali o Rafael vencia 1,83x e a Rose 1,63x a media (1920 partidas, 6 bots). Causa: a dark do
-// Rafael (laco que move a peca do rival) e a light da Rose (escudo proprio) em torre 3D com 6 vagas. Sem as duas:
-// Rafael 0,97x, Rose 1,43x, pior |ln| 0,682 -> 0,557 (Pablo 0,51 -> 0,57); outros modos/vagas 0/80 partidas diferentes.
-// Ablacao da Rose (480): sem escudo 1,33x, sem dark 1,51x. shortcut: laco e escudo sem efeito so na SURVIVAL Sexta 6p.
+// R34 (#33, PR #135): ali o Jonas vencia 1,83x e a Yara 1,63x a media (1920 partidas, 6 bots). Causa: a dark do
+// Jonas (laco que move a peca do rival) e a light da Yara (escudo proprio) em torre 3D com 6 vagas. Sem as duas:
+// Jonas 0,97x, Yara 1,43x, pior |ln| 0,682 -> 0,557 (Ivo 0,51 -> 0,57); outros modos/vagas 0/80 partidas diferentes.
+// Ablacao da Yara (480): sem escudo 1,33x, sem dark 1,51x. shortcut: laco e escudo sem efeito so na SURVIVAL Sexta 6p.
 const SURVIVAL_6P_SEXTA_MODS = {
-  pablo: { gridSnap: { tolerance: 0.1, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
-  fernando: { layoutShift: 0 },
-  rafael: { rivalLasso: false },
-  rose: { selfShield: false },
+  ivo: { gridSnap: { tolerance: 0.1, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
+  zeno: { layoutShift: 0 },
+  jonas: { rivalLasso: false },
+  yara: { selfShield: false },
 } as const;
 
 // R35 (#100, #79): na SURVIVAL e na PUZZLE a curva estava invertida para o novato (sim-playtest 3 vagas, 24 seeds,
@@ -115,9 +115,9 @@ const SURVIVAL_6P_SEXTA_MODS = {
 // mesmas seeds (--seed-base=1: 16,5 / 14,6 / 14,0 / 10,5 s e 15,9 / 13,4 / 12,6 / 10,3 s). SURVIVAL 5/4/2/1 nao ordena:
 // PLENO 13,4 s, STAFF 13,3 s. Com 7 vagas a INTERN fica com 5 vidas: 6 davam perda de 26,3% com 7 bots (portao 25%,
 // survival-magic.test.ts), 5 dao 22,3%. Ver reports/septower-100-79-balance.md. Ordem guardada em difficulty-order.test.ts.
-// R36 (#100): com 1 vida na Sexta o Quality Gate do Aurelio (3 blocos perdoados) valia 3 vidas: Aurelio 1,98x na
+// R36 (#100): com 1 vida na Sexta o Quality Gate do Ciro (3 blocos perdoados) valia 3 vidas: Ciro 1,98x na
 // SURVIVAL Sexta 6p (120 partidas, 6 bots); com 1 bloco 1,21x. A Sexta perdoa 1 bloco nos dois modos, como as outras.
-// Mesmo assim a Sexta 6p com 1 vida dava pior |ln| 0,96 (Emilson 0,38x, 480 partidas) contra 0,51 da main (3 vidas):
+// Mesmo assim a Sexta 6p com 1 vida dava pior |ln| 0,96 (Tavio 0,38x, 480 partidas) contra 0,51 da main (3 vidas):
 // com 6 vagas a Sexta tem 2 vidas e o STAFF 3 (o valor da main), ordem 6/5/3/2. Sessao Sexta 3-5 vagas: quando sobram
 // 2 torres cada uma fica com pelo menos 2 vidas (duelLives); 3 vidas empatavam Sexta e STAFF com 3 vagas.
 // Sexta 7p volta a 1 vida (STAFF 2 > Sexta 1: 14,6 contra 9,9 s, 21/24 seeds; sessao 57-157 s, 0/24 acima de 180 s).
@@ -130,9 +130,9 @@ const SURVIVAL_6P_SEXTA_MODS = {
 // (main 2,4). Ver reports/septower-race-r6.md. Ordem e portao guardados em race-order.test.ts.
 // R38 (#79, #100, #33): a queda da RACE virou campo da dificuldade (raceFallSpeedMul, lido por sim.ts so na RACE), sem
 // excecao por personagem no card. Magia da RACE INTERN 4/8 por pouso (3 e 3,5 dao 1,88 magias por jogador em
-// race-magic.test, 4 da 2,19). Com 4 o Aurelio ficava em 0,47 / 0,60 / 0,39 / 0,31 / 0,40x a media (winrate.test,
-// 240 partidas, bases 5000-9000) e o Fernando, que pula ao levar magia, em 0,40x na base do teste. So na RACE INTERN:
-// Aurelio sem o +0,25 s na chegada e Fernando sem o pulo: 0,99 / 0,89 / 0,88 / 0,89x e 0,75 / 0,67 / 0,90 / 0,44x
+// race-magic.test, 4 da 2,19). Com 4 o Ciro ficava em 0,47 / 0,60 / 0,39 / 0,31 / 0,40x a media (winrate.test,
+// 240 partidas, bases 5000-9000) e o Zeno, que pula ao levar magia, em 0,40x na base do teste. So na RACE INTERN:
+// Ciro sem o +0,25 s na chegada e Zeno sem o pulo: 0,99 / 0,89 / 0,88 / 0,89x e 0,75 / 0,67 / 0,90 / 0,44x
 // (bases 5000-8000). Sim-playtest com os valores deste commit: perda novato 11,6 / 22,6 / 32,8 / 42,3% (b1 13,1 / 21,5 /
 // 33,1 / 40,7%), pares >= 16/24 seeds; #79 97/108 e 95/108. Ver reports/septower-race-r6.md.
 const RACE_GOAL_INTERN = 7;
@@ -140,7 +140,7 @@ const RACE_GOAL_PLENO = 9;
 const RACE_FALL_STAFF = 1.6;
 const RACE_FALL_SEXTA = 1.56;
 const RACE_MAGIC_INTERN = { startCharges: 1, chargePerLand: 4, magicCooldownSeconds: 1 } as const;
-const RACE_INTERN_MODS = { aurelio: { finishHoldExtraSeconds: 0 }, fernando: { layoutShift: 0 } } as const;
+const RACE_INTERN_MODS = { ciro: { finishHoldExtraSeconds: 0 }, zeno: { layoutShift: 0 } } as const;
 // #100: com 4 episodios a serie RACE INTERN (partidas + 3 intervalos de 8 s) dava 54-60 s com 7 vagas (sim-playtest,
 // 24 seeds em 2 bases). 5: 68-107 s em toda celula INTERN, nenhum episodio cortado no teto de 180 s; 6 ja cortava.
 // A partida nao muda (mesmas seeds nos ep. 1-4); so entra o ep. 5. Ver reports/septower-100-sessions.md.
@@ -158,23 +158,23 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, Difficulty>> = {
   // 9 m: 3 de 3 sessoes na faixa (144-168 s), perda 47,7% -> 38,6% (reports/septower-r7-pacing.md).
   // R14 (#33): com a recarga de 3 s (R13) a sessao RACE STAFF 3p s2 (ep. 1-4) dava 203 s. 8 m: 6/6 na faixa (109-141 s),
   // 8 seeds novas: 0/24 fora (9 m: 3/24), magia 2,10-2,42/jogador, perda 17,8% -> 15,5% (reports/septower-r14-race-tuning.md).
-  // R18 (#33): Nelcael 1,61x na RACE STAFF (1920 partidas). Causa: a MEGA6 a cada 12 pecas soma altura rapido
+  // R18 (#33): Otto 1,61x na RACE STAFF (1920 partidas). Causa: a MEGA6 a cada 12 pecas soma altura rapido
   // na meta de 8 m; sem ela 0,95x. Aqui a MEGA6 dele vem a cada 18 pecas (0,98x): ver reports/septower-r18-3d-roster.md.
   STAFF: {
     id: 'STAFF', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.1, windMul: 1.5, raceMagic: RACE_MAGIC_STAFF, raceGoalHeight: 8, modeLives: { SURVIVAL: 2 }, survivalLives6p: 3,
-    raceFallSpeedMul: RACE_FALL_STAFF, raceCharacterMods: { nelcael: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
+    raceFallSpeedMul: RACE_FALL_STAFF, raceCharacterMods: { otto: { megaPieceEvery: 18 } }, puzzleQualityGateBlocks: PUZZLE_GATE, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D,
   },
   // R13 (#33): com 12 m as torres da Sexta subiam a 9-11 m e desabavam (sim, 3/5/7p, ep. 1-4, seeds 1-6): perda 28,8%,
   // 1/72 no teto de 180 s. 10 m: 72/72 fecham, perda 21,8%, magia 2,14/jogador. 9 m dava magia 1,89 (< 2).
-  // R17 (#33): Rose 0,42x na RACE Sexta (1920 partidas). Causa: hard drop 30% mais lento; sem ele 1,39x.
-  // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-rose-race-sexta.md.
+  // R17 (#33): Yara 0,42x na RACE Sexta (1920 partidas). Causa: hard drop 30% mais lento; sem ele 1,39x.
+  // Aqui o hard drop fica 15% mais lento: ver reports/septower-r17-yara-race-sexta.md.
   FRIDAY_18H: {
     id: 'FRIDAY_18H', lockZ: false, rotationAxes: ['x', 'y', 'z'], fallSpeedMul: 1.3, windMul: 1.25, raceMagic: RACE_MAGIC_3D, raceGoalHeight: 10, modeLives: { SURVIVAL: 1, PUZZLE: 1 },
-    raceFallSpeedMul: RACE_FALL_SEXTA, raceCharacterMods: { rose: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
+    raceFallSpeedMul: RACE_FALL_SEXTA, raceCharacterMods: { yara: { hardDropMul: 0.85 } }, puzzleBridgeSeconds: PUZZLE_BRIDGE_3D, puzzleSwarmFix: PUZZLE_SWARM_FIX_SEXTA,
     puzzleQualityGateBlocks: PUZZLE_GATE, survivalQualityGateBlocks: PUZZLE_GATE, duelLives: { SURVIVAL: 2, PUZZLE: 2 },
-    // R22 (#33): na SURVIVAL Sexta o Emilson vencia 0,09x e o Nelcael 0,02x a media (1920 partidas). Causa: a light
-    // do Emilson e a viga do Nelcael, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,
-    // pior |ln| 3,70 -> 2,09 (1920). Ver reports/septower-r22-survival-emilson.md.
+    // R22 (#33): na SURVIVAL Sexta o Tavio vencia 0,09x e o Otto 0,02x a media (1920 partidas). Causa: a light
+    // do Tavio e a viga do Otto, como na PUZZLE 3D. Sem elas 0,72x / 0,73x (480); com as duas: 0,67x / 0,62x,
+    // pior |ln| 3,70 -> 2,09 (1920). Ver reports/septower-r22-survival-tavio.md.
     // shortcut: light e viga sem efeito na SURVIVAL Sexta; trocar por versoes que respeitem a torre 3D se o jogo pedir.
     survivalSwarmFix: false, survivalBridgeSeconds: 0, survivalMagic: SURVIVAL_MAGIC_SEXTA,
     // R25 (#33): na SURVIVAL Sexta com 7 vagas a sessao (ep. 1-4) passava de 180 s em 12 de 44 seeds (ate 232 s);
@@ -196,10 +196,10 @@ export interface Episode {
 }
 
 export const EPISODES: Readonly<Record<EpisodeId, Episode>> = {
-  1: { id: 1, names: { arcane: 'Vale dos Ventos', vek: 'Automacao Raiz Vector' }, windForcePerCell: 1.5, frictionMul: 1 },
-  2: { id: 2, names: { arcane: 'Caldeira Vulcanica', vek: 'Guerra a Planilha Paralela' }, windForcePerCell: 0, frictionMul: 1 },
-  3: { id: 3, names: { arcane: 'Cidadela Glacial', vek: 'Caos Operacional (Piso Molhado)' }, windForcePerCell: 0, frictionMul: 0.2 },
-  4: { id: 4, names: { arcane: 'Vortice Astral', vek: 'Tempestade de Webhooks' }, windForcePerCell: 0.5, frictionMul: 1 },
+  1: { id: 1, names: { arcane: 'Vale dos Ventos', datacenter: 'Automacao Raiz' }, windForcePerCell: 1.5, frictionMul: 1 },
+  2: { id: 2, names: { arcane: 'Caldeira Vulcanica', datacenter: 'Guerra a Planilha Paralela' }, windForcePerCell: 0, frictionMul: 1 },
+  3: { id: 3, names: { arcane: 'Cidadela Glacial', datacenter: 'Caos Operacional (Piso Molhado)' }, windForcePerCell: 0, frictionMul: 0.2 },
+  4: { id: 4, names: { arcane: 'Vortice Astral', datacenter: 'Tempestade de Webhooks' }, windForcePerCell: 0.5, frictionMul: 1 },
 };
 
 /** #100: episodios da serie do lobby quando a dificuldade nao troca (os 4 mapas, uma vez cada). */

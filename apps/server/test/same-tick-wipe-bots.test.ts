@@ -22,7 +22,7 @@ describe('R36: 7 bots, ultimas de pe saem juntas', () => {
   it.each(CASES)('%s %s seed %i: acaba no tick da saida, vence a mais alta das ultimas', async (mode, difficulty, seed) => {
     await initPhysics();
     const cast = castOf(seed);
-    const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode, difficulty, episode: 1, theme: 'vek' });
+    const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode, difficulty, episode: 1, theme: 'datacenter' });
     const bots: Bot[] = cast.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(seed * 31 + i) }));
     let before: number[] = [];
     let alive = m.seats.map((s) => s.index);

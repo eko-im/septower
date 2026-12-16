@@ -38,7 +38,7 @@ function measuredFootprint(): P2[] {
   let piece = 0;
   // RACE: vidas infinitas, a peca perdida nao encerra. 3 sementes, 90 s cada (ou ate a vaga terminar).
   for (const seed of [7, 8, 9]) {
-    const m = new Match({ seed, seats: [{ character: null }], mode: 'RACE', difficulty: WORST_DIFFICULTY.id, episode: WORST_EPISODE.id, theme: 'vek' });
+    const m = new Match({ seed, seats: [{ character: null }], mode: 'RACE', difficulty: WORST_DIFFICULTY.id, episode: WORST_EPISODE.id, theme: 'datacenter' });
     const s = m.seats[0]!;
     let moves = 0, seen = 0;
     const still = new Map<number, number>();

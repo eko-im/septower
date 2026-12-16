@@ -98,9 +98,9 @@ describe('fila de input (A1-A3)', () => {
   });
 });
 
-describe('B2: Frederico, hard drop na ADR espera e solta no fim da trava', () => {
+describe('B2: Hugo, hard drop na ADR espera e solta no fim da trava', () => {
   it('hard pedido durante a trava vira hard drop quando a trava acaba', () => {
-    const m = make('frederico');
+    const m = make('hugo');
     const s = m.seats[0]!;
     const every = s.mods.hardDropLock!.every;
     while (s.piecesSpawned < every) { m.push(0, { t: 'hard' }); m.step(); }

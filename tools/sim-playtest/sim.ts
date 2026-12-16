@@ -177,7 +177,7 @@ export class Tv {
     this.flying.clear();
     this.seen.clear();
   }
-  /** Peca ativa: o id mais novo que ainda nao pousou. shortcut: a ponte do Nelcael conta como peca uma vez; trocar por id da ativa no protocolo se pesar. */
+  /** Peca ativa: o id mais novo que ainda nao pousou. shortcut: a ponte do Otto conta como peca uma vez; trocar por id da ativa no protocolo se pesar. */
   active(seat: number): BodySnapshot | null {
     const id = this.flying.get(seat)?.at(-1);
     return id === undefined ? null : (this.snap?.seats[seat]?.bodies.find((b) => b.id === id) ?? null);
@@ -304,7 +304,7 @@ export class Person {
     this.casting = false;
     const s = this.self;
     if (this.stop || !s || s.magic.charge < 1) return;
-    const darkOnly = s.character === 'suleiman';
+    const darkOnly = s.character === 'dorval';
     if ((darkOnly || this.rng.next() < this.p.darkShare) && s.targets.length > 0) {
       // O toque pode esperar na fila do polegar; o alvo sai do `self` mais novo, como o celular,
       // que so mostra alvos validos. Sem alvo valido na hora: a pessoa nao lanca.
@@ -383,8 +383,8 @@ export class Person {
         const dz = targetZ === null ? 0 : Math.round((targetZ - a.pos.z) / PHYSICS.gridStep);
         if (dx === 0 && dz === 0) break;
         await this.tap({ t: 'move', dx: Math.sign(dx), dz: Math.sign(dz) });
-        // R12 (#33): a espera do polegar pode durar ate 250 ms; uma magia (deficit do Fernando, laco
-        // do Rafael) pode teleportar a peca nela. Base do passo = a peca como estava no envio.
+        // R12 (#33): a espera do polegar pode durar ate 250 ms; uma magia (deficit do Zeno, laco
+        // do Jonas) pode teleportar a peca nela. Base do passo = a peca como estava no envio.
         const b = this.tv.active(s.index);
         if (b && b.id === active.id) this.onMove(s.index, b.id, b.pos.x, b.pos.z);
         await this.sleep(30); // espera a TV mostrar o passo

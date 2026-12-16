@@ -12,7 +12,7 @@ O modo de **salas** abaixo continua disponível via `npm start`: cada sala mostr
 
 ## Folha de personagens, sem abrir o jogo
 
-[Abrir a folha de arte (PNG)](docs/arte/elenco.png) · [índice por personagem](docs/arte/elenco.txt) · [figurinos de Lauma](docs/arte/lauma/README.md). A folha acompanha as opções jogáveis da arena; os dois estudos de convidados aparecem à parte e não ocupam vagas.
+[Abrir a folha de arte (PNG)](docs/arte/elenco.png) · [índice por personagem](docs/arte/elenco.txt). A folha acompanha as opções jogáveis da arena; os dois estudos de convidados aparecem à parte e não ocupam vagas.
 
 Com Node 22.2 ou superior, as dependências instaladas (`npm ci`) e `rsvg-convert` (librsvg) no `PATH`, rode `node --import tsx scripts/folha-elenco.mjs dist/elenco` apontando para um diretório **novo**. O comando grava um PNG e um índice de nomes e acessórios. A primeira seção combina as malhas 3D projetadas em CPU com os retratos do controle de salas; a última reúne estudos fictícios sem vaga jogável. Não requer servidor, navegador, rede ou GPU.
 

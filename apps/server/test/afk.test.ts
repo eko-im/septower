@@ -17,7 +17,7 @@ function play(mode: ModeId, seed: number, touch: boolean, bots = 1, goal?: numbe
   room.addArena(arena);
   const phone = peer();
   expect(typeof room.join(phone, 'gente', 'T'.repeat(24))).toBe('object');
-  expect(room.handle(phone, { t: 'pick', character: 'rogerio' })).toBeNull();
+  expect(room.handle(phone, { t: 'pick', character: 'dimas' })).toBeNull();
   expect(room.handle(phone, { t: 'ready', on: true })).toBeNull();
   room.config = { ...room.config, mode, difficulty: 'INTERN', episode: 1, bots };
   expect(room.handle(arena, { t: 'start' })).toBeNull();

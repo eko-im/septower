@@ -8,7 +8,7 @@ beforeAll(async () => { await initPhysics(); });
 
 describe('#82 corpo no ar fora da torre', () => {
   it('nao conta em towerHeight, e a peca nova nasce acima dele', () => {
-    const m = new Match({ seed: 42, seats: [{ character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek' });
+    const m = new Match({ seed: 42, seats: [{ character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter' });
     const s = m.seats[0]!;
     while (s.landed.length < 3) m.step();
     const tower = m.towerHeight(s);

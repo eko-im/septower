@@ -168,7 +168,7 @@ describe('snapshot -> instancias', () => {
 
   it('corpo com stress (stress:<id>) fica vermelho', () => {
     const { b } = fill(FIXTURE);
-    const id = 9; // fixture: Aurelio (vaga 4) marca o corpo 9
+    const id = 9; // fixture: Ciro (vaga 4) marca o corpo 9
     expect(collectStress(FIXTURE, new Set()).has(id)).toBe(true);
     const seen = [0, 0, 0];
     for (const seat of FIXTURE.seats) for (const body of seat.bodies) {
@@ -237,21 +237,21 @@ describe('efeitos', () => {
   it('a fixture usa tinta: json-terminal cinza, low-contrast apagado, jelly verde', () => {
     const t = collectTints(FIXTURE, []);
     expect(t[1]).toBe('dim');
-    expect(t[3]).toBe('jelly'); // samuel: json-terminal e jelly; o ultimo vence
+    expect(t[3]).toBe('jelly'); // bento: json-terminal e jelly; o ultimo vence
   });
 });
 
 describe('eventos -> resposta (espiao no lugar do renderer)', () => {
   it('um quadro lento ou uma perda não consome o nome do lançador antes de o alvo vê-lo', () => {
     const hud = new HudFeedback();
-    hud.push(2, 'hit', 'nelcael', 1600);
+    hud.push(2, 'hit', 'otto', 1600);
     hud.push(2, 'lost', null, 600);
     expect(hud.paint(1, 2500)).toBeUndefined();
-    expect(hud.paint(2, 2500)).toMatchObject({ magic: { kind: 'hit', by: 'nelcael' }, loss: { duration: 600 } });
+    expect(hud.paint(2, 2500)).toMatchObject({ magic: { kind: 'hit', by: 'otto' }, loss: { duration: 600 } });
     expect(hud.paint(2, 3100)?.loss).toBeUndefined();
-    expect(hud.paint(2, 4099)?.magic?.by).toBe('nelcael');
+    expect(hud.paint(2, 4099)?.magic?.by).toBe('otto');
     expect(hud.paint(2, 4100)).toBeUndefined();
-    hud.push(2, 'blocked', 'fernando', 1600);
+    hud.push(2, 'blocked', 'zeno', 1600);
     hud.clear();
     expect(hud.paint(2, 4101)).toBeUndefined();
   });
@@ -273,10 +273,10 @@ describe('eventos -> resposta (espiao no lugar do renderer)', () => {
     expect(calls).toEqual([
       'sound:land', 'burst:0:true',
       'sound:charge',
-      'sound:cast', 'beam:1->3:pablo',
-      'sound:hit', 'flash:3:hit:pablo',
-      'sound:cast', 'beam:4->4:aurelio',
-      'sound:blocked', 'flash:5:blocked:frederico',
+      'sound:cast', 'beam:1->3:ivo',
+      'sound:hit', 'flash:3:hit:ivo',
+      'sound:cast', 'beam:4->4:ciro',
+      'sound:blocked', 'flash:5:blocked:hugo',
       'sound:lost', 'flash:6:lost:null',
     ]);
   });
@@ -299,8 +299,8 @@ describe('cena de medida', () => {
       expect(s.effects).toEqual(FIXTURE.seats[i]!.effects);
       expect(s.magic).toEqual(FIXTURE.seats[i]!.magic);
     }
-    // Fixture + os 2 supremos light de cueEvents (lauma, samuel), na vaga certa.
+    // Fixture + os 2 supremos light de cueEvents (brisa, bento), na vaga certa.
     expect(snap.events).toEqual([...FIXTURE.events, ...cueEvents(FIXTURE)]);
-    expect(cueEvents(FIXTURE).map((e) => `${e.character}@${e.from}`)).toEqual(['lauma@0', 'samuel@3']);
+    expect(cueEvents(FIXTURE).map((e) => `${e.character}@${e.from}`)).toEqual(['brisa@0', 'bento@3']);
   });
 });

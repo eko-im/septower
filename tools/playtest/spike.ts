@@ -15,7 +15,7 @@ export interface SpikeProbe {
   slow: SlowTick[];
 }
 
-const CAST: CharacterId[] = ['samuel', 'rogerio', 'nelcael', 'suleiman', 'lauma', 'fernando', 'aurelio'];
+const CAST: CharacterId[] = ['bento', 'dimas', 'otto', 'dorval', 'brisa', 'zeno', 'ciro'];
 
 export async function probeSpike(label: string, difficulty: DifficultyId, theme: ThemeId, seconds: number, thresholdMs = 10): Promise<SpikeProbe> {
   const gcs: { start: number; end: number }[] = [];

@@ -8,7 +8,7 @@ import { CAST_B, FIXTURE, recast } from '../src/demo.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const shots = fileURLToPath(new URL('../scripts/shots.mjs', import.meta.url));
-const SCENES = ['lobby', 'match-7', 'magic-hit', 'results', 'match-7-vek'];
+const SCENES = ['lobby', 'match-7', 'magic-hit', 'results', 'match-7-datacenter'];
 
 /** Passos do job arena-shots no ci.yml (do cabecalho do job ate o proximo job ou o fim). */
 function arenaJob(): string {
@@ -50,12 +50,12 @@ describe('pixel-diff da arena sem teatro', () => {
     expect(src).toMatch(/!hd\.start\?\.inView/);
   });
 
-  it('match-7 e match-7-vek (?cast=b) juntas sentam os 12 bonecos, Suleiman, Emilson, Rafael e Rose inclusive', () => {
-    expect(readFileSync(shots, 'utf8')).toMatch(/scene\('match-7-vek', '[^']*cast=b/);
+  it('match-7 e match-7-datacenter (?cast=b) juntas sentam os 12 bonecos, Dorval, Tavio, Jonas e Yara inclusive', () => {
+    expect(readFileSync(shots, 'utf8')).toMatch(/scene\('match-7-datacenter', '[^']*cast=b/);
     const a = FIXTURE.seats.map((s) => s.character);
     const b = recast(FIXTURE, CAST_B).seats.map((s) => s.character);
-    expect(b).toContain('suleiman');
-    expect(b).toContain('emilson');
+    expect(b).toContain('dorval');
+    expect(b).toContain('tavio');
     expect(new Set([...a, ...b])).toEqual(new Set(ROSTER.map((c) => c.id)));
   });
 });

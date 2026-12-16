@@ -21,10 +21,10 @@ const seat = (index, extra = {}) => ({ index, name: `p${index}`, character: null
 const room = (extra = {}) => ({
   code: 'KXQT', phase: 'lobby', joinUrl: `${ORIGIN}/play/?room=KXQT`,
   config: { mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'arcane', bots: 0 },
-  seats: [seat(0, { name: 'Ana' }), seat(1, { name: 'Bia', character: 'lauma' })], ...extra,
+  seats: [seat(0, { name: 'Ana' }), seat(1, { name: 'Bia', character: 'brisa' })], ...extra,
 });
 const selfSnap = (extra = {}) => ({
-  index: 0, character: 'suleiman', lives: null, lostBlocks: 0, height: 4.5, queue: ['I', 'T', 'L'], holds: ['O'],
+  index: 0, character: 'dorval', lives: null, lostBlocks: 0, height: 4.5, queue: ['I', 'T', 'L'], holds: ['O'],
   finished: false, eliminated: false, lockedTicks: 0, effects: [],
   magic: { charge: 0, progress: 3, cooldownTicks: 0, shield: false }, targets: [1, 2], ...extra,
 });
@@ -82,7 +82,7 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.ctx.close();
 }
 
-// 2. Escolher: todos os personagens do elenco, Lauma tomada; reload retoma a mesma vaga pela seatToken.
+// 2. Escolher: todos os personagens do elenco, Brisa tomada; reload retoma a mesma vaga pela seatToken.
 {
   const reply = (m, ws) => {
     if (m.t === 'join' || m.t === 'resume') {
@@ -96,12 +96,12 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.page.click('button[type=submit]');
   await s.page.waitForSelector('#s-pick:not([hidden])');
   check(await s.page.locator('.card').count() === ROSTER_IDS.length, `pick: ${ROSTER_IDS.length} cartas`);
-  for (const [who, ability] of [['Rafael', 'Laço Certeiro'], ['Rose', 'Planta Aprovada']]) {
+  for (const [who, ability] of [['Jonas', 'Laço Certeiro'], ['Yara', 'Planta Aprovada']]) {
     check(await s.page.locator('.card', { hasText: who }).filter({ hasText: ability }).count() === 1, `pick: carta de ${who} com ${ability}`);
   }
   const stories = await s.page.locator('.card .flavor:visible').allTextContents();
   check(stories.every((line) => line.trim()) && new Set(stories).size === ROSTER_IDS.length, 'pick: cada personagem apresenta sua própria micro-história');
-  check(await s.page.locator('.card', { hasText: 'Lauma' }).isDisabled(), 'pick: Lauma tomada e desligada');
+  check(await s.page.locator('.card', { hasText: 'Brisa' }).isDisabled(), 'pick: Brisa tomada e desligada');
   check(await s.page.locator('#ready').isDisabled(), 'pick: pronto desligado sem personagem');
   await s.shot('2-pick.png');
   await s.page.reload();
@@ -118,14 +118,14 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.page.waitForSelector('#s-pick:not([hidden])');
   check((await s.page.textContent('#pick-room')).includes('KXQT'), 'voltar ao primeiro QR retoma sua propria vaga');
   s.push({ t: 'room', state: room({ phase: 'results' }) });
-  s.push({ t: 'results', winner: 0, rows: [{ matchIndex: 0, name: 'Ana', character: 'suleiman', bot: false, height: 4.5, lostBlocks: 1, finished: true, eliminated: false, magicCast: 0, magicTaken: 0 }] });
+  s.push({ t: 'results', winner: 0, rows: [{ matchIndex: 0, name: 'Ana', character: 'dorval', bot: false, height: 4.5, lostBlocks: 1, finished: true, eliminated: false, magicCast: 0, magicTaken: 0 }] });
   await s.page.waitForSelector('#rows li.win');
   check((await s.page.textContent('#rows li.win')).includes('Ana - 4.5 m'), 'placar recebido apos resume mostra vencedor e altura');
   await s.ctx.close();
 }
 
 /** Abre direto na tela de jogo. */
-const RIVALS = [seat(1, { name: 'Bia', character: 'lauma', matchIndex: 1 }), seat(2, { name: 'Caio', character: 'rogerio', matchIndex: 2 })];
+const RIVALS = [seat(1, { name: 'Bia', character: 'brisa', matchIndex: 1 }), seat(2, { name: 'Caio', character: 'dimas', matchIndex: 2 })];
 async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape = false, onCmd = () => {} } = {}) {
   const s = await open(name, { landscape, onClient: (m, ws) => {
     if (m.t === 'cmd') onCmd(m.cmd, ws);
@@ -140,13 +140,13 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   return s;
 }
 
-// 3. Jogar (2.5D, Suleiman com 3 na fila): toque manda no pointerdown; segurar 2 s repete entre 2 e 40; soltar para.
+// 3. Jogar (2.5D, Dorval com 3 na fila): toque manda no pointerdown; segurar 2 s repete entre 2 e 40; soltar para.
 {
   const soft = new EventEmitter();
   const s = await play('play', { onCmd: (cmd) => { if (cmd.t === 'soft') soft.emit(cmd.on ? 'on' : 'off'); } });
   check(await s.page.locator('#status .piece').count() === 4, 'play: fila de 3 + 1 hold');
   check(await s.page.locator('[data-action=forward]').count() === 0, 'play: 2.5D sem frente/tras');
-  // Regras fixas do Suleiman (traitChips): sem este laco em main.ts o controle nao mostra nenhuma.
+  // Regras fixas do Dorval (traitChips): sem este laco em main.ts o controle nao mostra nenhuma.
   for (const id of ['lowMassMul', 'fallSpeedMul']) check(await visible(s.page, `[data-trait="${id}"]`), `play: regra fixa ${id} visivel`);
   await s.shot('3-play-portrait.png');
   const before = s.sent.filter((m) => m.t === 'cmd').length;
@@ -183,11 +183,11 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   await s.ctx.close();
 }
 
-// 3b. Paisagem, 3D, Frederico com 2 holds.
+// 3b. Paisagem, 3D, Hugo com 2 holds.
 {
-  const s = await play('play-landscape', { landscape: true, difficulty: 'STAFF', self: selfSnap({ character: 'frederico', queue: ['S'], holds: ['I', null] }) });
+  const s = await play('play-landscape', { landscape: true, difficulty: 'STAFF', self: selfSnap({ character: 'hugo', queue: ['S'], holds: ['I', null] }) });
   check(await s.page.locator('[data-action=forward]').count() === 1, 'play 3D: frente/tras aparecem');
-  check(await s.page.locator('[data-action=hold1]').count() === 1, 'play: Frederico tem hold 2');
+  check(await s.page.locator('[data-action=hold1]').count() === 1, 'play: Hugo tem hold 2');
   check(await s.page.locator('[data-action=rotXp]').count() === 1, 'play 3D: giro em x');
   await s.shot('3b-play-landscape-3d.png');
   await s.ctx.close();
@@ -196,7 +196,7 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
 // 3c. Magia: carga cheia, light manda direto, dark abre o seletor so com self.targets; bad_target vira texto.
 {
   const magic = new EventEmitter();
-  const charged = selfSnap({ character: 'nelcael', magic: { charge: 1, progress: 0, cooldownTicks: 0, shield: true }, targets: [2, 1] });
+  const charged = selfSnap({ character: 'otto', magic: { charge: 1, progress: 0, cooldownTicks: 0, shield: true }, targets: [2, 1] });
   const s = await play('magic', {
     self: charged,
     onCmd: (cmd, ws) => {
@@ -236,9 +236,9 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   await s.page.keyboard.press('n');
   s.push({ t: 'self', tick: 1202, winner: null, seat: { ...charged, targets: [1] } });
   await s.page.waitForFunction(() => document.querySelectorAll('#picker-list button').length === 1);
-  check(await bia.textContent() === '1. Bia (lauma)', 'magia: remove Caio e renumera Bia');
-  s.push({ t: 'room', state: room({ phase: 'playing', seats: seats.map((r) => r.matchIndex === 1 ? { ...r, name: 'Bea', character: 'pablo' } : r) }) });
-  await s.page.waitForFunction(() => document.querySelector('#picker-list button').textContent === '1. Bea (pablo)');
+  check(await bia.textContent() === '1. Bia (brisa)', 'magia: remove Caio e renumera Bia');
+  s.push({ t: 'room', state: room({ phase: 'playing', seats: seats.map((r) => r.matchIndex === 1 ? { ...r, name: 'Bea', character: 'ivo' } : r) }) });
+  await s.page.waitForFunction(() => document.querySelector('#picker-list button').textContent === '1. Bea (ivo)');
   s.push({ t: 'self', tick: 1203, winner: null, seat: { ...charged, targets: [] } });
   await s.page.locator('#picker').waitFor({ state: 'hidden' });
   await s.ctx.close();
@@ -246,7 +246,7 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
 
 // 3e. Sem carga: botoes desligados, progresso; recarga mostra segundos.
 {
-  const s = await play('magic-off', { self: selfSnap({ character: 'pablo', magic: { charge: 0, progress: 0, cooldownTicks: 1800, shield: false } }) });
+  const s = await play('magic-off', { self: selfSnap({ character: 'ivo', magic: { charge: 0, progress: 0, cooldownTicks: 1800, shield: false } }) });
   check(await s.page.locator('#magic-light').isDisabled() && await s.page.locator('#magic-dark').isDisabled(), 'magia: sem carga, botoes desligados');
   check((await s.page.textContent('[data-magic]')).includes('recarga 15 s'), 'magia: recarga 15 s');
   await s.ctx.close();
@@ -258,7 +258,7 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
     { id: 'adr-review', ticksLeft: 200 }, { id: 'cors', ticksLeft: 400 }, { id: 'status-modal', ticksLeft: 300 },
     { id: 'crisis', ticksLeft: 240 }, { id: 'pixel-tremor', ticksLeft: 240 }, { id: 'stress:7', ticksLeft: 60 },
   ];
-  const s = await play('locked', { self: selfSnap({ character: 'emilson', lockedTicks: 144, effects }) });
+  const s = await play('locked', { self: selfSnap({ character: 'tavio', lockedTicks: 144, effects }) });
   const locks = await s.page.locator('[data-lock]').allTextContents();
   check(locks.length === 4, `travado: 4 motivos (429 + adr + cors + modal), achou ${locks.length}`);
   check(locks.some((t) => t.includes('HTTP 429')), 'travado: texto HTTP 429');
@@ -287,14 +287,14 @@ for (const seatSnap of fixture.seats) {
   await s.ctx.close();
 }
 
-// 5. Samuel: terminal JSON cinza no proprio controle.
+// 5. Bento: terminal JSON cinza no proprio controle.
 {
-  const s = await play('json', { self: selfSnap({ character: 'samuel', effects: [{ id: 'json-terminal', ticksLeft: -1 }] }) });
-  check(await s.page.evaluate(() => document.body.classList.contains('json-terminal')), 'samuel: tela inteira cinza');
+  const s = await play('json', { self: selfSnap({ character: 'bento', effects: [{ id: 'json-terminal', ticksLeft: -1 }] }) });
+  check(await s.page.evaluate(() => document.body.classList.contains('json-terminal')), 'bento: tela inteira cinza');
   const look = await s.page.evaluate(() => ({ on: document.body.classList.contains('json-terminal'), font: getComputedStyle(document.querySelector('.pad button')).fontFamily, text: document.getElementById('status').textContent }));
-  check(look.on, 'samuel: classe json-terminal');
-  check(/mono|Menlo|Consolas/i.test(look.font), `samuel: fonte monoespacada (${look.font})`);
-  check(look.text.includes('"queue"'), 'samuel: status em JSON');
+  check(look.on, 'bento: classe json-terminal');
+  check(/mono|Menlo|Consolas/i.test(look.font), `bento: fonte monoespacada (${look.font})`);
+  check(look.text.includes('"queue"'), 'bento: status em JSON');
   await s.shot('5-json-terminal.png');
   await s.ctx.close();
 }

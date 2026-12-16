@@ -21,7 +21,7 @@ const failures: { label: string; seed?: number; reasons: string[] }[] = [];
 const spikes: SpikeProbe[] = [];
 if (!raceOnly) {
   for (const label of ['1a partida do processo (fria)', '2a partida do processo (quente)']) {
-    try { spikes.push(await probeSpike(label, 'PLENO', 'vek', 20, 5)); }
+    try { spikes.push(await probeSpike(label, 'PLENO', 'datacenter', 20, 5)); }
     catch (e) { failures.push({ label, reasons: [String(e)] }); }
   }
 }

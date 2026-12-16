@@ -45,7 +45,7 @@ export interface SeatReport {
   hitsTaken: number;
   /** Fracao do tempo vivo com input travado (lockedTicks ou status-modal; cors conta metade). Mesma regra do balance.test. */
   lockedShare: number;
-  /** Parte do travado que veio de magia inimiga (congelar do Samuel, modal do Rogerio, cors do Nelcael). */
+  /** Parte do travado que veio de magia inimiga (congelar do Bento, modal do Dimas, cors do Otto). */
   enemyLockedShare: number;
 }
 
@@ -134,7 +134,7 @@ class HumanBot {
     const s = this.self;
     this.casting = false;
     if (this.stop || !s || s.magic.charge < 1) return;
-    const darkOnly = this.character === 'suleiman';
+    const darkOnly = this.character === 'dorval';
     const wantDark = darkOnly || this.rng.next() < 0.7;
     if (wantDark && s.targets.length > 0) {
       this.darkSent++;
@@ -240,15 +240,15 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
   let minActiveSeats: number | null = null;
   let peakActiveSeats = 0;
   let last: MatchSnapshot | null = null;
-  const per = new Map<number, { landed: number; cast: number; light: number; dark: number; hit: number; blocked: number; alive: number; locked: number; enemyLocked: number; enemyUntil: number; samuelUntil: number; maxHeight: number; taken: number }>();
+  const per = new Map<number, { landed: number; cast: number; light: number; dark: number; hit: number; blocked: number; alive: number; locked: number; enemyLocked: number; enemyUntil: number; bentoUntil: number; maxHeight: number; taken: number }>();
   let roomState: Extract<Msg, { t: 'room' }>['state'] | null = null;
   const seatOf = (i: number) => {
     let s = per.get(i);
-    if (!s) { s = { landed: 0, cast: 0, light: 0, dark: 0, hit: 0, blocked: 0, alive: 0, locked: 0, enemyLocked: 0, enemyUntil: -1, samuelUntil: -1, maxHeight: 0, taken: 0 }; per.set(i, s); }
+    if (!s) { s = { landed: 0, cast: 0, light: 0, dark: 0, hit: 0, blocked: 0, alive: 0, locked: 0, enemyLocked: 0, enemyUntil: -1, bentoUntil: -1, maxHeight: 0, taken: 0 }; per.set(i, s); }
     return s;
   };
-  // Mesma regra do dark do Samuel em sim.ts: 1 s no 3D (N3).
-  const samuelTicks = Math.round((DIFFICULTIES[o.difficulty].lockZ ? SUPREME.samuel.freezeSeconds : SUPREME.samuel.freezeSeconds3D) * 120);
+  // Mesma regra do dark do Bento em sim.ts: 1 s no 3D (N3).
+  const bentoTicks = Math.round((DIFFICULTIES[o.difficulty].lockZ ? SUPREME.bento.freezeSeconds : SUPREME.bento.freezeSeconds3D) * 120);
   let results: Extract<Msg, { t: 'results' }> | null = null;
   const endScenario = new AbortController();
   arena.onMsg = (m, raw) => {
@@ -274,7 +274,7 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
       if (e.type === 'hit') {
         s.hit++;
         if (e.to !== undefined) seatOf(e.to).taken++;
-        if (e.to !== undefined && e.character === 'samuel') seatOf(e.to).samuelUntil = e.tick + samuelTicks;
+        if (e.to !== undefined && e.character === 'bento') seatOf(e.to).bentoUntil = e.tick + bentoTicks;
       }
       if (e.type === 'blocked') s.blocked++;
     }
@@ -289,8 +289,8 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
       const cors = seat.effects.some((f) => f.id === 'cors');
       const lock = seat.lockedTicks > 0 || modal ? 1 : cors ? 0.5 : 0;
       s.locked += lock * span;
-      // Inimiga: modal (Rogerio dark), cors (Nelcael dark) ou congelamento dentro da janela de um hit do Samuel.
-      const enemy = modal ? 1 : seat.lockedTicks > 0 && snap.tick <= s.samuelUntil ? 1 : cors ? 0.5 : 0;
+      // Inimiga: modal (Dimas dark), cors (Otto dark) ou congelamento dentro da janela de um hit do Bento.
+      const enemy = modal ? 1 : seat.lockedTicks > 0 && snap.tick <= s.bentoUntil ? 1 : cors ? 0.5 : 0;
       s.enemyLocked += enemy * span;
     }
     if (snap.winner === null) {

@@ -9,7 +9,7 @@ beforeAll(() => initPhysics());
 
 /** Espera de chegada que o sim aplica à vaga 0 (sim.ts: finishHoldSeconds + mods.finishHoldExtraSeconds). */
 function simHold(difficulty: DifficultyId): number {
-  const m = new Match({ seed: 1, seats: [{ character: 'aurelio' }, { character: null }, { character: null }], mode: 'RACE', difficulty, episode: 1, theme: 'arcane' });
+  const m = new Match({ seed: 1, seats: [{ character: 'ciro' }, { character: null }, { character: null }], mode: 'RACE', difficulty, episode: 1, theme: 'arcane' });
   try { return m.mode.finishHoldSeconds + m.seats[0]!.mods.finishHoldExtraSeconds; } finally { m.free(); }
 }
 
@@ -17,14 +17,14 @@ describe('contagem de chegada do Aurélio (review #142)', () => {
   it('RACE INTERN: 3 s, igual ao sim, sem extra', () => {
     const rules = { mode: 'RACE', difficulty: 'INTERN' } as const;
     expect(simHold('INTERN')).toBe(3);
-    expect(finishHoldFor('aurelio', matchRules('RACE', 'INTERN').finishHoldSeconds, rules, 3)).toBe(simHold('INTERN'));
-    expect(finishHoldFor('aurelio', 0, rules, 3)).toBe(0);
+    expect(finishHoldFor('ciro', matchRules('RACE', 'INTERN').finishHoldSeconds, rules, 3)).toBe(simHold('INTERN'));
+    expect(finishHoldFor('ciro', 0, rules, 3)).toBe(0);
   });
 
   it('RACE PLENO: o extra de 0,25 s continua, igual ao sim', () => {
     const rules = { mode: 'RACE', difficulty: 'PLENO' } as const;
     expect(simHold('PLENO')).toBe(3.25);
-    expect(finishHoldFor('aurelio', matchRules('RACE', 'PLENO').finishHoldSeconds, rules, 3)).toBe(simHold('PLENO'));
+    expect(finishHoldFor('ciro', matchRules('RACE', 'PLENO').finishHoldSeconds, rules, 3)).toBe(simHold('PLENO'));
   });
 
   it('o HUD passa as regras da sala para finishHoldFor (contagem e texto "Regressão")', () => {

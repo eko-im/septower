@@ -225,8 +225,8 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
     }
     case 'chevron-knit': {
       const o = { prop: id, part: 'body' as const };
-      k.chevron(o, KNIT_STRIPES.ivory, 0.32 * bw, 0.75);
-      k.chevron(o, KNIT_STRIPES.blue, 0.32 * bw, 0.90);
+      k.chevron(o, KNIT_STRIPES.cream, 0.32 * bw, 0.75);
+      k.chevron(o, KNIT_STRIPES.mustard, 0.32 * bw, 0.90);
       return;
     }
     case 'headset-left':
@@ -366,11 +366,11 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.box(o, 'matte', '#cfc6aa', [0.5, 0.05, 0.18], [0.85, 0.025, 0.48]);
       return;
     }
-    case 'drone-anima':
-    case 'drone-forge':
-    case 'drone-advisor': {
+    case 'drone-scout':
+    case 'drone-builder':
+    case 'drone-critic': {
       const o = { prop: id, part: 'orbit' as const };
-      const i = id === 'drone-anima' ? 0 : id === 'drone-forge' ? 1 : 2;
+      const i = id === 'drone-scout' ? 0 : id === 'drone-builder' ? 1 : 2;
       const tint = ['#c58bff', '#ff9a3c', '#5fd8ff'][i]!;
       const a = (i / 3) * Math.PI * 2;
       const p = [1.0 * Math.sin(a), 2.25 + 0.15 * i, 1.0 * Math.cos(a)];
@@ -430,9 +430,9 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (let i = 0; i < 3; i++) k.box(o, 'glow', s.glow, [0.36 - i * 0.08, 0.03, 0.02], [0, 0.88 + i * 0.1, 0.37 * bw], undefined, 2);
       return;
     }
-    case 'pg-shield': {
+    case 'db-shield': {
       const o = { prop: id, part: 'armL' as const };
-      k.cyl(o, 'metal', '#336791', 0.08, 0.8, 0.8, [H.x - 0.05, H.y + 0.15, H.z + 0.22], [HALF_PI, 0, 0]);
+      k.cyl(o, 'metal', '#4a6a8a', 0.08, 0.8, 0.8, [H.x - 0.05, H.y + 0.15, H.z + 0.22], [HALF_PI, 0, 0]);
       k.ring(o, 'matte', '#f2f5f8', 0.6, 0.05, [H.x - 0.05, H.y + 0.15, H.z + 0.27], [HALF_PI, 0, 0]);
       k.ball(o, 'matte', '#f2f5f8', 0.2, [H.x - 0.05, H.y + 0.15, H.z + 0.28], [1, 1.2, 0.4]);
       return;
@@ -450,9 +450,9 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (const a of [-1.1, -0.55, 0.55, 2.6]) k.box(o, 'matte', '#6e5232', [0.12, 0.13, 0.08], [0.34 * bw * Math.sin(a), RIG.waistY - 0.03, 0.34 * bw * Math.cos(a)], [0, a, 0]);
       return;
     }
-    case 'angular-badge': {
+    case 'ui-badge': {
       const o = { prop: id, part: 'body' as const };
-      k.cyl(o, 'matte', '#dd0031', 0.04, 0.28, 0.28, [-0.16, 1.02, torsoZ + 0.01], [HALF_PI, 0, 0], 6);
+      k.cyl(o, 'matte', '#3a8fd0', 0.04, 0.28, 0.28, [-0.16, 1.02, torsoZ + 0.01], [HALF_PI, 0, 0], 6);
       k.cyl(o, 'glow', '#ffffff', 0.05, 0.13, 0.13, [-0.16, 1.01, torsoZ + 0.02], [HALF_PI, 0, 0], 3, 1.3);
       return;
     }
@@ -469,12 +469,12 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.cyl(o, 'glow', s.glow, 0.06, 0.06, 0.06, [c[0]!, c[1]! + 0.22, c[2]!], undefined, undefined, 2.4);
       return;
     }
-    case 'aws-clipboard': {
+    case 'blueprint-clipboard': {
       const o = { prop: id, part: 'armR' as const };
       const c = [H.x + 0.05, H.y + 0.15, H.z + 0.16];
       k.box(o, 'matte', '#5b4026', [0.4, 0.52, 0.03], c, [-0.25, -0.3, 0]);
       k.box(o, 'matte', '#1f5fbf', [0.34, 0.42, 0.01], [c[0]!, c[1]! - 0.02, c[2]! + 0.02], [-0.25, -0.3, 0]);
-      k.box(o, 'matte', '#ff9900', [0.16, 0.07, 0.05], [c[0]!, c[1]! + 0.25, c[2]! + 0.01], [-0.25, -0.3, 0]);
+      k.box(o, 'matte', '#b8c2cc', [0.16, 0.07, 0.05], [c[0]!, c[1]! + 0.25, c[2]! + 0.01], [-0.25, -0.3, 0]);
       for (let i = 0; i < 3; i++) k.box(o, 'glow', '#cfe6ff', [0.24, 0.012, 0.01], [c[0]!, c[1]! + 0.08 - i * 0.1, c[2]! + 0.035 - i * 0.025], [-0.25, -0.3, 0], 1.3);
       return;
     }

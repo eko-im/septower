@@ -10,7 +10,7 @@ const DIFFS: DifficultyId[] = ['INTERN', 'PLENO', 'STAFF', 'FRIDAY_18H'];
 describe('A4: peca ativa perdida sai logo', () => {
   for (const mode of MODES) for (const difficulty of DIFFS) {
     it(`${mode} ${difficulty}: da base do pedestal ate a peca nova < 2 s, e a perda ainda custa`, () => {
-      const m = new Match({ seed: 1, seats: [{ character: null }, { character: null }], mode, difficulty, episode: 1, theme: 'vek' });
+      const m = new Match({ seed: 1, seats: [{ character: null }, { character: null }], mode, difficulty, episode: 1, theme: 'datacenter' });
       const s = m.seats[0]!;
       const p = s.active!;
       // Sem hard drop: e o caso de quem ve a peca escapar e solta o celular.
@@ -38,7 +38,7 @@ describe('A4: a peca perdida sai quando a celula mais baixa passa da base', () =
     it(`${mode}: peca com altura > 1 nunca passa de activeLostY`, () => {
       let tested = 0;
       for (let seed = 1; seed <= 6; seed++) {
-        const m = new Match({ seed, seats: [{ character: null }, { character: null }], mode, difficulty: 'PLENO', episode: 1, theme: 'vek' });
+        const m = new Match({ seed, seats: [{ character: null }, { character: null }], mode, difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
         const s = m.seats[0]!;
         const p = s.active!;
         m.push(0, { t: 'rotate', axis: 'z', dir: 1 }); m.run(PHYSICS.inputCooldownTicks);

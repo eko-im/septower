@@ -409,7 +409,7 @@ function renderStatus(): void {
   document.body.classList.toggle('low-contrast', v.lowContrast);
   $<HTMLButtonElement>('magic-light').disabled = !mv.canLight;
   $<HTMLButtonElement>('magic-dark').disabled = !mv.canDark;
-  $('magic-light').hidden = self.character === 'suleiman';
+  $('magic-light').hidden = self.character === 'dorval';
   renderPicker();
   const charge = mv.charge >= 1 ? 'magia pronta'
     : mv.cooldownSeconds > 0 ? `recarga ${mv.cooldownSeconds} s` : `carga ${mv.progress}/${mv.perCharge}`;

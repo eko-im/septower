@@ -111,7 +111,7 @@ describe('playtest simulado (bots com jeito de gente)', () => {
   });
 
   it('R12: magia que teleporta a peca na espera do polegar nao vira base velha do passo', async () => {
-    // Medido em PUZZLE/INTERN/ep3/7p/s2188: o deficit do Fernando empurra a peca +0,5 m enquanto o bot
+    // Medido em PUZZLE/INTERN/ep3/7p/s2188: o deficit do Zeno empurra a peca +0,5 m enquanto o bot
     // espera a vez do toque; o passo levava a peca de volta ao x lido antes e o medidor via "nao andou".
     const clock = new SimClock();
     const piece = { id: 5, kind: 'O', pos: { x: 0, y: 8, z: 0 }, rot: { x: 0, y: 0, z: 0, w: 1 } };

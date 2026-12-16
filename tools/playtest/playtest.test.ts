@@ -5,7 +5,7 @@ import { runPlaytest } from './playtest.js';
 
 describe('playtest headless no servidor real', () => {
   it('SURVIVAL com 7 vagas chega em results sem erro, NaN, queda ou excecao', async () => {
-    const r = await runPlaytest({ mode: 'SURVIVAL', difficulty: 'INTERN', theme: 'arcane', seed: 42, humans: ['samuel', 'rogerio'], maxSeconds: 150 });
+    const r = await runPlaytest({ mode: 'SURVIVAL', difficulty: 'INTERN', theme: 'arcane', seed: 42, humans: ['bento', 'dimas'], maxSeconds: 150 });
     expect(r.reachedResults).toBe(true);
     expect(r.seats).toHaveLength(7);
     expect(r.seats.filter((s) => !s.bot)).toHaveLength(2);
@@ -26,7 +26,7 @@ describe('playtest headless no servidor real', () => {
 
   it('lobby que falha (2 humanos no mesmo personagem) rejeita e nao deixa listener nem servidor pendurado', async () => {
     const before = [process.listenerCount('uncaughtException'), process.listenerCount('unhandledRejection')];
-    await expect(runPlaytest({ mode: 'SURVIVAL', difficulty: 'INTERN', theme: 'arcane', seed: 1, humans: ['samuel', 'samuel'], maxSeconds: 5 }))
+    await expect(runPlaytest({ mode: 'SURVIVAL', difficulty: 'INTERN', theme: 'arcane', seed: 1, humans: ['bento', 'bento'], maxSeconds: 5 }))
       .rejects.toThrow(/timeout esperando room/);
     expect([process.listenerCount('uncaughtException'), process.listenerCount('unhandledRejection')]).toEqual(before);
   }, 20_000);

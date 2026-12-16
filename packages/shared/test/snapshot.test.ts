@@ -6,19 +6,19 @@ vi.mock('../src/bot.js', { spy: true }); // conta as chamadas sem substituir a b
 beforeAll(async () => { await initPhysics(); });
 
 const cfg = (over: Partial<MatchConfig> = {}): MatchConfig => ({
-  seed: 42, seats: [{ character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek', ...over,
+  seed: 42, seats: [{ character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter', ...over,
 });
 
 describe('snapshot (review #2, #15, #25, #26)', () => {
   it('traz tick, vencedor e o estado de cada vaga', () => {
-    const m = new Match(cfg({ seats: [{ character: 'suleiman' }, { character: null }] }));
+    const m = new Match(cfg({ seats: [{ character: 'dorval' }, { character: null }] }));
     m.run(PHYSICS.tickHz * 5);
     const snap = m.snapshot();
     expect(snap.tick).toBe(PHYSICS.tickHz * 5);
     expect(snap.winner).toBeNull();
     expect(snap.seats).toHaveLength(2);
     const s0 = snap.seats[0]!;
-    expect(s0).toMatchObject({ index: 0, character: 'suleiman', lives: m.mode.lives, lostBlocks: 0, finished: false, eliminated: false, lockedTicks: 0, effects: [] });
+    expect(s0).toMatchObject({ index: 0, character: 'dorval', lives: m.mode.lives, lostBlocks: 0, finished: false, eliminated: false, lockedTicks: 0, effects: [] });
     expect(s0.queue).toHaveLength(3);
     expect(s0.holds).toEqual([null]);
     expect(s0.height).toBeCloseTo(m.towerHeight(m.seats[0]!), 9);
@@ -64,11 +64,11 @@ describe('snapshot (review #2, #15, #25, #26)', () => {
   });
 });
 
-describe('Emilson: Copiloto Heuristico', () => {
+describe('Tavio: Copiloto Heuristico', () => {
   it('3D: mostra o O deitado no pedestal local, sem girar a peca nem enviar o plano privado', () => {
     const searches = vi.mocked(bestPlacement);
     searches.mockClear();
-    const m = new Match(cfg({ difficulty: 'STAFF', seats: [{ character: null }, { character: 'emilson' }] }));
+    const m = new Match(cfg({ difficulty: 'STAFF', seats: [{ character: null }, { character: 'tavio' }] }));
     const s = m.seats[1]!;
     const bot: PlacerBot = { matchIndex: 1, paceTicks: 90 };
     const first = m.snapshot(false).seats[1]!.placementHint;
@@ -81,9 +81,9 @@ describe('Emilson: Copiloto Heuristico', () => {
     s.holds[0] = 'O';
     m.push(1, { t: 'hold', slot: 0 });
     m.step();
-    const [other, emilson] = m.snapshot().seats;
+    const [other, tavio] = m.snapshot().seats;
     expect(other).not.toHaveProperty('placementHint');
-    const hint = emilson!.placementHint!;
+    const hint = tavio!.placementHint!;
     expect(searches).toHaveBeenCalledTimes(2);
     const plan = bestPlacement(m, s)!;
     let cells = [...PIECE_CELLS.O];
@@ -106,7 +106,7 @@ describe('Emilson: Copiloto Heuristico', () => {
   });
 
   it('2,5D: recalcula no Hold sobre a torre, nao nos ticks ou snapshots da mesma peca', () => {
-    const m = new Match(cfg({ seats: [{ character: 'emilson' }] }));
+    const m = new Match(cfg({ seats: [{ character: 'tavio' }] }));
     const s = m.seats[0]!;
     const original = s.active!.kind;
     s.forcedNext = 'I';
@@ -141,7 +141,7 @@ describe('Emilson: Copiloto Heuristico', () => {
   });
 
   it('omite a dica sem encaixe, em vaga eliminada/finalizada ou com vencedor', () => {
-    const m = new Match(cfg({ seats: [{ character: 'emilson' }] }));
+    const m = new Match(cfg({ seats: [{ character: 'tavio' }] }));
     const s = m.seats[0]!;
     const view = () => m.snapshot(false).seats[0]!;
     expect(view().placementHint).toBeDefined();
@@ -163,7 +163,7 @@ describe('Emilson: Copiloto Heuristico', () => {
   });
 
   it('mesma seed e inputs: poses, formas, colisores e pouso identicos ao controle sem Copiloto', () => {
-    const play = (character: 'emilson' | null) => {
+    const play = (character: 'tavio' | null) => {
       const m = new Match(cfg({ seats: [{ character }] }));
       const frame = () => ({ pose: m.fingerprint(), colliders: m.world.colliders.len(), shapes: m.shapes() });
       const frames = [frame()];
@@ -182,7 +182,7 @@ describe('Emilson: Copiloto Heuristico', () => {
       m.free();
       return { frames, events };
     };
-    expect(play('emilson')).toEqual(play(null));
+    expect(play('tavio')).toEqual(play(null));
   });
 });
 

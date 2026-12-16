@@ -25,7 +25,7 @@ describe('primeira tela da arena', () => {
 
   it('torre demo: uma por vaga, com o boneco da sala, sobe e fica inteira quando parada', () => {
     const d = lobbyDemo(FIXTURE);
-    const chars = ['lauma', null, 'pablo'] as const;
+    const chars = ['brisa', null, 'ivo'] as const;
     const still = d.snapshot(0, chars, true);
     expect(still.seats.map((s) => s.character)).toEqual(chars);
     expect(still.events).toEqual([]);
@@ -38,7 +38,7 @@ describe('primeira tela da arena', () => {
     const ids = new Set(d.shapes.map((x) => x.id));
     for (const s of still.seats) for (const b of s.bodies) expect(ids.has(b.id), `forma ${b.id}`).toBe(true);
     // Em movimento a pilha nasce baixa e cresce: o comeco do ciclo tem menos corpos que a torre parada.
-    const early = d.snapshot(0, ['lauma'], false).seats[0]!;
+    const early = d.snapshot(0, ['brisa'], false).seats[0]!;
     expect(early.bodies.length).toBeLessThan(still.seats[0]!.bodies.length);
   });
 });

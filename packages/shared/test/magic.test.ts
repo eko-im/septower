@@ -10,7 +10,7 @@ beforeAll(async () => { await initPhysics(); });
 
 const S = PHYSICS.tickHz;
 const make = (cast: (CharacterId | null)[], over: Partial<MatchConfig> = {}) => new Match({
-  seed: 42, seats: cast.map((character) => ({ character })), mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek', ...over,
+  seed: 42, seats: cast.map((character) => ({ character })), mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter', ...over,
 });
 const flag = (m: Match, seat: number, id: string) => m.snapshot().seats[seat]!.effects.find((e) => e.id === id);
 const charged = (m: Match, i: number) => { m.seats[i]!.charge = 1; };
@@ -38,7 +38,7 @@ const tiltZ = (deg: number) => {
 
 describe('economia de magia (docs/0002 secao 3)', () => {
   it('1 carga a cada 8 pousos, maximo 1, recarga de 20 s sem contar pousos', () => {
-    const m = make(['rogerio'], { mode: 'RACE' });
+    const m = make(['dimas'], { mode: 'RACE' });
     // Meta alta: a torre agora fica de pe e chegaria aos 12 m antes de a recarga acabar.
     // Economia base (docs/0002 secao 3): os modos tem a propria, testada abaixo.
     const startCharges = 0, chargePerLand = 1, magicCooldownSeconds = MAGIC.cooldownSeconds;
@@ -66,7 +66,7 @@ describe('economia de magia (docs/0002 secao 3)', () => {
 
   it('RACE, SURVIVAL e PUZZLE: comecam com 1 carga, recarga de 1 s; RACE enche em 3 pousos (R13), as outras em 4 (auditoria r4, R10), PUZZLE PLENO em 2 (R15)', () => {
     const R = MODES.RACE;
-    const m = make(['rogerio'], { mode: 'RACE' });
+    const m = make(['dimas'], { mode: 'RACE' });
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
     const s = m.seats[0]!;
     expect(s.charge).toBe(R.startCharges);
@@ -96,7 +96,7 @@ describe('economia de magia (docs/0002 secao 3)', () => {
   });
 
   it('PUZZLE PLENO: a carga enche em 2 pousos (R15, #33)', () => {
-    const m = make(['rogerio'], { mode: 'PUZZLE', difficulty: 'PLENO' });
+    const m = make(['dimas'], { mode: 'PUZZLE', difficulty: 'PLENO' });
     const s = m.seats[0]!;
     expect(s.charge).toBe(1);
     light(m, 0);
@@ -108,8 +108,8 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     m.free();
   });
 
-  it('vizinhos: sem carga, travado, alvo eliminado/finalizado/proprio/fora, 2x seguidas, Suleiman light', () => {
-    const m = make(['suleiman', 'samuel', 'lauma']);
+  it('vizinhos: sem carga, travado, alvo eliminado/finalizado/proprio/fora, 2x seguidas, Dorval light', () => {
+    const m = make(['dorval', 'bento', 'brisa']);
     const [a] = m.seats;
     const hits = () => m.snapshot().events.filter((e) => e.type === 'hit').length;
     // sem carga (SURVIVAL comeca com MODES.SURVIVAL.startCharges)
@@ -128,7 +128,7 @@ describe('economia de magia (docs/0002 secao 3)', () => {
     for (const t of [0, 6, 1, 2]) dark(m, 0, t);
     expect(a!.charge).toBe(1);
     m.seats[1]!.eliminated = false;
-    // Suleiman nao tem light
+    // Dorval nao tem light
     light(m, 0);
     expect(a!.charge).toBe(1);
     // 2x seguidas: so a 1a passa
@@ -141,22 +141,22 @@ describe('economia de magia (docs/0002 secao 3)', () => {
   });
 
   it('eventos cast + hit com lancador, alvo, metade e personagem', () => {
-    const m = make(['pablo', null]);
+    const m = make(['ivo', null]);
     charged(m, 0);
     m.snapshot();
     dark(m, 0, 1);
     const ev = m.snapshot().events.filter((e) => e.type === 'cast' || e.type === 'hit');
     expect(ev).toEqual([
-      { tick: 0, type: 'cast', from: 0, to: 1, side: 'dark', character: 'pablo' },
-      { tick: 0, type: 'hit', from: 0, to: 1, side: 'dark', character: 'pablo' },
+      { tick: 0, type: 'cast', from: 0, to: 1, side: 'dark', character: 'ivo' },
+      { tick: 0, type: 'hit', from: 0, to: 1, side: 'dark', character: 'ivo' },
     ]);
     m.free();
   });
 });
 
 describe('supremos: light e dark', () => {
-  it('Suleiman dark: a proxima peca do alvo vira MEGA6', () => {
-    const m = make(['suleiman', null]);
+  it('Dorval dark: a proxima peca do alvo vira MEGA6', () => {
+    const m = make(['dorval', null]);
     charged(m, 0);
     dark(m, 0, 1);
     expect(nextPiece(m, 1).kind).toBe('MEGA6');
@@ -164,9 +164,9 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Lauma light: solda os ultimos blocos (distancia entre eles nao muda com empurrao)', () => {
+  it('Brisa light: solda os ultimos blocos (distancia entre eles nao muda com empurrao)', () => {
     const gap = (cast: boolean) => {
-      const m = make(['lauma']);
+      const m = make(['brisa']);
       landN(m, 0, 2);
       const a = m.seats[0]!.landed[0]!;
       const b = m.seats[0]!.landed[1]!;
@@ -184,10 +184,10 @@ describe('supremos: light e dark', () => {
     expect(gap(false)).toBeGreaterThan(0.2);
   });
 
-  it('Lauma light em 2,5D: par soldado tombando na borda do pedestal por 10 s nao explode o solver', () => {
+  it('Brisa light em 2,5D: par soldado tombando na borda do pedestal por 10 s nao explode o solver', () => {
     // Regressao: com os eixos travados nos dois corpos da junta, a velocidade passava de 600 m/s.
     for (const dir of [1, -1]) {
-      const m = make(['lauma']);
+      const m = make(['brisa']);
       const s = m.seats[0]!;
       landN(m, 0, 3);
       charged(m, 0);
@@ -214,22 +214,22 @@ describe('supremos: light e dark', () => {
     }
   });
 
-  it('Lauma dark: alvo nao gira por 4 s', () => {
-    const m = make(['lauma', null]);
+  it('Brisa dark: alvo nao gira por 4 s', () => {
+    const m = make(['brisa', null]);
     charged(m, 0);
     dark(m, 0, 1);
     const cells = [...m.seats[1]!.active!.cells];
     send(m, 1, { t: 'rotate', axis: 'z', dir: 1 });
     expect(m.seats[1]!.active!.cells).toEqual(cells);
-    expect(flag(m, 1, 'rotation-lock')?.ticksLeft).toBe(SUPREME.lauma.rotationLockSeconds * S - 1);
-    m.run(SUPREME.lauma.rotationLockSeconds * S);
+    expect(flag(m, 1, 'rotation-lock')?.ticksLeft).toBe(SUPREME.brisa.rotationLockSeconds * S - 1);
+    m.run(SUPREME.brisa.rotationLockSeconds * S);
     send(m, 1, { t: 'rotate', axis: 'z', dir: 1 });
     expect(m.seats[1]!.active!.cells).not.toEqual(cells);
     m.free();
   });
 
-  it('Emilson light: o bloco mais inclinado volta a 0 graus e sai com snap', () => {
-    const m = make(['emilson']);
+  it('Tavio light: o bloco mais inclinado volta a 0 graus e sai com snap', () => {
+    const m = make(['tavio']);
     landN(m, 0, 1);
     const b = m.seats[0]!.landed[0]!;
     b.setRotation(tiltZ(30), true);
@@ -243,18 +243,18 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Emilson dark: flag fake-preview de 6 s no alvo', () => {
-    const m = make(['emilson', null]);
+  it('Tavio dark: flag fake-preview de 6 s no alvo', () => {
+    const m = make(['tavio', null]);
     charged(m, 0);
     dark(m, 0, 1);
-    expect(flag(m, 1, 'fake-preview')?.ticksLeft).toBe(SUPREME.emilson.fakePreviewSeconds * S);
-    m.run(SUPREME.emilson.fakePreviewSeconds * S);
+    expect(flag(m, 1, 'fake-preview')?.ticksLeft).toBe(SUPREME.tavio.fakePreviewSeconds * S);
+    m.run(SUPREME.tavio.fakePreviewSeconds * S);
     expect(flag(m, 1, 'fake-preview')).toBeUndefined();
     m.free();
   });
 
-  it('Frederico light: propria proxima peca vira I; dark: a do alvo vira NFR8', () => {
-    const m = make(['frederico', null]);
+  it('Hugo light: propria proxima peca vira I; dark: a do alvo vira NFR8', () => {
+    const m = make(['hugo', null]);
     charged(m, 0);
     light(m, 0);
     expect(nextPiece(m, 0).kind).toBe('I');
@@ -267,8 +267,8 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Pablo light: realinha x dos 2 blocos do topo a grade do apoio', () => {
-    const m = make(['pablo']);
+  it('Ivo light: realinha x dos 2 blocos do topo a grade do apoio', () => {
+    const m = make(['ivo']);
     landN(m, 0, 1);
     const b = m.seats[0]!.landed[0]!;
     const t = b.translation();
@@ -287,16 +287,16 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Pablo dark: flag low-contrast de 6 s no alvo', () => {
-    const m = make(['pablo', null]);
+  it('Ivo dark: flag low-contrast de 6 s no alvo', () => {
+    const m = make(['ivo', null]);
     charged(m, 0);
     dark(m, 0, 1);
-    expect(flag(m, 1, 'low-contrast')?.ticksLeft).toBe(SUPREME.pablo.lowContrastSeconds * S);
+    expect(flag(m, 1, 'low-contrast')?.ticksLeft).toBe(SUPREME.ivo.lowContrastSeconds * S);
     m.free();
   });
 
-  it('Fernando light: a peca para no ar por 2 s e atravessa bloco de lado', () => {
-    const m = make(['fernando']);
+  it('Zeno light: a peca para no ar por 2 s e atravessa bloco de lado', () => {
+    const m = make(['zeno']);
     landN(m, 0, 1);
     const s = m.seats[0]!;
     const p = s.active!;
@@ -320,8 +320,8 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it.each([false, true])('Fernando light: atravessa sem empurrar a torre (Hold: %s)', (hold) => {
-    const m = make(['fernando']);
+  it.each([false, true])('Zeno light: atravessa sem empurrar a torre (Hold: %s)', (hold) => {
+    const m = make(['zeno']);
     landN(m, 0, 1);
     const s = m.seats[0]!;
     const original = s.active!;
@@ -341,8 +341,8 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Fernando light + Hold: ao expirar dentro de um bloco, a peca nova volta ao proprio ponto livre', () => {
-    const m = make(['fernando']);
+  it('Zeno light + Hold: ao expirar dentro de um bloco, a peca nova volta ao proprio ponto livre', () => {
+    const m = make(['zeno']);
     landN(m, 0, 1);
     const s = m.seats[0]!;
     charged(m, 0);
@@ -372,7 +372,7 @@ describe('supremos: light e dark', () => {
   });
 
   it('snapshot(false) nao esvazia os eventos do proximo broadcast', () => {
-    const m = make(['rogerio']);
+    const m = make(['dimas']);
     charged(m, 0);
     light(m, 0);
     expect(m.snapshot(false).events).toEqual([]);
@@ -380,21 +380,21 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Fernando dark: o bloco do topo do alvo ganha 2 m/s em x', () => {
-    const m = make(['fernando', null]);
+  it('Zeno dark: o bloco do topo do alvo ganha 2 m/s em x', () => {
+    const m = make(['zeno', null]);
     landN(m, 1, 1);
     charged(m, 0);
     const b = m.seats[1]!.landed[0]!;
     m.push(0, { t: 'magic', side: 'dark', target: 1 });
     m.step();
-    expect(b.linvel().x).toBeGreaterThan(SUPREME.fernando.pushSpeed * 0.8);
+    expect(b.linvel().x).toBeGreaterThan(SUPREME.zeno.pushSpeed * 0.8);
     m.free();
   });
 
-  it('Samuel light: ROLLBACK leva o bloco para a pose de 3 s atras', () => {
-    const m = make(['samuel']);
+  it('Bento light: ROLLBACK leva o bloco para a pose de 3 s atras', () => {
+    const m = make(['bento']);
     landN(m, 0, 1);
-    m.run(SUPREME.samuel.rollbackSeconds * S);
+    m.run(SUPREME.bento.rollbackSeconds * S);
     const b = m.seats[0]!.landed[0]!;
     const x0 = b.translation().x;
     b.setTranslation({ ...b.translation(), x: x0 + 1 }, true);
@@ -402,33 +402,33 @@ describe('supremos: light e dark', () => {
     charged(m, 0);
     light(m, 0);
     expect(b.translation().x).toBeCloseTo(x0, 2);
-    expect(m.seats[0]!.history.length).toBeLessThanOrEqual(SUPREME.samuel.rollbackSeconds * S);
+    expect(m.seats[0]!.history.length).toBeLessThanOrEqual(SUPREME.bento.rollbackSeconds * S);
     m.free();
   });
 
-  it('Samuel dark: congela os inputs do alvo por 1,5 s', () => {
-    const m = make(['samuel', null]);
+  it('Bento dark: congela os inputs do alvo por 1,5 s', () => {
+    const m = make(['bento', null]);
     charged(m, 0);
     dark(m, 0, 1);
     // A vaga 1 roda depois da 0 no mesmo tick: ja contou 1 tick.
-    expect(m.seats[1]!.lockedTicks).toBe(SUPREME.samuel.freezeSeconds * S - 1);
+    expect(m.seats[1]!.lockedTicks).toBe(SUPREME.bento.freezeSeconds * S - 1);
     const x = m.seats[1]!.active!.body.translation().x;
     send(m, 1, { t: 'move', dx: 1, dz: 0 });
     expect(m.seats[1]!.active!.body.translation().x).toBe(x);
     m.free();
   });
 
-  it('Samuel dark no 3D (N3): na Sexta 18h sobra >= 1 s da peca depois do freeze', () => {
+  it('Bento dark no 3D (N3): na Sexta 18h sobra >= 1 s da peca depois do freeze', () => {
     // Pior caso: o freeze cai no tick em que a peca nasce, no nivel mais rapido (vida ~2,1 s).
     // Com o freeze de 1,5 s sobravam ~0,63 s para agir.
-    const m = make(['samuel', null], { difficulty: 'FRIDAY_18H' });
+    const m = make(['bento', null], { difficulty: 'FRIDAY_18H' });
     const s = m.seats[1]!;
     const before = s.piecesSpawned;
     until(m, () => s.piecesSpawned !== before);
     const p = s.active!;
     charged(m, 0);
     dark(m, 0, 1);
-    expect(s.lockedTicks).toBe(SUPREME.samuel.freezeSeconds3D * S - 1);
+    expect(s.lockedTicks).toBe(SUPREME.bento.freezeSeconds3D * S - 1);
     until(m, () => s.lockedTicks === 0);
     let free = 0;
     while (s.active === p) { m.step(); free++; }
@@ -436,8 +436,8 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Nelcael light (#59): viga sem nada da torre embaixo sai; com a torre de pe, fica', () => {
-    const m = make(['nelcael']);
+  it('Otto light (#59): viga sem nada da torre embaixo sai; com a torre de pe, fica', () => {
+    const m = make(['otto']);
     landN(m, 0, 2);
     charged(m, 0); light(m, 0);
     const s = m.seats[0]!;
@@ -452,8 +452,8 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Nelcael light 2x com a viga viva (R13): troca a viga, sem ler a viga removida', () => {
-    const m = make(['nelcael']);
+  it('Otto light 2x com a viga viva (R13): troca a viga, sem ler a viga removida', () => {
+    const m = make(['otto']);
     landN(m, 0, 2);
     charged(m, 0); light(m, 0);
     const s = m.seats[0]!;
@@ -471,9 +471,9 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Nelcael light: viga fixa sobre o topo por 6 s; a peca pousa nela', () => {
+  it('Otto light: viga fixa sobre o topo por 6 s; a peca pousa nela', () => {
     const landY = (cast: boolean) => {
-      const m = make(['nelcael']);
+      const m = make(['otto']);
       landN(m, 0, 1);
       if (cast) { charged(m, 0); light(m, 0); }
       const s = m.seats[0]!;
@@ -484,7 +484,7 @@ describe('supremos: light e dark', () => {
       if (cast) {
         expect(flag(m, 0, 'bridge')).toBeDefined();
         const beam = m.snapshot().seats[0]!.bodies.at(-1)!.id;
-        m.run(SUPREME.nelcael.bridgeSeconds * S);
+        m.run(SUPREME.otto.bridgeSeconds * S);
         expect(s.bridge).toBeNull();
         expect(m.allShapes().some((x) => x.id === beam)).toBe(false);
       }
@@ -497,8 +497,8 @@ describe('supremos: light e dark', () => {
     expect(a.bodies).toBe(b.bodies + 1);
   });
 
-  it('Nelcael dark: CORS descarta input nos ticks pares e toda magia por corsSeconds', () => {
-    const m = make(['nelcael', 'pablo']);
+  it('Otto dark: CORS descarta input nos ticks pares e toda magia por corsSeconds', () => {
+    const m = make(['otto', 'ivo']);
     charged(m, 0);
     dark(m, 0, 1);
     const p = m.seats[1]!.active!;
@@ -518,10 +518,10 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Rogerio dark (CA-05): na Sexta 18h a trava acaba antes de a peca recem-nascida pousar', () => {
+  it('Dimas dark (CA-05): na Sexta 18h a trava acaba antes de a peca recem-nascida pousar', () => {
     // Pior caso: a trava cai no tick em que a peca nasce, no nivel mais rapido.
     // Com a trava antiga de 3 s a peca (vida ~2,1 s) pousava travada: 0 s de jogo.
-    const m = make(['rogerio', null], { difficulty: 'FRIDAY_18H' });
+    const m = make(['dimas', null], { difficulty: 'FRIDAY_18H' });
     const s = m.seats[1]!;
     const before = s.piecesSpawned;
     until(m, () => s.piecesSpawned !== before);
@@ -537,13 +537,13 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it(`Rogerio light: flag laser de 8 s; dark: status-modal descarta inputs por ${SUPREME.rogerio.statusModalSeconds} s`, () => {
-    const m = make(['rogerio', null]);
+  it(`Dimas light: flag laser de 8 s; dark: status-modal descarta inputs por ${SUPREME.dimas.statusModalSeconds} s`, () => {
+    const m = make(['dimas', null]);
     send(m, 1, { t: 'soft', on: true });
     expect(m.seats[1]!.soft).toBe(true);
     charged(m, 0);
     light(m, 0);
-    expect(flag(m, 0, 'laser')?.ticksLeft).toBe(SUPREME.rogerio.laserSeconds * S);
+    expect(flag(m, 0, 'laser')?.ticksLeft).toBe(SUPREME.dimas.laserSeconds * S);
     charged(m, 0);
     dark(m, 0, 1);
     send(m, 1, { t: 'soft', on: false });
@@ -554,7 +554,7 @@ describe('supremos: light e dark', () => {
     const x = p.body.translation().x;
     send(m, 1, { t: 'move', dx: 1, dz: 0 });
     expect(p.body.translation().x).toBe(x);
-    m.run(SUPREME.rogerio.statusModalSeconds * S);
+    m.run(SUPREME.dimas.statusModalSeconds * S);
     const q = m.seats[1]!.active!;
     const qx = q.body.translation().x;
     send(m, 1, { t: 'move', dx: 1, dz: 0 });
@@ -562,8 +562,8 @@ describe('supremos: light e dark', () => {
     m.free();
   });
 
-  it('Aurelio light: os 3 proximos blocos perdidos nao contam (o 4o conta)', () => {
-    const m = make(['aurelio']);
+  it('Ciro light: os 3 proximos blocos perdidos nao contam (o 4o conta)', () => {
+    const m = make(['ciro']);
     const s = m.seats[0]!;
     charged(m, 0);
     light(m, 0);
@@ -572,15 +572,15 @@ describe('supremos: light e dark', () => {
       p.body.setTranslation({ ...p.body.translation(), y: PHYSICS.killPlaneY + 0.001 }, true);
       until(m, () => s.active !== p);
     };
-    for (let i = 0; i < SUPREME.aurelio.qualityGateBlocks; i++) drop();
+    for (let i = 0; i < SUPREME.ciro.qualityGateBlocks; i++) drop();
     expect([s.lostBlocks, s.lives]).toEqual([0, m.mode.lives]);
     drop();
     expect([s.lostBlocks, s.lives]).toEqual([1, m.mode.lives - 1]);
     m.free();
   });
 
-  it('Aurelio dark: a proxima peca do alvo pousa com atrito 0,1', () => {
-    const m = make(['aurelio', null]);
+  it('Ciro dark: a proxima peca do alvo pousa com atrito 0,1', () => {
+    const m = make(['ciro', null]);
     charged(m, 0);
     dark(m, 0, 1);
     const s = m.seats[1]!;
@@ -589,12 +589,12 @@ describe('supremos: light e dark', () => {
     nextPiece(m, 1);
     const [a, b] = s.landed;
     expect(a!.collider(0).friction()).toBeCloseTo(PHYSICS.baseFriction, 6);
-    expect(b!.collider(0).friction()).toBeCloseTo(SUPREME.aurelio.jellyFriction, 6);
+    expect(b!.collider(0).friction()).toBeCloseTo(SUPREME.ciro.jellyFriction, 6);
     m.free();
   });
 
-  it('Aurelio dark: hold nao apaga a gelatina (a peca que entra no lugar herda)', () => {
-    const m = make(['aurelio', null]);
+  it('Ciro dark: hold nao apaga a gelatina (a peca que entra no lugar herda)', () => {
+    const m = make(['ciro', null]);
     charged(m, 0);
     dark(m, 0, 1);
     const s = m.seats[1]!;
@@ -608,8 +608,8 @@ describe('supremos: light e dark', () => {
 });
 
 describe('magia dark recebida (docs/0002 secao 6)', () => {
-  it('Rogerio: o escudo anula a 1a dark (evento blocked); a 2a acerta', () => {
-    const m = make(['samuel', 'rogerio']);
+  it('Dimas: o escudo anula a 1a dark (evento blocked); a 2a acerta', () => {
+    const m = make(['bento', 'dimas']);
     expect(m.snapshot().seats[1]!.magic.shield).toBe(true);
     charged(m, 0);
     dark(m, 0, 1);
@@ -623,9 +623,9 @@ describe('magia dark recebida (docs/0002 secao 6)', () => {
     m.free();
   });
 
-  it('Lauma: 2 dark com < 8 s invertem esquerda/direita por 2 s; com > 8 s nao', () => {
+  it('Brisa: 2 dark com < 8 s invertem esquerda/direita por 2 s; com > 8 s nao', () => {
     const run = (gapTicks: number) => {
-      const m = make(['pablo', 'lauma']);
+      const m = make(['ivo', 'brisa']);
       charged(m, 0);
       dark(m, 0, 1);
       m.run(gapTicks - 1);
@@ -647,8 +647,8 @@ describe('magia dark recebida (docs/0002 secao 6)', () => {
     expect(far.dx).toBeCloseTo(-PHYSICS.gridStep, 6);
   });
 
-  it('Fernando: ao levar dark, a peca ativa pula 0,5 m em +x (com snap)', () => {
-    const m = make(['pablo', 'fernando']);
+  it('Zeno: ao levar dark, a peca ativa pula 0,5 m em +x (com snap)', () => {
+    const m = make(['ivo', 'zeno']);
     const p = m.seats[1]!.active!;
     const x = p.body.translation().x;
     charged(m, 0);
@@ -661,7 +661,7 @@ describe('magia dark recebida (docs/0002 secao 6)', () => {
   });
 
   it('light nunca conta como magia recebida', () => {
-    const m = make(['fernando']);
+    const m = make(['zeno']);
     const p = m.seats[0]!.active!;
     const x = p.body.translation().x;
     charged(m, 0);
@@ -673,7 +673,7 @@ describe('magia dark recebida (docs/0002 secao 6)', () => {
 
 describe('determinismo com magia', () => {
   it('7 vagas, todos lancando, mesmos inputs = mesmo estado', () => {
-    const cast: CharacterId[] = ['suleiman', 'lauma', 'emilson', 'frederico', 'pablo', 'fernando', 'samuel'];
+    const cast: CharacterId[] = ['dorval', 'brisa', 'tavio', 'hugo', 'ivo', 'zeno', 'bento'];
     const play = () => {
       const m = make(cast, { seed: 7, mode: 'RACE', difficulty: 'FRIDAY_18H', episode: 1 });
       for (let i = 0; i < 1200; i++) {

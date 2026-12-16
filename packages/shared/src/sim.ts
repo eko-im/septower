@@ -37,13 +37,13 @@ interface ActivePiece {
   penalized: boolean;
   /** undefined = sem busca do Copiloto; null = buscou, mas a peca nao cabe. */
   placementHint?: PlacementHint | null;
-  /** Frederico: ticks em que o hard drop desta peca espera a ADR. */
+  /** Hugo: ticks em que o hard drop desta peca espera a ADR. */
   hardLockTicks: number;
-  /** Frederico: hard drop pedido durante a trava; solta quando ela acaba. */
+  /** Hugo: hard drop pedido durante a trava; solta quando ela acaba. */
   hardQueued: boolean;
   /** Mover/girar que chegou na espera de input: aplica no proximo tick livre, em ordem. */
   deferred: Command[];
-  /** Aurelio dark: pousa com atrito baixo. */
+  /** Ciro dark: pousa com atrito baixo. */
   jelly: boolean;
 }
 
@@ -96,10 +96,10 @@ export interface SeatState {
   eliminated: boolean;
   /** Saiu por AFK (forfeit): nunca vence pelo fim sem ninguem de pe (R36). */
   forfeited: boolean;
-  /** Lauma: ticks restantes de amortecimento e de recarga. */
+  /** Brisa: ticks restantes de amortecimento e de recarga. */
   tiltTicks: number;
   tiltCooldown: number;
-  /** Pablo: ticks restantes de tremor. */
+  /** Ivo: ticks restantes de tremor. */
   tremorTicks: number;
   /** Magia (docs/0002 secao 3): carga guardada, pousos contados para a proxima, recarga em ticks. */
   charge: number;
@@ -107,31 +107,31 @@ export interface SeatState {
   magicCooldown: number;
   /** Efeitos com prazo, por id (ticks restantes). Vao para `effects` no snapshot. */
   fx: Map<EffectId, number>;
-  /** Supremo que troca a proxima peca (Suleiman, Frederico). */
+  /** Supremo que troca a proxima peca (Dorval, Hugo). */
   forcedNext: PieceKind | null;
-  /** Aurelio dark: a proxima peca nasce gelatina. */
+  /** Ciro dark: a proxima peca nasce gelatina. */
   jellyNext: boolean;
-  /** Aurelio light: blocos perdidos que ainda nao contam. */
+  /** Ciro light: blocos perdidos que ainda nao contam. */
   gateLeft: number;
-  /** Rogerio: escudos contra magia dark. */
+  /** Dimas: escudos contra magia dark. */
   shields: number;
-  /** Tick da ultima magia dark recebida (Lauma). */
+  /** Tick da ultima magia dark recebida (Brisa). */
   lastDark: number | null;
-  /** Nelcael light: viga fixa temporaria. */
+  /** Otto light: viga fixa temporaria. */
   bridge: RAPIER.RigidBody | null;
-  /** Fernando light: ultima posicao livre da peca durante o z-index. */
+  /** Zeno light: ultima posicao livre da peca durante o z-index. */
   phaseClear: Vec | null;
-  /** Samuel: poses dos corpos pousados nos ultimos 3 s (1 entrada por tick). */
+  /** Bento: poses dos corpos pousados nos ultimos 3 s (1 entrada por tick). */
   history: Pose[][];
   /** Placar: supremos lancados e magias dark recebidas (sem as anuladas). */
   casts: number;
   hitsTaken: number;
-  /** Pousos da vaga (Rafael: laco e help desk contam por aqui; a arena conta os eventos `land`). */
+  /** Pousos da vaga (Jonas: laco e help desk contam por aqui; a arena conta os eventos `land`). */
   lands: number;
-  /** Rafael: blocos no laco -> ticks restantes (cada um com o proprio prazo); rodeio (light) na torre inteira. */
+  /** Jonas: blocos no laco -> ticks restantes (cada um com o proprio prazo); rodeio (light) na torre inteira. */
   lassoed: Map<RAPIER.RigidBody, number>;
   rodeoTicks: number;
-  /** Rafael: amortecimento ligado no tick anterior (para desligar 1 vez no fim). */
+  /** Jonas: amortecimento ligado no tick anterior (para desligar 1 vez no fim). */
   steadyOn: boolean;
 }
 
@@ -160,7 +160,7 @@ export class Match {
   private nextBodyId = 1;
   private shapeEvents: BodyShape[] = [];
   private readonly cellShape: RAPIER.Cuboid;
-  /** Aurelio: ticks restantes da marca de stress, por id de corpo. */
+  /** Ciro: ticks restantes da marca de stress, por id de corpo. */
   private readonly stress = new Map<number, number>();
   /** Eventos desde o ultimo snapshot() (review r3 #3). */
   private events: GameEvent[] = [];
@@ -222,7 +222,7 @@ export class Match {
 
   /**
    * Altura do topo da torre (m acima do pedestal). Aproximacao: centro do cubo + 0.5.
-   * #82: so conta corpo ligado ao pedestal (ou a viga do Nelcael) por uma cadeia de celulas que
+   * #82: so conta corpo ligado ao pedestal (ou a viga do Otto) por uma cadeia de celulas que
    * se tocam. Um bloco arremessado no ar seguia em `landed` e contava (seed 6: 42 m com 20 celulas).
    * Geometria, nao contato do Rapier: a peca que acabou de pousar ainda nao passou por um step
    * e o spawn logo depois do pouso tem de ve-la.
@@ -312,7 +312,7 @@ export class Match {
   }
 
   private copilotActive(seat: SeatState): boolean {
-    return seat.character === 'emilson' && !seat.finished && !seat.eliminated && this.winner === null;
+    return seat.character === 'tavio' && !seat.finished && !seat.eliminated && this.winner === null;
   }
 
   private spawn(seat: SeatState, forced?: PieceKind): void {
@@ -320,7 +320,7 @@ export class Match {
     seat.piecesSpawned++;
     seat.hard = false; // CA-07: o hard drop e da peca que caiu; a nova (pouso, abismo, hold) nasce na queda normal
     // #82: nascer acima so da torre punha a peca dentro de um bloco arremessado ainda no ar; o
-    // pouso sobreposto lancava a pilha (medido: 57 corpos a 70 m, 27 m/s, na vaga do Rogerio).
+    // pouso sobreposto lancava a pilha (medido: 57 corpos a 70 m, 27 m/s, na vaga do Dimas).
     const y = this.topOfLanded(seat) + PHYSICS.spawnClearance;
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(seat.originX, y, 0),
@@ -337,7 +337,7 @@ export class Match {
       const plan = bestPlacement(this, seat);
       seat.active.placementHint = plan && { x: plan.x, y: plan.y, z: plan.z, cells: plan.cells };
     }
-    // Fernando light: a peca em queda ja e sensor (buildColliders); so o ponto de volta muda.
+    // Zeno light: a peca em queda ja e sensor (buildColliders); so o ponto de volta muda.
     if (seat.fx.has('z-index')) seat.phaseClear = { x: seat.originX, y, z: 0 };
   }
 
@@ -409,7 +409,7 @@ export class Match {
     if (cmd.t === 'soft' && !cmd.on) { seat.soft = false; return; }
     const p = seat.active;
     if (!p || seat.lockedTicks > 0 || seat.fx.has('status-modal')) return;
-    // CORS (Nelcael dark): metade dos ticks sem input e nenhuma magia.
+    // CORS (Otto dark): metade dos ticks sem input e nenhuma magia.
     if (seat.fx.has('cors') && (cmd.t === 'magic' || this.tick % 2 === 0)) return;
     switch (cmd.t) {
       case 'magic': return this.magic(seat, cmd.side, cmd.target);
@@ -422,7 +422,7 @@ export class Match {
         const dx = seat.fx.has('context-switch') ? -cmd.dx : cmd.dx;
         const t = p.body.translation();
         const next = { x: t.x + dx * PHYSICS.gridStep, y: t.y, z: t.z + dz * PHYSICS.gridStep };
-        // N1 (auditoria chat-90): a borda da faixa e parede, tambem para o z-index do Fernando.
+        // N1 (auditoria chat-90): a borda da faixa e parede, tambem para o z-index do Zeno.
         if (!this.inLane(seat, p.cells, next)) { seat.cooldown = this.cooldownTicks(seat); return; }
         const free = this.canPlace(p.cells, next, p.body);
         if (free || seat.fx.has('z-index')) p.body.setTranslation(next, true);
@@ -475,7 +475,7 @@ export class Match {
     if (!p || p.holdUsed || slot >= seat.holds.length) return;
     const stored = seat.holds[slot] ?? null;
     seat.holds[slot] = p.kind;
-    if (p.jelly) seat.jellyNext = true; // a gelatina do Aurelio segue para a peca que entra
+    if (p.jelly) seat.jellyNext = true; // a gelatina do Ciro segue para a peca que entra
     this.removeBody(p.body);
     seat.piecesSpawned--; // a troca nao conta como peca nova
     this.spawn(seat, stored ?? undefined);
@@ -505,7 +505,7 @@ export class Match {
       if (this.alignedToSupport(p, snap.tolerance)) frictionMul *= snap.frictionMul;
       else seat.tremorTicks = Math.round(snap.tremorSeconds * PHYSICS.tickHz);
     }
-    const friction = p.jelly ? SUPREME.aurelio.jellyFriction : PHYSICS.baseFriction * frictionMul;
+    const friction = p.jelly ? SUPREME.ciro.jellyFriction : PHYSICS.baseFriction * frictionMul;
     for (const c of p.colliders) {
       c.setDensity(density);
       c.setFriction(friction);
@@ -533,7 +533,7 @@ export class Match {
   }
 
   /**
-   * Pablo (docs/0002): a peca pousa alinhada quando o deslocamento x/z ate o corpo que a apoia
+   * Ivo (docs/0002): a peca pousa alinhada quando o deslocamento x/z ate o corpo que a apoia
    * (pedestal ou bloco) fica a `tol` de um multiplo de 0,5 m. Apoio = 1o colisor logo abaixo de
    * uma celula, na ordem das celulas.
    * shortcut: ignora o giro do apoio; trocar por pose relativa completa se apoio girado contar.
@@ -562,7 +562,7 @@ export class Match {
     return support;
   }
 
-  /** Lauma: liga/mantem/desliga o amortecimento da torre. */
+  /** Brisa: liga/mantem/desliga o amortecimento da torre. */
   private tiltGuard(seat: SeatState): void {
     const g = seat.mods.tiltGuard;
     if (!g) return;
@@ -580,7 +580,7 @@ export class Match {
     }
   }
 
-  /** Pablo: pulsos laterais de sinal alternado na torre inteira. */
+  /** Ivo: pulsos laterais de sinal alternado na torre inteira. */
   private tremor(seat: SeatState): void {
     const g = seat.mods.gridSnap;
     if (!g || seat.tremorTicks === 0) return;
@@ -592,8 +592,8 @@ export class Match {
   }
 
   /**
-   * Rafael: laco (1 bloco) e rodeio (torre inteira) amortecem com os numeros do laco. Ao acabar os dois,
-   * desliga 1 vez. Nao mexe em torre sem Rafael (o amortecimento da Lauma e de outra vaga).
+   * Jonas: laco (1 bloco) e rodeio (torre inteira) amortecem com os numeros do laco. Ao acabar os dois,
+   * desliga 1 vez. Nao mexe em torre sem Jonas (o amortecimento da Brisa e de outra vaga).
    */
   private steady(seat: SeatState): void {
     const g = seat.mods.lasso;
@@ -618,7 +618,7 @@ export class Match {
     seat.steadyOn = on;
   }
 
-  /** Aurelio: renova a marca de corpos girando acima do limiar; as outras contam para baixo. */
+  /** Ciro: renova a marca de corpos girando acima do limiar; as outras contam para baixo. */
   private trackStress(): void {
     const g = this.seats.find((s) => s.mods.stressVision)?.mods.stressVision;
     if (!g) return;
@@ -670,7 +670,7 @@ export class Match {
     if (!id || seat.charge < 1) return;
     const ev = { tick: this.tick, from: seat.index, side, character: id };
     if (side === 'light') {
-      if (id === 'suleiman') return; // so tem a metade dark
+      if (id === 'dorval') return; // so tem a metade dark
       this.events.push({ ...ev, type: 'cast' });
       this.light(seat, id);
     } else {
@@ -678,7 +678,7 @@ export class Match {
       const t = this.seats[target]!;
       this.events.push({ ...ev, type: 'cast', to: target });
       if (t.shields > 0) {
-        t.shields--; // Rogerio: anula sem contar como magia recebida
+        t.shields--; // Dimas: anula sem contar como magia recebida
         this.events.push({ ...ev, type: 'blocked', to: target });
       } else {
         this.dark(t, id, seat.mods);
@@ -693,10 +693,10 @@ export class Match {
     seat.magicCooldown = this.ticks(this.mode.magicCooldownSeconds);
   }
 
-  private light(seat: SeatState, id: Exclude<CharacterId, 'suleiman'>): void {
+  private light(seat: SeatState, id: Exclude<CharacterId, 'dorval'>): void {
     switch (id) {
-      case 'lauma': return this.weld(seat.landed.slice(-SUPREME.lauma.weldCount));
-      case 'emilson': {
+      case 'brisa': return this.weld(seat.landed.slice(-SUPREME.brisa.weldCount));
+      case 'tavio': {
         if (this.config.mode === 'PUZZLE' && this.difficulty.puzzleSwarmFix === false) return;
         if (this.config.mode === 'SURVIVAL' && this.difficulty.survivalSwarmFix === false) return;
         let worst: RAPIER.RigidBody | null = null;
@@ -715,10 +715,10 @@ export class Match {
         this.teleported(worst);
         return;
       }
-      case 'frederico': seat.forcedNext = 'I'; return;
-      case 'pablo': {
+      case 'hugo': seat.forcedNext = 'I'; return;
+      case 'ivo': {
         const top = [...seat.landed].sort((a, b) => b.translation().y - a.translation().y)
-          .slice(0, SUPREME.pablo.realignCount);
+          .slice(0, SUPREME.ivo.realignCount);
         for (const b of top) {
           const s = this.supportOf(b, this.shapeOf(b).cells);
           if (!s) continue;
@@ -732,11 +732,11 @@ export class Match {
         }
         return;
       }
-      case 'fernando':
-        seat.fx.set('z-index', this.ticks(SUPREME.fernando.phaseSeconds));
+      case 'zeno':
+        seat.fx.set('z-index', this.ticks(SUPREME.zeno.phaseSeconds));
         seat.phaseClear = seat.active ? { ...seat.active.body.translation() } : null;
         return;
-      case 'samuel': {
+      case 'bento': {
         const old = seat.history[0];
         if (!old) return;
         for (const { body, pos, rot } of old) {
@@ -749,7 +749,7 @@ export class Match {
         }
         return;
       }
-      case 'nelcael': {
+      case 'otto': {
         // shortcut: viga no topo, centrada no pedestal, em vez de "entre as 2 colunas mais altas"; medir colunas se o jogo pedir.
         // R13 (#33): sem o null, towerHeight logo abaixo lia a viga ja removida (wasm 'unreachable').
         if (seat.bridge) { this.removeBody(seat.bridge); seat.bridge = null; }
@@ -766,20 +766,20 @@ export class Match {
         this.meta.set(body.handle, shape);
         this.shapeEvents.push(shape);
         seat.bridge = body;
-        seat.fx.set('bridge', this.ticks((this.config.mode === 'PUZZLE' ? this.difficulty.puzzleBridgeSeconds : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalBridgeSeconds : undefined) ?? SUPREME.nelcael.bridgeSeconds));
+        seat.fx.set('bridge', this.ticks((this.config.mode === 'PUZZLE' ? this.difficulty.puzzleBridgeSeconds : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalBridgeSeconds : undefined) ?? SUPREME.otto.bridgeSeconds));
         return;
       }
-      case 'rogerio': seat.fx.set('laser', this.ticks(SUPREME.rogerio.laserSeconds)); return;
-      case 'aurelio': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalQualityGateBlocks : undefined) ?? SUPREME.aurelio.qualityGateBlocks; return;
-      case 'rafael': seat.rodeoTicks = this.ticks(SUPREME.rafael.rodeoSeconds); return;
-      case 'rose':
+      case 'dimas': seat.fx.set('laser', this.ticks(SUPREME.dimas.laserSeconds)); return;
+      case 'ciro': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalQualityGateBlocks : undefined) ?? SUPREME.ciro.qualityGateBlocks; return;
+      case 'jonas': seat.rodeoTicks = this.ticks(SUPREME.jonas.rodeoSeconds); return;
+      case 'yara':
         if (!seat.mods.selfShield) return; // R34: SURVIVAL Sexta 6 vagas, a light nao da escudo
-        seat.shields = Math.min(seat.shields + 1, SUPREME.rose.maxShields);
+        seat.shields = Math.min(seat.shields + 1, SUPREME.yara.maxShields);
         return;
     }
   }
 
-  /** Lauma light: junta fixa entre cada par seguido de corpos. */
+  /** Brisa light: junta fixa entre cada par seguido de corpos. */
   private weld(bodies: RAPIER.RigidBody[]): void {
     for (let i = 1; i < bodies.length; i++) {
       const a = bodies[i - 1]!;
@@ -803,27 +803,27 @@ export class Match {
 
   private dark(t: SeatState, id: CharacterId, caster: Modifiers): void {
     switch (id) {
-      case 'suleiman': t.forcedNext = 'MEGA6'; return;
-      case 'lauma': t.fx.set('rotation-lock', this.ticks(SUPREME.lauma.rotationLockSeconds)); return;
-      case 'emilson': t.fx.set('fake-preview', this.ticks(SUPREME.emilson.fakePreviewSeconds)); return;
-      case 'frederico': t.forcedNext = 'NFR8'; return;
-      case 'pablo': t.fx.set('low-contrast', this.ticks(SUPREME.pablo.lowContrastSeconds)); return;
-      case 'fernando': {
+      case 'dorval': t.forcedNext = 'MEGA6'; return;
+      case 'brisa': t.fx.set('rotation-lock', this.ticks(SUPREME.brisa.rotationLockSeconds)); return;
+      case 'tavio': t.fx.set('fake-preview', this.ticks(SUPREME.tavio.fakePreviewSeconds)); return;
+      case 'hugo': t.forcedNext = 'NFR8'; return;
+      case 'ivo': t.fx.set('low-contrast', this.ticks(SUPREME.ivo.lowContrastSeconds)); return;
+      case 'zeno': {
         let top: RAPIER.RigidBody | null = null;
         for (const b of t.landed) if (!top || b.translation().y > top.translation().y) top = b;
-        top?.applyImpulse({ x: SUPREME.fernando.pushSpeed * top.mass(), y: 0, z: 0 }, true);
+        top?.applyImpulse({ x: SUPREME.zeno.pushSpeed * top.mass(), y: 0, z: 0 }, true);
         return;
       }
-      case 'samuel': {
+      case 'bento': {
         // N3: no 3D a peca vive ~2,1-2,5 s; 1,5 s de freeze deixava 0,63 s na Sexta 18h.
-        const s = this.difficulty.lockZ ? SUPREME.samuel.freezeSeconds : SUPREME.samuel.freezeSeconds3D;
+        const s = this.difficulty.lockZ ? SUPREME.bento.freezeSeconds : SUPREME.bento.freezeSeconds3D;
         t.lockedTicks = Math.max(t.lockedTicks, this.ticks(s));
         return;
       }
-      case 'nelcael': t.fx.set('cors', this.ticks(SUPREME.nelcael.corsSeconds)); return;
-      case 'rogerio': t.fx.set('status-modal', this.ticks(SUPREME.rogerio.statusModalSeconds)); return;
-      case 'aurelio': t.jellyNext = true; return;
-      case 'rafael': {
+      case 'otto': t.fx.set('cors', this.ticks(SUPREME.otto.corsSeconds)); return;
+      case 'dimas': t.fx.set('status-modal', this.ticks(SUPREME.dimas.statusModalSeconds)); return;
+      case 'ciro': t.jellyNext = true; return;
+      case 'jonas': {
         // Laco: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
         const p = t.active;
         if (!p || !caster.rivalLasso) return;
@@ -835,7 +835,7 @@ export class Match {
         }
         return;
       }
-      case 'rose': t.forcedNext = SUPREME.rose.darkPiece; return;
+      case 'yara': t.forcedNext = SUPREME.yara.darkPiece; return;
     }
   }
 
@@ -866,11 +866,11 @@ export class Match {
     this.snapped.add(this.shapeOf(b).id);
   }
 
-  /** Samuel: guarda a pose dos corpos pousados, 1 entrada por tick, ate 3 s. */
+  /** Bento: guarda a pose dos corpos pousados, 1 entrada por tick, ate 3 s. */
   private recordHistory(): void {
-    const keep = this.ticks(SUPREME.samuel.rollbackSeconds);
+    const keep = this.ticks(SUPREME.bento.rollbackSeconds);
     for (const seat of this.seats) {
-      if (seat.character !== 'samuel') continue;
+      if (seat.character !== 'bento') continue;
       seat.history.push(seat.landed.map((body) => ({ body, pos: { ...body.translation() }, rot: { ...body.rotation() } })));
       if (seat.history.length > keep) seat.history.shift();
     }
@@ -941,7 +941,7 @@ export class Match {
         if (!seat.eliminated) this.loseBlock(seat);
       }
     }
-    // A viga do Nelcael e fixa: sem nada da torre embaixo ela ficava no ar e segurava a pilha
+    // A viga do Otto e fixa: sem nada da torre embaixo ela ficava no ar e segurava a pilha
     // de cima (#59, seed 99: viga a 9,46 m sobre um so andar no chao). Sem apoio, a viga sai.
     const bridge = seat.bridge;
     if (bridge && !this.bridgeSupported(seat, bridge)) {
@@ -984,11 +984,11 @@ export class Match {
         const t = p.body.translation();
         const target = { x: t.x, y: t.y - this.fallSpeed(seat) * dt, z: t.z };
         if (seat.fx.has('z-index')) {
-          // Fernando light: a peca para no ar enquanto atravessa.
+          // Zeno light: a peca para no ar enquanto atravessa.
         } else if (seat.atGoal && seat.finishTicks > 0) {
           // Auditoria 2 F1: com a contagem correndo a peca espera no alto. A queda (2,3-3,75 s) era
           // menor ou igual aos 3 s e cada pouso zerava a conta: torre de 40 m sem vencer. So durante a
-          // contagem: segurar sempre que a torre passa da meta derrubava a Rose a 0,25x no winrate.
+          // contagem: segurar sempre que a torre passa da meta derrubava a Yara a 0,25x no winrate.
         } else if (target.y + Math.min(...p.cells.map((c) => c[1])) - 0.5 < PHYSICS.activeLostY) {
           // A4: abaixo da base do pedestal sem ter pousado, nada pega a peca. Sai ja, nao a -10 m.
           this.removeBody(p.body);

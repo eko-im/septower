@@ -7,7 +7,7 @@ import {
 beforeAll(async () => { await initPhysics(); });
 
 const base = (over: Partial<MatchConfig> = {}): MatchConfig => ({
-  seed: 42, seats: [{ character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek', ...over,
+  seed: 42, seats: [{ character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter', ...over,
 });
 const solo = (c: CharacterId | null, over: Partial<MatchConfig> = {}) => new Match(base({ seats: [{ character: c }], ...over }));
 
@@ -132,16 +132,16 @@ describe('protocolo', () => {
   });
 });
 
-describe('elenco Vek (so efeitos marcados implemented)', () => {
-  it('Suleiman: ve 3 pecas e cai 15% mais rapido', () => {
-    const s = solo('suleiman'), n = solo(null);
+describe('elenco Datacenter (so efeitos marcados implemented)', () => {
+  it('Dorval: ve 3 pecas e cai 15% mais rapido', () => {
+    const s = solo('dorval'), n = solo(null);
     expect(s.seats[0]!.queue.length).toBe(3);
     expect(n.seats[0]!.queue.length).toBe(1);
     expect(s.fallSpeed(s.seats[0]!) / n.fallSpeed(n.seats[0]!)).toBeCloseTo(1.15, 6);
     s.free(); n.free();
   });
 
-  it('Suleiman e Samuel: blocos baixos pesam mais que o padrao', () => {
+  it('Dorval e Bento: blocos baixos pesam mais que o padrao', () => {
     const mass = (c: CharacterId | null) => {
       const m = solo(c, { mode: 'RACE' });
       m.run(PHYSICS.tickHz * 5);
@@ -150,12 +150,12 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
       return v;
     };
     const ref = mass(null);
-    expect(mass('suleiman') / ref).toBeCloseTo(1.15, 3);
-    expect(mass('samuel') / ref).toBeCloseTo(1.35, 3);
+    expect(mass('dorval') / ref).toBeCloseTo(1.15, 3);
+    expect(mass('bento') / ref).toBeCloseTo(1.35, 3);
   });
 
-  it('Frederico: 2 slots de hold independentes', () => {
-    const m = solo('frederico');
+  it('Hugo: 2 slots de hold independentes', () => {
+    const m = solo('hugo');
     const s = m.seats[0]!;
     const first = s.active!.kind;
     m.push(0, { t: 'hold', slot: 0 });
@@ -171,7 +171,7 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     m.free(); n.free();
   });
 
-  it('Fernando: move ~30% mais vezes no mesmo tempo', () => {
+  it('Zeno: move ~30% mais vezes no mesmo tempo', () => {
     const moved = (c: CharacterId | null) => {
       const m = solo(c);
       const x0 = m.seats[0]!.active!.body.translation().x;
@@ -180,11 +180,11 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
       m.free();
       return dx;
     };
-    expect(moved('fernando')).toBeGreaterThan(moved(null));
+    expect(moved('zeno')).toBeGreaterThan(moved(null));
   });
 
-  it('Emilson: o 8o giro na mesma peca dispara HTTP 429 e trava inputs 1,2 s', () => {
-    const m = solo('emilson', { difficulty: 'STAFF' });
+  it('Tavio: o 8o giro na mesma peca dispara HTTP 429 e trava inputs 1,2 s', () => {
+    const m = solo('tavio', { difficulty: 'STAFF' });
     const s = m.seats[0]!;
     for (let i = 0; i < 8; i++) { m.push(0, { t: 'rotate', axis: 'y', dir: 1 }); m.run(PHYSICS.inputCooldownTicks); }
     expect(s.lockedTicks).toBeGreaterThan(0);
@@ -195,9 +195,9 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     m.free();
   });
 
-  it('Nelcael: a peca megaPieceEvery e o mega-bloco de 6 cubos', () => {
-    const every = resolveModifiers('nelcael').megaPieceEvery;
-    const m = solo('nelcael');
+  it('Otto: a peca megaPieceEvery e o mega-bloco de 6 cubos', () => {
+    const every = resolveModifiers('otto').megaPieceEvery;
+    const m = solo('otto');
     const kinds: string[] = [m.seats[0]!.active!.kind];
     while (m.seats[0]!.piecesSpawned < every) {
       const n = m.seats[0]!.piecesSpawned;
@@ -209,8 +209,8 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     m.free();
   });
 
-  it('Rogerio: perdeu bloco, as 2 proximas pecas caem 25% mais rapido', () => {
-    const m = solo('rogerio');
+  it('Dimas: perdeu bloco, as 2 proximas pecas caem 25% mais rapido', () => {
+    const m = solo('dimas');
     const s = m.seats[0]!;
     const normal = m.fallSpeed(s);
     for (let i = 0; i < 40; i++) { m.push(0, { t: 'move', dx: 1, dz: 0 }); m.run(PHYSICS.inputCooldownTicks); }
@@ -219,7 +219,7 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
     m.free();
   });
 
-  it('Aurelio: precisa de +0,25 s de estabilidade para cruzar a chegada', () => {
+  it('Ciro: precisa de +0,25 s de estabilidade para cruzar a chegada', () => {
     const need = (c: CharacterId | null) => {
       const m = solo(c, { mode: 'RACE' });
       const s = m.seats[0]!;
@@ -227,23 +227,23 @@ describe('elenco Vek (so efeitos marcados implemented)', () => {
       m.free();
       return v;
     };
-    expect(need('aurelio') - need(null)).toBe(0.25 * PHYSICS.tickHz);
+    expect(need('ciro') - need(null)).toBe(0.25 * PHYSICS.tickHz);
   });
 
   it('honestidade: todo efeito implemented.sim tem teste; ui so com sim', () => {
     const covered = new Set([
-      'suleiman.passive', 'suleiman.deficiency', 'samuel.passive', 'frederico.passive', 'fernando.passive',
-      'emilson.deficiency', 'nelcael.deficiency', 'rogerio.deficiency', 'aurelio.deficiency',
+      'dorval.passive', 'dorval.deficiency', 'bento.passive', 'hugo.passive', 'zeno.passive',
+      'tavio.deficiency', 'otto.deficiency', 'dimas.deficiency', 'ciro.deficiency',
       // roster-mechanics.test.ts (round 2)
-      'lauma.passive', 'pablo.passive', 'pablo.deficiency', 'nelcael.passive', 'frederico.deficiency',
-      'samuel.deficiency', 'aurelio.passive',
-      'emilson.passive', // snapshot.test.ts: geometria do encaixe, troca no Hold e fisica inalterada
-      // magic.test.ts (round 3): os 10 supremos, magia dark recebida e o escudo do Rogerio
-      ...(['suleiman', 'lauma', 'emilson', 'frederico', 'pablo', 'fernando', 'samuel', 'nelcael', 'rogerio', 'aurelio'] as const)
+      'brisa.passive', 'ivo.passive', 'ivo.deficiency', 'otto.passive', 'hugo.deficiency',
+      'bento.deficiency', 'ciro.passive',
+      'tavio.passive', // snapshot.test.ts: geometria do encaixe, troca no Hold e fisica inalterada
+      // magic.test.ts (round 3): os 10 supremos, magia dark recebida e o escudo do Dimas
+      ...(['dorval', 'brisa', 'tavio', 'hugo', 'ivo', 'zeno', 'bento', 'otto', 'dimas', 'ciro'] as const)
         .map((id) => `${id}.supreme`),
-      'lauma.deficiency', 'fernando.deficiency', 'rogerio.passive',
-      // roster-rafael-rose.test.ts
-      ...(['rafael', 'rose'] as const).flatMap((id) => (['passive', 'supreme', 'deficiency'] as const).map((k) => `${id}.${k}`)),
+      'brisa.deficiency', 'zeno.deficiency', 'dimas.passive',
+      // roster-jonas-yara.test.ts
+      ...(['jonas', 'yara'] as const).flatMap((id) => (['passive', 'supreme', 'deficiency'] as const).map((k) => `${id}.${k}`)),
     ]);
     const claimed = (field: 'sim' | 'ui') => new Set(ROSTER.flatMap((c) =>
       (['passive', 'supreme', 'deficiency'] as const).filter((k) => c[k].implemented[field]).map((k) => `${c.id}.${k}`),

@@ -8,7 +8,7 @@ describe('enabledActions', () => {
   it('2.5D (PLENO) libera so x e giro em z; 1 hold', () => {
     expect([...enabledActions('PLENO', 1)].sort()).toEqual(['hard', 'hold0', 'left', 'right', 'rotZn', 'rotZp', 'soft']);
   });
-  it('3D (STAFF) libera z e os 3 eixos; Frederico ganha o 2o hold', () => {
+  it('3D (STAFF) libera z e os 3 eixos; Hugo ganha o 2o hold', () => {
     const a = enabledActions('STAFF', 2);
     for (const x of ALL) expect(a.has(x)).toBe(true);
   });
@@ -84,9 +84,9 @@ describe('Edges: envia na borda, nunca por quadro', () => {
   });
   it('ritmo segue a espera do personagem, com teto de 20 msg/s', () => {
     expect(repeatIntervalMs(null)).toBeCloseTo(1000 * 8 / 120);
-    expect(repeatIntervalMs('fernando')).toBe(50); // 0,7 x 8 = 6 ticks = 50 ms = 20/s
-    expect(hold2s('fernando').sent.length).toBeLessThanOrEqual(40);
-    for (const c of ['suleiman', 'lauma', 'emilson', 'frederico', 'pablo', 'fernando', 'samuel', 'nelcael', 'rogerio', 'aurelio'] as const) {
+    expect(repeatIntervalMs('zeno')).toBe(50); // 0,7 x 8 = 6 ticks = 50 ms = 20/s
+    expect(hold2s('zeno').sent.length).toBeLessThanOrEqual(40);
+    for (const c of ['dorval', 'brisa', 'tavio', 'hugo', 'ivo', 'zeno', 'bento', 'otto', 'dimas', 'ciro'] as const) {
       expect(repeatIntervalMs(c), c).toBeGreaterThanOrEqual(50);
     }
   });

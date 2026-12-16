@@ -38,7 +38,7 @@ export class PlacementGhost {
     let n = 0;
     if (snap && snap.winner === null) for (const seat of snap.seats) {
       const hint = seat.placementHint, place = places[seat.index];
-      if (!hint || !place || seat.character !== 'emilson' || seat.finished || seat.eliminated) continue;
+      if (!hint || !place || seat.character !== 'tavio' || seat.finished || seat.eliminated) continue;
       const c = Math.cos(place.yaw), s = Math.sin(place.yaw);
       for (const cell of hint.cells) {
         let mesh = this.cells[n];

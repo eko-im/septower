@@ -16,7 +16,7 @@ export const MAX_REPEAT_PER_SEC = 20;
 
 /**
  * Intervalo de repeticao: a espera do jogo (inputCooldownTicks / tickHz) vezes o inputCooldownMul do personagem.
- * shortcut: ignora o highCooldownMul do Nelcael (depende da altura da torre, que o controle nao calcula);
+ * shortcut: ignora o highCooldownMul do Otto (depende da altura da torre, que o controle nao calcula);
  * nesse caso o sim descarta o move extra. Trocar se o snapshot passar a mandar a espera atual.
  */
 export function repeatIntervalMs(character: CharacterId | null): number {

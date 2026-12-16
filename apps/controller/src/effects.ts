@@ -89,7 +89,7 @@ export function lockReasons(seat: SelfSnapshot, tickHz: number): LockReason[] {
   const out: LockReason[] = [];
   if (seat.lockedTicks > 0) {
     const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1).replace('.', ',');
-    const why = seat.character === 'emilson' ? 'HTTP 429: ' : seat.character === 'rafael' ? 'telefone do suporte: ' : '';
+    const why = seat.character === 'tavio' ? 'HTTP 429: ' : seat.character === 'jonas' ? 'telefone do suporte: ' : '';
     out.push({ id: 'locked', icon: '⊘', text: `${why}travado ${s} s` });
   }
   for (const e of seat.effects) {

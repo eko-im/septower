@@ -26,7 +26,7 @@ export function shapesOf(snap: MatchSnapshot): BodyShape[] {
 export function copilotoSample(withHint: boolean): MatchSnapshot {
   const rot = { x: 0, y: 0, z: 0, w: 1 };
   const seat: SeatSnapshot = {
-    ...FIXTURE.seats[0]!, index: 0, character: 'emilson', effects: [], height: 2,
+    ...FIXTURE.seats[0]!, index: 0, character: 'tavio', effects: [], height: 2,
     bodies: [
       { id: 1, kind: 'O', pos: { x: 0.5, y: 0.5, z: 0 }, rot },
       { id: 2, kind: 'T', pos: { x: 0.5, y: 7.5, z: 0 }, rot },
@@ -37,13 +37,13 @@ export function copilotoSample(withHint: boolean): MatchSnapshot {
 }
 
 /**
- * Em ?demo=magic, alem dos eventos da fixture: 2 supremos light sem flag (solda da Lauma, ROLLBACK do Samuel),
+ * Em ?demo=magic, alem dos eventos da fixture: 2 supremos light sem flag (solda da Brisa, ROLLBACK do Bento),
  * para a cena mostrar o desenho de cues.ts. Mesma forma de evento que o sim manda.
  */
 export function cueEvents(fixture: MatchSnapshot): GameEvent[] {
   const at = (c: CharacterId) => fixture.seats.find((s) => s.character === c)?.index;
   const out: GameEvent[] = [];
-  for (const c of ['lauma', 'samuel'] as const) {
+  for (const c of ['brisa', 'bento'] as const) {
     const i = at(c);
     if (i !== undefined) out.push({ tick: fixture.tick + 4, type: 'cast', from: i, side: 'light', character: c });
   }
@@ -94,10 +94,10 @@ export function towerize(fixture: MatchSnapshot = FIXTURE, height = 12): DemoMat
 }
 
 /**
- * Segunda escalacao para screenshot: a fixture senta 7 dos 12 (sem Suleiman, Emilson, Rogerio, Rafael e Rose).
+ * Segunda escalacao para screenshot: a fixture senta 7 dos 12 (sem Dorval, Tavio, Dimas, Jonas e Yara).
  * Troca so o personagem de 5 vagas, para o pixel-diff de uma cena desenhar os bonecos que faltam.
  */
-export const CAST_B: Readonly<Record<number, CharacterId>> = { 0: 'suleiman', 1: 'rafael', 2: 'rose', 4: 'emilson', 5: 'rogerio' };
+export const CAST_B: Readonly<Record<number, CharacterId>> = { 0: 'dorval', 1: 'jonas', 2: 'yara', 4: 'tavio', 5: 'dimas' };
 
 export function recast(fixture: MatchSnapshot, cast: Readonly<Record<number, CharacterId>>): MatchSnapshot {
   return { ...fixture, seats: fixture.seats.map((s) => ({ ...s, character: cast[s.index] ?? s.character })) };

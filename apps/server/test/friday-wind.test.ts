@@ -12,7 +12,7 @@ function race(k: number) {
   const seed = 9000 + k;
   const seats = [3, 5, 7][k % 3]!;
   const cast = Array.from({ length: seats }, (_, i) => IDS[(k * 7 + i) % IDS.length]!);
-  const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty: 'FRIDAY_18H', episode: 1, theme: 'vek' });
+  const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty: 'FRIDAY_18H', episode: 1, theme: 'datacenter' });
   const bots: Bot[] = cast.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(seed * 31 + i) }));
   while (m.winner === null && m.tick < 240 * S) {
     for (const b of bots) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);

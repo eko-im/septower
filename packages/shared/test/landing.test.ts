@@ -5,7 +5,7 @@ beforeAll(async () => { await initPhysics(); });
 
 const cfg = (seats = 1): MatchConfig => ({
   seed: 42, seats: Array.from({ length: seats }, () => ({ character: null })),
-  mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek',
+  mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter',
 });
 
 /** Roda ate a vaga ter pousado `n` pecas (ou estourar o limite de ticks). */
