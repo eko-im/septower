@@ -59,9 +59,6 @@
       @media (max-width: 700px) {
         .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(30vh, 1fr); grid-template-areas: 'brand' 'join' 'side' 'howto' 'stage'; row-gap: 10px; padding: 12px 12px 0; }
         .lobby .logo { font-size: 52px; letter-spacing: 0.08em; }
-        /* Celular: Sair sai do canto (cobriria o titulo centralizado) e vira a primeira linha do lobby, alinhada a direita. */
-        .lobby .logout { position: static; grid-area: out; justify-self: end; margin-bottom: -4px; }
-        .lobby:has(.logout) { grid-template-rows: auto auto auto auto auto minmax(30vh, 1fr); grid-template-areas: 'out' 'brand' 'join' 'side' 'howto' 'stage'; }
         .lobby .stripe span { width: 9vw; }
         .lobby .tagline { font-size: 16px; }
         .lobby .panel { padding: 10px 12px; }
@@ -97,6 +94,12 @@
       .end-match[hidden] { display: none; }
       .lobby .logout { position: absolute; right: 16px; top: 12px; pointer-events: auto; padding: 4px 14px; border-radius: 999px; background: #000a; border: 1px solid #ffd27a66; color: #ffd27a; font-size: 16px; font-weight: 700; text-decoration: none; }
       .lobby .logout:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+      @media (max-width: 700px) {
+        /* Celular: Sair sai do canto (cobriria o titulo centralizado) e vira a primeira linha do lobby, alinhada a direita.
+           Depois da regra base: mesma especificidade, quem vem por ultimo vale. */
+        .lobby .logout { position: static; grid-area: out; justify-self: end; margin-bottom: -4px; }
+        .lobby:has(.logout) { grid-template-rows: auto auto auto auto auto minmax(30vh, 1fr); grid-template-areas: 'out' 'brand' 'join' 'side' 'howto' 'stage'; }
+      }
       .series-label { position: absolute; left: 16px; top: 12px; padding: 4px 14px; border-radius: 999px; background: #000a; border: 2px solid #9ad0ff; font-size: 20px; font-weight: 800; color: #cfe8ff; }
       .series-label[hidden], .series-note[hidden], .results table[hidden] { display: none; }
       .goal-label { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 4px 18px; border-radius: 999px; background: #000a; border: 2px solid #ffd27a; font-size: 26px; font-weight: 800; letter-spacing: 0.1em; color: #ffd27a; text-shadow: 0 2px 6px #000; }
