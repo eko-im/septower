@@ -40,7 +40,7 @@ Fonte: dados de compatibilidade da MDN para [`Gamepad`](https://github.com/mdn/b
 
 | Navegador | `getGamepads()` | `vibrationActuator` |
 |---|---|---|
-| Chrome desktop / Android | 35 (21 com prefixo `webkit`) / igual | 68 / igual |
+| Chrome desktop / Android | 35 (21 com prefixo `webkit`) / 35 (25 com prefixo) | 68 / igual |
 | Edge | 12 | 79 (Chromium) |
 | Firefox desktop / Android | 29 / 32 | não ([`hapticActuators`](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad/hapticActuators) é não padrão e obsoleto) |
 | Safari macOS | 10.1 | 16.4 ([notas do Safari 16.4](https://developer.apple.com/documentation/safari-release-notes/safari-16_4-release-notes)) |
@@ -92,8 +92,9 @@ A P2 traz a matriz de aparelhos, sem promessa de suporte.
 
 ### Recarga da arena e reinício do servidor (decisão da P1)
 
-- **Recarga com o servidor vivo:** a arena guarda no `sessionStorage` o código da sala e os `seatToken` das vagas locais. Ao recarregar com esses dados, ela manda `watch` (não `create`) e vira espectadora, porque a anfitriã não volta (`room.ts:164-168`, `:207`). Cada controle retoma sua vaga com `resume` (`server.ts:641-650`). A espectadora só retoma as vagas cujo token já tem. Ela não cria vaga nova, não configura e não inicia partida. A partida em curso termina normalmente. Para jogar de novo, cria-se sala nova e todos entram outra vez.
-- **Reinício do servidor (1012) ou `bad_token`:** as salas foram apagadas (`server.ts:710-714`). A arena descarta tokens e código, cria sala nova, e cada controle precisa de ✕/A de novo.
+- **Recarga com o servidor vivo:** a arena guarda no `sessionStorage` o código da sala e os `seatToken` das vagas locais. Ao recarregar com esses dados, ela manda `watch` (não `create`) no socket da arena e vira espectadora, porque a anfitriã não volta (`room.ts:164-168`, `:207`). Esse socket fica preso à sala: um `resume` nele devolve `wrong_phase` (`server.ts:617-624`, `:641-642`). Por isso a espectadora abre **um socket novo por `seatToken`** e manda `resume` em cada um (`server.ts:641-650`, `room.ts:191-200`). Ela não manda `join`: só a arena anfitriã cria vaga local nova. A espectadora também não configura nem inicia partida. A partida em curso termina normalmente. Para jogar de novo, cria-se sala nova e todos entram outra vez.
+- **`bad_token` num `resume`:** vale só para aquela vaga. O servidor responde assim também a token desconhecido ou fora do escopo (`server.ts:643-646`). A arena descarta aquele token e aquela vaga e segue com as outras; a sala não é recriada.
+- **Sala perdida:** só um fechamento 1012 ou um `no_room` no `watch` da sala antiga provam que a sala acabou (`server.ts:621-622`, `:713-714`). Nesses dois casos a arena descarta tokens e código, cria sala nova, e cada controle precisa de ✕/A de novo.
 - **Mudança de servidor que daria mais, fora da P1:** um token de anfitriã. O `role` entregaria o token e uma nova `ArenaMsg` reclamaria o papel; `Room.addArena` aceitaria quem tem o token. Isso abre exceção à regra «ninguém herda» (#78) e pede revisão de segurança própria.
 
 ## Mapeamento
@@ -154,7 +155,7 @@ Na P2, o jogador pode trocar a família nas opções (fica no `localStorage`). D
   - retorno com um único `id` igual;
   - empate pede escolha;
   - índice reaproveitado por outro controle;
-  - 1012 ou `bad_token` descarta tokens.
+  - 1012, ou `no_room` no `watch` da sala antiga, descarta todos os tokens e cria sala nova; `bad_token` num `resume` descarta só aquela vaga.
 - Despachante de vibração com atuador falso que registra chamadas e outro que rejeita.
 
 **E2E (Playwright).** Controles simulados tornam o teste reproduzível e independente de hardware ([`addInitScript`](https://playwright.dev/docs/api/class-browsercontext#browser-context-add-init-script)):
@@ -163,8 +164,9 @@ Na P2, o jogador pode trocar a família nas opções (fica no `localStorage`). D
 3. Roteiro: dois controles falsos entram na arena, escolhem personagem, ficam prontos com um celular emulado e mandam `move`. A sala mostra 3 vagas e `dropped.rate` fica em 0.
 4. Desconectar e reconectar um controle retoma a mesma vaga.
 5. Empate: dois controles com o mesmo `id` caem e voltam em ordem inversa; nenhum retoma sozinho, e a arena pede a escolha.
-6. Recarregar a arena no meio da partida: ela volta como espectadora, as duas vagas locais retomam e a partida termina.
-7. Reiniciar o servidor: a arena cria sala nova e os controles precisam de ✕/A.
+6. Recarregar a arena no meio da partida: ela volta como espectadora com `watch`, abre um socket por `seatToken` com `resume`, sem `join`; as duas vagas locais retomam e a partida termina.
+7. Um dos dois tokens salvos é inválido: aquela vaga recebe `bad_token` e é descartada; a outra retoma e a sala continua.
+8. Reiniciar o servidor (1012): a arena cria sala nova e os controles precisam de ✕/A.
 
 **Manual.** Matriz curta com aparelhos reais: `id` lido, `mapping`, todos os botões, vibração, tempo até a primeira ação.
 
@@ -193,13 +195,14 @@ Na P2, o jogador pode trocar a família nas opções (fica no `localStorage`). D
 - [ ] Resultado em HTTP da LAN anotado.
 
 **P1. Cenário (b) com a opção A.** DoD:
-- [ ] Módulo de vagas locais só na arena anfitriã, reusando `input.ts`.
+- [ ] Módulo de vagas locais reusando `input.ts`; só a arena anfitriã cria vaga nova (`join`).
 - [ ] Diff em `apps/server` e `packages/shared/src/net.ts` = 0 linhas.
 - [ ] E2E com 2 controles falsos + 1 celular emulado: entram, jogam e terminam a partida; `dropped.rate` = 0.
 - [ ] Desconectar com reserva e retorno pelo único `id` igual (E2E).
 - [ ] Empate de `id` não retoma sozinho e pede escolha (E2E).
-- [ ] Recarga da arena com servidor vivo: volta como espectadora, retoma só as vagas com token e a partida em curso termina; «jogar de novo» leva a sala nova (E2E).
-- [ ] Reinício do servidor (1012) ou `bad_token`: tokens descartados, sala nova, novas entradas (E2E).
+- [ ] Recarga da arena com servidor vivo: volta como espectadora com `watch`, abre um socket novo por `seatToken` com `resume`, não manda `join`, e a partida em curso termina; «jogar de novo» leva a sala nova (E2E).
+- [ ] `bad_token` num `resume` descarta só aquela vaga e a sala continua (E2E).
+- [ ] 1012, ou `no_room` no `watch` da sala antiga: tokens descartados, sala nova, novas entradas (E2E).
 - [ ] Intervalo entre leituras medido com a arena desenhando (p50 e p95 em `performance.now()`), anotado.
 - [ ] Arena sem foco: comportamento medido em Chrome e Firefox, anotado.
 - [ ] Vibração no controle local com atuador falso (unidade).
