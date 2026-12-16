@@ -31,7 +31,7 @@ export type PropId =
   | 'cyber-magnifier' | 'reopened-stamp'
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
-  | 'solution-diagram' | 'req-scroll';
+  | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -131,6 +131,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#8a4f7d', bottom: '#2a2a30', hair: '#3a2418', hairStyle: 'curly-bob', skin: TOY_SKIN, accent: '#2bb673', glow: '#7ff0b4',
     build: { width: 1, height: 1 }, props: ['round-glasses', 'req-scroll'],
     look: 'chanel cacheado castanho, oculos redondos, blusa ameixa, lista de requisitos desenrolada',
+  },
+  // Nova: coque escuro, camisa creme e headset com microfone. Nada dos cabos do Jonas.
+  rita: {
+    top: '#f2e8d5', bottom: '#3a3f58', hair: '#24170f', hairStyle: 'bun', skin: TOY_SKIN, accent: '#3d5afe', glow: '#8c9eff',
+    build: { width: 0.92, height: 1.02 }, props: ['headset', 'support-ticket'],
+    look: 'coque escuro, camisa creme, headset com microfone, chamado resolvido na mao',
   },
 };
 

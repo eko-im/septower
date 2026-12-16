@@ -321,7 +321,7 @@ export class Match {
     seat.hard = false; // CA-07: o hard drop e da peca que caiu; a nova (pouso, abismo, hold) nasce na queda normal
     // #82: nascer acima so da torre punha a peca dentro de um bloco arremessado ainda no ar; o
     // pouso sobreposto lancava a pilha (medido: 57 corpos a 70 m, 27 m/s, na vaga do Dimas).
-    const y = this.topOfLanded(seat) + PHYSICS.spawnClearance;
+    const y = this.topOfLanded(seat) + PHYSICS.spawnClearance - seat.mods.spawnLowerMeters;
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(seat.originX, y, 0),
     );
@@ -444,7 +444,7 @@ export class Match {
           p.cells = cells;
           this.buildColliders(p);
         }
-        seat.cooldown = this.cooldownTicks(seat);
+        seat.cooldown = this.cooldownTicks(seat, true);
         return;
       }
     }
@@ -463,9 +463,10 @@ export class Match {
     if (p.deferred.length < INPUT_QUEUE_CAP) p.deferred.push(cmd);
   }
 
-  /** Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. */
-  cooldownTicks(seat: SeatState): number {
+  /** Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. `rotate`: espera de girar (Rita). */
+  cooldownTicks(seat: SeatState, rotate = false): number {
     let mul = seat.mods.inputCooldownMul;
+    if (rotate) mul *= seat.mods.rotateCooldownMul;
     if (seat.mods.highCooldownMul !== 1 && this.towerHeight(seat) >= this.lowMassLimit(seat)) mul *= seat.mods.highCooldownMul;
     return Math.max(1, Math.round(PHYSICS.inputCooldownTicks * mul));
   }
@@ -790,6 +791,19 @@ export class Match {
         if (seat.active) seat.active.holdUsed = p.holdUsed;
         return;
       }
+      case 'rita': {
+        // Acesso Remoto: a peca da vez vai, na altura em que esta, para o melhor encaixe (giro e coluna do bot).
+        const p = seat.active;
+        const plan = p && bestPlacement(this, seat);
+        if (!p || !plan) return;
+        const pos = { x: seat.originX + plan.x, y: p.body.translation().y, z: plan.z };
+        if (!this.inLane(seat, plan.cells, pos) || !this.canPlace(plan.cells, pos, p.body)) return;
+        p.cells = [...plan.cells];
+        this.buildColliders(p);
+        p.body.setTranslation(pos, true);
+        this.teleported(p.body);
+        return;
+      }
     }
   }
 
@@ -872,6 +886,14 @@ export class Match {
           p.cells = cells;
           this.buildColliders(p);
         }
+        return;
+      }
+      case 'rita': {
+        // Chamado Transferido: a peca ativa do alvo vai para o hold dele (troca forcada; o hold da vez fica gasto).
+        const p = t.active;
+        if (!p || t.holds.length === 0) return;
+        p.holdUsed = false;
+        this.hold(t, 0);
         return;
       }
     }

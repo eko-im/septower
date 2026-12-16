@@ -1,7 +1,7 @@
 // Elenco novo (a partir do Nilo): cada efeito tem teste que falha sem ele (prova de mutacao no PR).
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
+  Match, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
   type CharacterId, type Command, type MatchConfig,
 } from '../src/index.js';
 
@@ -150,5 +150,89 @@ describe('Lia (BA)', () => {
     };
     expect(fall('lia', true) / fall(null, true)).toBeCloseTo(mods.softDropMul, 6);
     expect(fall('lia', false)).toBe(fall(null, false));
+  });
+});
+
+describe('Rita (suporte)', () => {
+  const mods = resolveModifiers('rita');
+  const key = (cells: readonly (readonly number[])[]) => cells.map((c) => c.join(',')).sort().join(';');
+  /** Espera (ticks) depois de um comando, na vaga 0. */
+  const wait = (c: CharacterId | null, cmd: Command) => {
+    const m = make([c]);
+    send(m, 0, cmd);
+    const w = m.seats[0]!.cooldown;
+    m.free();
+    return w;
+  };
+
+  it('Script Pronto: girar espera 40% menos; mover espera igual', () => {
+    const rot: Command = { t: 'rotate', axis: 'z', dir: 1 };
+    expect(wait('rita', rot)).toBe(Math.round(PHYSICS.inputCooldownTicks * mods.rotateCooldownMul));
+    expect(wait(null, rot)).toBe(PHYSICS.inputCooldownTicks);
+    expect(moveWait('rita')).toBe(moveWait(null));
+  });
+
+  it('Acesso Remoto (light): a peca da vez vai para o melhor encaixe (giro e coluna), com snap', () => {
+    const place = (cast: boolean) => {
+      const m = make(['rita']);
+      const s = m.seats[0]!;
+      m.run(S / 2);
+      const p = s.active!;
+      const plan = bestPlacement(m, s)!;
+      // O jogador levou a peca 2 m para longe do encaixe.
+      const t = p.body.translation();
+      p.body.setTranslation({ x: s.originX + (plan.x > 0 ? -2 : 2), y: t.y, z: t.z }, true);
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'light' });
+        expect(s.charge).toBe(0);
+      } else m.step();
+      expect(s.active).toBe(p);
+      const out = {
+        x: p.body.translation().x - s.originX, cells: key(p.cells), planX: plan.x, planCells: key(plan.cells),
+        snap: m.snapshot().seats[0]!.bodies.at(-1)!.snap === true,
+      };
+      m.free();
+      return out;
+    };
+    const hit = place(true), calm = place(false);
+    expect(hit.x).toBeCloseTo(hit.planX, 6);
+    expect(hit.cells).toBe(hit.planCells);
+    expect(hit.snap).toBe(true);
+    expect(Math.abs(calm.x - calm.planX)).toBeGreaterThanOrEqual(2);
+    expect(calm.snap).toBe(false);
+  });
+
+  it('Chamado Transferido (dark): a peca ativa do alvo vai para o hold dele', () => {
+    const hold = (cast: boolean) => {
+      const m = make(['rita', null]);
+      const t = m.seats[1]!;
+      m.run(S / 2);
+      const piece = t.active!;
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      } else m.step();
+      const out = { kind: piece.kind, held: t.holds[0], same: t.active === piece, spent: t.active!.holdUsed };
+      m.free();
+      return out;
+    };
+    const hit = hold(true), calm = hold(false);
+    expect(hit.held).toBe(hit.kind);
+    expect(hit.same).toBe(false);
+    expect(hit.spent).toBe(true);
+    expect(calm.held).toBeNull();
+    expect(calm.same).toBe(true);
+  });
+
+  it('Plantao Lotado: a peca nasce 1 m mais perto da torre', () => {
+    const born = (c: CharacterId | null) => {
+      const m = make([c]);
+      const y = m.seats[0]!.active!.body.translation().y;
+      m.free();
+      return y;
+    };
+    expect(mods.spawnLowerMeters).toBeGreaterThan(0);
+    expect(born(null) - born('rita')).toBeCloseTo(mods.spawnLowerMeters, 6);
   });
 });

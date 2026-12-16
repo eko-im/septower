@@ -11,7 +11,7 @@ function hairSvg(style: HairStyle, c: string, skin: string): string {
   if (style === 'bald') return `<ellipse data-hair="bald" cx="${cx - 8}" cy="${cy - r + 7}" rx="7" ry="3.5" fill="#fff" opacity="0.35"/>`;
   // Touca: meio circulo no alto da cabeca.
   let out = `<path d="M${cx - r - 1} ${cy - 2} A${r + 1} ${r + 1} 0 0 1 ${cx + r + 1} ${cy - 2} Q${cx} ${cy - 14} ${cx - r - 1} ${cy - 2}Z" fill="${c}"/>`;
-  if (style === 'bun') out += `<circle cx="${cx}" cy="${cy - r - 4}" r="8" fill="${c}"/>`;
+  if (style === 'bun') out += `<circle data-hair="bun" cx="${cx}" cy="${cy - r - 4}" r="8" fill="${c}"/>`;
   if (style === 'spiky') for (let i = 0; i < 5; i++) { const x = cx - 18 + i * 9; out += `<path d="M${x - 5} ${cy - r + 8} L${x} ${cy - r - 8} L${x + 5} ${cy - r + 8}Z" fill="${c}"/>`; }
   if (style === 'swoop') out += `<path d="M${cx - 10} ${cy - r + 2} Q${cx + 22} ${cy - r - 4} ${cx + 24} ${cy - 6} Q${cx + 8} ${cy - 16} ${cx - 10} ${cy - r + 2}Z" fill="${c}"/>`;
   if (style === 'curly-bob') {
@@ -117,6 +117,8 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'gold-rings': return `<g data-prop="gold-rings"><circle cx="20" cy="90" r="4.5" fill="${s.skin}"/><circle cx="18" cy="88.5" r="1.6" fill="none" stroke="#e6c35a" stroke-width="1.1"/><circle cx="22" cy="88.5" r="1.6" fill="none" stroke="#e6c35a" stroke-width="1.1"/></g>`;
     case 'solution-diagram': return `<g data-prop="solution-diagram" fill="${s.glow}"><rect x="72" y="60" width="9" height="6" rx="1"/><rect x="88" y="60" width="9" height="6" rx="1"/><rect x="80" y="76" width="9" height="6" rx="1"/><path d="M81 63 H88 M77 66 L83 76 M92 66 L86 76" stroke="${s.glow}" stroke-width="1.3" fill="none"/></g>`;
     case 'req-scroll': return `<g data-prop="req-scroll"><rect x="8" y="66" width="18" height="30" fill="#fbf8ef" stroke="#cfc6aa" stroke-width="0.8"/><rect x="6" y="63" width="22" height="5" rx="2.5" fill="#f4efe2"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="${11 + (i % 2) * 2}" y="${71 + i * 5}" width="${12 - (i % 2) * 4}" height="1.4" fill="${s.accent}"/>`).join('')}</g>`;
+    case 'headset': return `<g data-prop="headset"><path d="M${cx - r - 3} ${cy + 2} A${r + 3} ${r + 3} 0 0 1 ${cx + r + 3} ${cy + 2}" fill="none" stroke="#2a2d34" stroke-width="3"/><rect x="${cx - r - 7}" y="${cy - 6}" width="8" height="14" rx="3" fill="#2a2d34"/><rect x="${cx + r - 1}" y="${cy - 6}" width="8" height="14" rx="3" fill="#2a2d34"/><path d="M${cx - r - 3} ${cy + 6} Q${cx - 14} ${cy + 22} ${cx - 6} ${cy + 18}" fill="none" stroke="#2a2d34" stroke-width="2"/><circle cx="${cx - 5}" cy="${cy + 18}" r="2.6" fill="${s.accent}"/></g>`;
+    case 'support-ticket': return `<g data-prop="support-ticket"><rect x="74" y="68" width="18" height="24" rx="2" fill="#ffffff" stroke="#c9ccd2" stroke-width="0.8"/><rect x="74" y="68" width="18" height="5" rx="1.5" fill="${s.accent}"/><path d="M78 82 L82 86 L89 77" stroke="${s.accent}" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;
     default: {
       const never: never = id;
       return never;

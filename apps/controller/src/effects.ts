@@ -42,7 +42,7 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
-  | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul';
+  | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters';
 
 export interface Trait {
   id: TraitId;
@@ -79,6 +79,11 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecável: hard drop -${pct(m.hardDropMul)}%` });
   if (m.chargeMul !== 1) out.push({ id: 'chargeMul', icon: '✦', text: `requisito bem escrito: carga +${pct(m.chargeMul)}% por pouso` });
   if (m.softDropMul !== 1) out.push({ id: 'softDropMul', icon: '⇣', text: `só mais um detalhe: soft drop -${pct(m.softDropMul)}%` });
+  if (m.rotateCooldownMul !== 1) {
+    const text = m.rotateCooldownMul < 1 ? `script pronto: girar espera -${pct(m.rotateCooldownMul)}%` : `mala pesada: girar espera +${pct(m.rotateCooldownMul)}%`;
+    out.push({ id: 'rotateCooldownMul', icon: '⟳', text });
+  }
+  if (m.spawnLowerMeters !== 0) out.push({ id: 'spawnLowerMeters', icon: '⤓', text: `plantão lotado: peça nasce ${sec(m.spawnLowerMeters)} m mais perto` });
   return out;
 }
 

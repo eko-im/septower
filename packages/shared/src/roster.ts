@@ -6,7 +6,7 @@
 export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
-  | 'nilo' | 'lia';
+  | 'nilo' | 'lia' | 'rita';
 
 export interface Modifiers {
   previewCount: number;
@@ -68,6 +68,10 @@ export interface Modifiers {
   chargeMul: number;
   /** Lia: multiplicador da velocidade do soft drop. */
   softDropMul: number;
+  /** Rita: multiplicador da espera depois de girar (so girar; mover nao muda). */
+  rotateCooldownMul: number;
+  /** Rita: a peca nasce estes metros mais perto da torre. */
+  spawnLowerMeters: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -100,6 +104,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   hardDropMul: 1,
   chargeMul: 1,
   softDropMul: 1,
+  rotateCooldownMul: 1,
+  spawnLowerMeters: 0,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -260,6 +266,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Mudança de Requisito', text: 'Troca a peça da vez pela próxima da fila, ou faz a peça do alvo girar.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Só Mais um Detalhe', text: 'Ela lê tudo com calma: soft drop 25% mais lento.', implemented: { sim: true, ui: true } },
     modifiers: { chargeMul: 1.25, softDropMul: 0.75 },
+  },
+  {
+    id: 'rita', name: 'Rita', role: 'suporte', title: 'A Voz do Chamado',
+    flavor: 'Já tentou desligar e ligar de novo? Ela já. Duas vezes, com print.',
+    passive: { name: 'Script Pronto', text: 'Girar a peça espera 40% menos.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Acesso Remoto', text: 'Assume a própria tela e põe a peça no melhor encaixe, ou transfere a peça do alvo para o hold dele.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Plantão Lotado', text: 'O chamado não para de chegar: a peça nasce 1 m mais perto da torre.', implemented: { sim: true, ui: true } },
+    modifiers: { rotateCooldownMul: 0.6, spawnLowerMeters: 1 },
   },
 ];
 

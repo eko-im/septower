@@ -281,6 +281,12 @@ describe('tracos do elenco ficticio', () => {
     expect(AVATARS.lia.top).not.toBe(AVATARS.ciro.top);
   });
 
+  test('Rita: coque escuro, headset com microfone, nada dos cabos do Jonas', () => {
+    for (const p of ['headset', 'support-ticket']) both('rita', p);
+    hairIn('rita', 'bun');
+    for (const p of AVATARS.jonas.props) expect(AVATARS.rita.props).not.toContain(p);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

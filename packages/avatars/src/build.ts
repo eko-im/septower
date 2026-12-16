@@ -564,6 +564,29 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (let i = 0; i < 5; i++) k.box(o, 'matte', s.accent, [0.2 - (i % 2) * 0.06, 0.018, 0.006], [c[0]! - (i % 2) * 0.03, c[1]! - 0.12 - i * 0.1, c[2]! + 0.03]);
       return;
     }
+    case 'headset': {
+      // Headset de atendimento: arco sobre a cabeca, conchas nas orelhas e microfone na frente da boca (cor dela).
+      const o = { prop: id, part: 'head' as const };
+      const R = RIG.headR;
+      k.box(o, 'matte', '#2a2d34', [1.08, 0.06, 0.12], [0, 0.6, -0.02]);
+      for (const sg of [-1, 1]) {
+        k.box(o, 'matte', '#2a2d34', [0.06, 0.6, 0.1], [sg * (R + 0.04), 0.3, -0.02]);
+        k.cyl(o, 'matte', '#2a2d34', 0.12, 0.3, 0.3, [sg * (R + 0.06), 0, 0], [0, 0, HALF_PI]);
+      }
+      k.box(o, 'matte', '#2a2d34', [0.035, 0.035, 0.68], [-0.4, -0.12, 0.25], [0.37, 0.66, 0]);
+      k.ball(o, 'matte', s.accent, 0.11, [-0.2, -0.25, 0.5]);
+      return;
+    }
+    case 'support-ticket': {
+      // Chamado impresso na mao direita: cartao branco, faixa na cor dela e o visto de resolvido.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y - 0.02, H.z + 0.2];
+      k.box(o, 'matte', '#ffffff', [0.3, 0.4, 0.025], c);
+      k.box(o, 'matte', s.accent, [0.3, 0.07, 0.03], [c[0]!, c[1]! + 0.165, c[2]!]);
+      k.box(o, 'matte', s.accent, [0.06, 0.16, 0.03], [c[0]! - 0.05, c[1]! - 0.06, c[2]! + 0.005], [0, 0, 0.7]);
+      k.box(o, 'matte', s.accent, [0.06, 0.26, 0.03], [c[0]! + 0.04, c[1]! - 0.02, c[2]! + 0.005], [0, 0, -0.6]);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

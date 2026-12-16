@@ -119,6 +119,13 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... soft drop 25% mais lento."
     deficiency: [down(m('lia').softDropMul)],
   },
+  rita: {
+    // "Girar a peça espera 40% menos."
+    passive: [down(m('rita').rotateCooldownMul)],
+    supreme: [],
+    // "... a peça nasce 1 m mais perto da torre."
+    deficiency: [m('rita').spawnLowerMeters],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */
