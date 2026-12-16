@@ -155,7 +155,53 @@ h1 span { color: var(--st-gold); }
   to { transform: translateY(0); }
 }
 
-.steps, .modes { padding-block: var(--st-space-7); }
+.steps, .modes, .cast { padding-block: var(--st-space-7); }
+/* Elenco: retratos do roster (gerados no build por cast.ts), grade que cabe 2 por linha no celular e 6 no desktop. */
+.cast-lead { margin-top: var(--st-space-3); max-width: 52ch; }
+.cast-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--st-space-4);
+  margin-top: var(--st-space-6);
+}
+.cast-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--st-space-1);
+  padding: var(--st-space-4) var(--st-space-3);
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface);
+  text-align: center;
+}
+.cast-card img { width: 5.5rem; height: 5.5rem; border-radius: var(--st-radius-full); margin-bottom: var(--st-space-2); }
+.cast-card strong { font-size: 1.125rem; }
+.cast-role { color: var(--st-gold); font-size: .8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.cast-title { color: var(--st-muted); font-size: .875rem; line-height: 1.35; }
+/* Faixa do hero: os 12 retratos sobrepostos, link para a grade do elenco. */
+.hero-cast {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-space-2) var(--st-space-3);
+  min-height: 2.75rem;
+  margin-top: var(--st-space-5);
+  color: var(--st-paper);
+  font-weight: 600;
+  font-size: .9375rem;
+}
+/* 12 rostos sobrepostos cabem até em 320 px: tamanho e sobreposição acompanham a largura. */
+.hero-cast-faces { display: flex; max-width: 100%; }
+.hero-cast-faces img {
+  width: clamp(1.75rem, 9vw, 2.25rem);
+  height: clamp(1.75rem, 9vw, 2.25rem);
+  border: 2px solid var(--st-ink);
+  border-radius: var(--st-radius-full);
+  background: var(--st-surface);
+}
+.hero-cast-faces img + img { margin-left: clamp(-.6rem, -1.6vw, -.4rem); }
+.hero-cast:hover span:last-child { color: var(--st-gold); }
 h2 { font-size: clamp(2.25rem, 4vw, 3.5rem); }
 h3 { font-size: clamp(1.25rem, 2vw, 1.5rem); letter-spacing: -.025em; }
 ol, ul { padding: 0; list-style: none; }

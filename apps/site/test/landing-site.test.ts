@@ -1,14 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ROSTER } from '@septower/shared';
+import { CAST_MARKER, castHtml, HERO_CAST_MARKER, heroCastHtml } from '../cast.js';
 
 const html = readFileSync(new URL('../../site/index.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../../site/src/site.css', import.meta.url), 'utf8');
-/** Sem acento e em minuscula: "Távio" e "TAVIO" viram "tavio". */
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-/** Palavra inteira sem \b do JS (que quebra em letra acentuada): vizinho nao pode ser letra nem digito. */
-const hasWord = (text: string, word: string) =>
-  new RegExp(`(?<![\\p{L}\\p{N}])${fold(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(fold(text));
 
 describe('landing pública', () => {
   it('tem uma main, um h1, CTAs para as rotas do jogo e nenhuma imagem externa', () => {
@@ -21,16 +17,31 @@ describe('landing pública', () => {
     expect(html).not.toContain('user-scalable=no');
   });
 
-  it('não vaza nomes de personagens, papéis ou dados da equipe', () => {
-    for (const c of ROSTER) expect(hasWord(html, c.name), c.name).toBe(false);
+  it('não vaza dados pessoais da equipe', () => {
     expect(html).not.toMatch(/@[a-z0-9.-]+\.[a-z]{2,}|\+55|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/i);
   });
 
-  it('a checagem de nome pega variante acentuada e ignora pedaco de palavra maior', () => {
-    expect(hasWord('<p>O Távio chegou</p>', 'Tavio')).toBe(true);
-    expect(hasWord('<p>TAVIO.</p>', 'Távio')).toBe(true);
-    expect(hasWord('<p>Otavio chegou</p>', 'Tavio')).toBe(false);
-    expect(hasWord('<p>Tavios</p>', 'Tavio')).toBe(false);
+  it('mostra o elenco inteiro do roster: retrato, nome, papel e título, sem script nem imagem externa', () => {
+    expect(html).toContain(CAST_MARKER);
+    // A faixa do hero fica dentro do hero e leva para a grade.
+    expect(html.indexOf(HERO_CAST_MARKER)).toBeGreaterThan(html.indexOf('class="hero"'));
+    expect(html.indexOf(HERO_CAST_MARKER)).toBeLessThan(html.indexOf('id="elenco"'));
+    const hero = heroCastHtml();
+    expect(hero.match(/<img /g)).toHaveLength(ROSTER.length);
+    expect(hero).toContain('href="#elenco"');
+    expect(hero).toContain(`Conheça os ${ROSTER.length} personagens`);
+    const cast = castHtml();
+    expect(cast.match(/<li class="cast-card">/g)).toHaveLength(ROSTER.length);
+    for (const c of ROSTER) {
+      expect(cast, c.id).toContain(`alt="Retrato de ${c.name}"`);
+      expect(cast, c.id).toContain(`<strong>${c.name}</strong>`);
+      expect(cast, c.id).toContain(`<span class="cast-role">${c.role}</span>`);
+    }
+    // Retrato vem do proprio pacote de avatares como data: SVG (a CSP da landing permite img-src data:), nos dois trechos.
+    for (const part of [hero, cast]) {
+      expect(part.match(/src="data:image\/svg\+xml;charset=utf-8,/g)).toHaveLength(ROSTER.length);
+      expect(part).not.toMatch(/<script|https?:\/\/|style="/i);
+    }
   });
 
   it('não fixa a meta variável nem usa termos internos de sala', () => {
