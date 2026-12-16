@@ -37,9 +37,11 @@ describe('landing pública', () => {
       expect(cast, c.id).toContain(`<strong>${c.name}</strong>`);
       expect(cast, c.id).toContain(`<span class="cast-role">${c.role}</span>`);
     }
-    // Retrato vem do proprio pacote de avatares como data: SVG (a CSP da landing permite img-src data:).
-    expect(cast.match(/src="data:image\/svg\+xml;charset=utf-8,/g)).toHaveLength(ROSTER.length);
-    expect(cast).not.toMatch(/<script|https?:\/\/|style="/i);
+    // Retrato vem do proprio pacote de avatares como data: SVG (a CSP da landing permite img-src data:), nos dois trechos.
+    for (const part of [hero, cast]) {
+      expect(part.match(/src="data:image\/svg\+xml;charset=utf-8,/g)).toHaveLength(ROSTER.length);
+      expect(part).not.toMatch(/<script|https?:\/\/|style="/i);
+    }
   });
 
   it('não fixa a meta variável nem usa termos internos de sala', () => {

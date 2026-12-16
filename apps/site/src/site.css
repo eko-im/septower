@@ -191,15 +191,16 @@ h1 span { color: var(--st-gold); }
   font-weight: 600;
   font-size: .9375rem;
 }
-.hero-cast-faces { display: flex; }
+/* 12 rostos sobrepostos cabem até em 320 px: tamanho e sobreposição acompanham a largura. */
+.hero-cast-faces { display: flex; max-width: 100%; }
 .hero-cast-faces img {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: clamp(1.75rem, 9vw, 2.25rem);
+  height: clamp(1.75rem, 9vw, 2.25rem);
   border: 2px solid var(--st-ink);
   border-radius: var(--st-radius-full);
   background: var(--st-surface);
 }
-.hero-cast-faces img + img { margin-left: -.6rem; }
+.hero-cast-faces img + img { margin-left: clamp(-.6rem, -1.6vw, -.4rem); }
 .hero-cast:hover span:last-child { color: var(--st-gold); }
 h2 { font-size: clamp(2.25rem, 4vw, 3.5rem); }
 h3 { font-size: clamp(1.25rem, 2vw, 1.5rem); letter-spacing: -.025em; }
