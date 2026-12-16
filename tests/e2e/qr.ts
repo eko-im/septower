@@ -1,13 +1,51 @@
 // Leitura do QR da arena a partir dos pixels (PNG do screenshot) e conferencia do link que ele leva.
 // O link decodificado e o que os celulares abrem: nunca o texto do DOM.
 import jsqr from 'jsqr';
-import { decodePng } from './png.js';
+import type { Rgba } from './png.js';
 
-/** Texto do QR no PNG, ou null se nao houver QR legivel. */
-export function readQr(png: Uint8Array): string | null {
-  const img = decodePng(png);
+/** Margem clara que o padrao pede em volta do simbolo: "a four-module wide margin at all sides" (qrcode.com). */
+export const QUIET_ZONE_MODULES = 4;
+
+export interface QrRead {
+  data: string;
+  version: number;
+  /** Modulos claros entre o simbolo e o primeiro pixel escuro, medidos no meio de cada lado. */
+  quietZone: { left: number; right: number; top: number; bottom: number };
+}
+
+const isDark = (img: Rgba, x: number, y: number) => {
+  const i = (y * img.width + x) * 4;
+  return 0.299 * img.data[i]! + 0.587 * img.data[i + 1]! + 0.114 * img.data[i + 2]! < 128;
+};
+
+/** Pixels claros a partir de (x, y), no passo (dx, dy), ate o primeiro escuro ou a borda da imagem. */
+function lightRun(img: Rgba, x: number, y: number, dx: number, dy: number): number {
+  let n = 0;
+  for (let cx = x, cy = y; cx >= 0 && cy >= 0 && cx < img.width && cy < img.height && !isDark(img, cx, cy); cx += dx, cy += dy) n++;
+  return n;
+}
+
+/** Texto, versao e margem do QR na imagem, ou null se nao houver QR legivel. */
+export function readQr(img: Rgba): QrRead | null {
   // jsqr e CommonJS: no ESM do Node (tsx, vitest) o default import e o module.exports, que traz a funcao em `default`.
-  return jsqr.default(img.data, img.width, img.height)?.data ?? null;
+  const code = jsqr.default(img.data, img.width, img.height);
+  if (!code) return null;
+  const { topLeftCorner: tl, topRightCorner: tr, bottomLeftCorner: bl, bottomRightCorner: br } = code.location;
+  // Cantos externos do simbolo; um modulo mede o lado dividido por 17 + 4 x versao.
+  const modulePx = Math.hypot(tr.x - tl.x, tr.y - tl.y) / (17 + 4 * code.version);
+  const modules = (px: number) => Math.round((px / modulePx) * 10) / 10;
+  const midY = (a: { y: number }, b: { y: number }) => Math.round((a.y + b.y) / 2);
+  const midX = (a: { x: number }, b: { x: number }) => Math.round((a.x + b.x) / 2);
+  return {
+    data: code.data,
+    version: code.version,
+    quietZone: {
+      left: modules(lightRun(img, Math.floor((tl.x + bl.x) / 2) - 1, midY(tl, bl), -1, 0)),
+      right: modules(lightRun(img, Math.ceil((tr.x + br.x) / 2), midY(tr, br), 1, 0)),
+      top: modules(lightRun(img, midX(tl, tr), Math.floor((tl.y + tr.y) / 2) - 1, 0, -1)),
+      bottom: modules(lightRun(img, midX(bl, br), Math.ceil((bl.y + br.y) / 2), 0, 1)),
+    },
+  };
 }
 
 /** Tira o valor de convite (`j`) e de chave (`k`) do link antes de logar ou gravar. */

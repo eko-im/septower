@@ -28,7 +28,8 @@ import WebSocket from 'ws';
 import { matchRules } from '@septower/shared';
 import type { ResultRow } from '@septower/shared/net';
 import type { CharacterId } from '@septower/shared/view';
-import { checkJoinUrl, readQr, redactUrl } from './qr.js';
+import { decodePng } from './png.js';
+import { QUIET_ZONE_MODULES, checkJoinUrl, readQr, redactUrl } from './qr.js';
 import {
   HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, seatOf, selfOf, until, watch, type Screen,
 } from './screens.js';
@@ -56,6 +57,8 @@ const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const log = (s: string) => console.log(`[${elapsed()}] ${s}`);
 const failures: string[] = [];
+/** Achados que nao reprovam o campo virtual, mas que uma camera ou um aparelho real pode sentir. */
+const warnings: string[] = [];
 const checks: { ok: boolean; what: string }[] = [];
 const check = (ok: boolean, what: string) => {
   checks.push({ ok, what });
@@ -182,9 +185,9 @@ async function iosSimulator(url: string): Promise<Record<string, unknown>> {
 
 interface Phone extends Screen { label: string; character: CharacterId; ctx: any; engine: string; device: string; version: string }
 
-const gitSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim() || null;
+const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();
 const report: Record<string, unknown> = {
-  ranAt: new Date().toISOString(), sha: gitSha, goalM: GOAL,
+  ranAt: new Date().toISOString(), sha: git('rev-parse', 'HEAD') || null, uncommittedChanges: git('status', '--porcelain').length > 0, goalM: GOAL,
   environment: {
     node: process.version, platform: platform(), release: release(),
     playwright: pwPath ? JSON.parse(readFileSync(join(dirname(pwPath), 'package.json'), 'utf8')).version : null,
@@ -247,23 +250,27 @@ try {
   log(`sala ${code}`);
 
   // 2) QR pelos pixels: a tela inteira da TV (o que a camera ve) e o recorte do QR.
-  const decoded = readQr(await shot(arenaPage, '01-arena-lobby-qr.png'));
+  const tvQr = readQr(decodePng(await shot(arenaPage, '01-arena-lobby-qr.png')));
   const cropPath = join(out, '02-qr-recorte.png');
-  const decodedCrop = readQr(await arenaPage.locator('.lobby .qr').screenshot({ path: cropPath }));
+  const cropQr = readQr(decodePng(await arenaPage.locator('.lobby .qr').screenshot({ path: cropPath })));
   shots.push(cropPath);
-  check(decoded !== null, 'QR decodificado dos pixels da tela inteira da arena');
-  if (!decoded) throw new Error('QR ilegivel no screenshot da arena');
+  check(tvQr !== null, 'QR decodificado dos pixels da tela inteira da arena');
+  if (!tvQr) throw new Error('QR ilegivel no screenshot da arena');
+  const decoded = tvQr.data;
   const link = checkJoinUrl(decoded, new URL(base).origin, code, true);
   check(link.ok, `link do QR: ${redactUrl(decoded)}${link.problems.length ? ` (${link.problems.join('; ')})` : ''}`);
   check(link.access === 'j', `QR leva o convite da sala (?j=), nao a chave do time (acesso: ${link.access})`);
-  check(decodedCrop === decoded, 'recorte do QR decodifica no mesmo link');
+  check(cropQr?.data === decoded, 'recorte do QR decodifica no mesmo link');
   const joinUrl = roomOf(arena)?.joinUrl;
   check(decoded === joinUrl, 'link do QR igual ao joinUrl que o servidor mandou a arena');
   const printed = ((await arenaPage.textContent('.lobby .url')) ?? '').trim();
   check(printed === decoded, 'link escrito na TV igual ao do QR');
+  // Aviso, nao falha: o leitor por pixels le mesmo sem margem; camera de celular pode nao ler.
+  const quiet = Math.min(...Object.values(tvQr.quietZone));
+  if (quiet < QUIET_ZONE_MODULES) warnings.push(`margem clara do QR na TV: ${quiet} modulo(s); o padrao pede ${QUIET_ZONE_MODULES} (${JSON.stringify(tvQr.quietZone)})`);
   report.qr = {
-    decodedFrom: '01-arena-lobby-qr.png', decodedUrl: redactUrl(decoded), access: link.access, room: link.room,
-    sameAsCrop: decodedCrop === decoded, sameAsServer: decoded === joinUrl, sameAsPrinted: printed === decoded,
+    decodedFrom: '01-arena-lobby-qr.png', decodedUrl: redactUrl(decoded), version: tvQr.version, quietZoneModules: tvQr.quietZone,
+    access: link.access, room: link.room, sameAsCrop: cropQr?.data === decoded, sameAsServer: decoded === joinUrl, sameAsPrinted: printed === decoded,
   };
   report.iosSimulator = await iosSimulator(decoded);
   log(`simulador iOS: ${JSON.stringify(report.iosSimulator)}`);
@@ -470,6 +477,8 @@ report.notProven = [
   'pessoas: se entenderam os controles e se jogariam de novo',
 ];
 report.screenshots = shots;
+report.warnings = warnings;
+for (const w of warnings) log(`AVISO ${w}`);
 report.checks = checks;
 report.failures = failures;
 report.verdict = failures.length ? 'REPROVADO' : 'APROVADO';
