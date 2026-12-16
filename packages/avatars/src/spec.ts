@@ -1,4 +1,4 @@
-// Aparencia dos 12 bonequinhos (dados puros, sem Babylon nem DOM): o 3D (build.ts) e o retrato (portrait.ts)
+// Aparencia dos bonequinhos do elenco (dados puros, sem Babylon nem DOM): o 3D (build.ts) e o retrato (portrait.ts)
 // leem daqui. Base: texto do elenco. Personagens ficticios: nenhum traco vem de foto ou de pessoa real.
 // Continua caricatura chibi, nao retrato.
 // Pele: tom de vinil unico (TOY_SKIN), dentro de SKIN_RANGE.
@@ -30,7 +30,8 @@ export type PropId =
   | 'holo-stopwatch' | 'blueprint-clipboard'
   | 'cyber-magnifier' | 'reopened-stamp'
   | 'cap' | 'pendant' | 'cable-reel'
-  | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings';
+  | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
+  | 'solution-diagram';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -118,6 +119,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#1f5a63', bottom: '#2b2438', hair: '#1c2233', hairStyle: 'long-curls', skin: TOY_SKIN, accent: '#f7a8d0', glow: '#ffd1e8',
     build: { width: 0.94, height: 0.96 }, props: ['thin-glasses', 'gold-necklaces', 'gold-rings'],
     look: 'cachos longos escuros, oculos finos, camisa petroleo, colares e aneis dourados',
+  },
+  // Forca do Hugo (mesmo corpo e meio blazer): cabelo volumoso escuro, camisa verde, oculos redondos e diagrama de solucao.
+  nilo: {
+    top: '#2e6b4f', bottom: '#3b3f4a', hair: '#2b1f17', hairStyle: 'afro', skin: TOY_SKIN, accent: '#7a5cff', glow: '#b9a8ff',
+    build: { width: 1.2, height: 0.95 }, props: ['half-blazer', 'round-glasses', 'solution-diagram'],
+    look: 'cabelo volumoso escuro, oculos redondos, camisa verde, meio blazer, diagrama de solucao holografico',
   },
 };
 

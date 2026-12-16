@@ -5,7 +5,8 @@
  */
 export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
-  | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara';
+  | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
+  | 'nilo';
 
 export interface Modifiers {
   previewCount: number;
@@ -108,6 +109,8 @@ export const SUPREME = {
   ciro: { qualityGateBlocks: 3, jellyFriction: 0.1 },
   jonas: { organizeSeconds: 3 },
   yara: { maxShields: 1, darkPiece: 'S' },
+  /** Nilo: a light troca a proxima peca por esta; a dark sobe a peca ativa do alvo `liftMeters` (se couber). */
+  nilo: { lightPiece: 'O', liftMeters: 3 },
 } as const;
 
 export interface Ability {
@@ -233,6 +236,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Planta Aprovada', text: 'Blinda a obra com 1 escudo ou manda ao rival uma peça S fora do projeto.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Acabamento Impecável', text: 'Capricha em cada detalhe: hard drop 30% mais lento.', implemented: { sim: true, ui: true } },
     modifiers: { landFrictionMul: 1.25, hardDropMul: 0.7 },
+  },
+  {
+    id: 'nilo', name: 'Nilo', role: 'SA', title: 'O Mestre do Depende',
+    flavor: 'Pergunte qualquer coisa: a resposta começa com «depende» e termina num diagrama.',
+    passive: { name: 'Desenho de Solução', text: 'Vê 2 peças na fila antes de decidir.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Prova de Conceito', text: 'Sua próxima peça vira um bloco O, ou a peça do alvo sobe 3 m para refazer o desenho.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Comitê de Arquitetura', text: 'Cada passo passa pelo comitê: espera entre movimentos 15% maior.', implemented: { sim: true, ui: true } },
+    modifiers: { previewCount: 2, inputCooldownMul: 1.15 },
   },
 ];
 

@@ -56,6 +56,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   ciro: { light: null, dark: null },
   jonas: { light: `Organização: torre arrumada ${secs(SUPREME.jonas.organizeSeconds)}`, dark: 'Cabo: peça puxada pro meio' },
   yara: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.yara.darkPiece}` },
+  nilo: { light: `Prova de Conceito: vem ${SUPREME.nilo.lightPiece}`, dark: `Refatoração: peça subiu ${SUPREME.nilo.liftMeters} m` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
@@ -136,7 +137,7 @@ export class CueTracker {
       if (e.type === 'cast' && e.side === 'light' && who) {
         const text = spellText(who, 'light', mods(e.from), this.rules);
         if (text) this.say(e.from, text, now);
-        if (who === 'hugo') this.track(e.from).forced = true;
+        if (who === 'hugo' || who === 'nilo') this.track(e.from).forced = true;
         const seat = snap.seats[e.from];
         if (who === 'brisa' && seat) {
           // Solda os ultimos pousados (sem a peca ativa), na ordem do sim (landed.slice(-weldCount)).

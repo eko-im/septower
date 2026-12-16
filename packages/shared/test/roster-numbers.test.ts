@@ -104,6 +104,14 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... hard drop 30% mais lento."
     deficiency: [down(m('yara').hardDropMul)],
   },
+  nilo: {
+    // "Vê 2 peças na fila antes de decidir."
+    passive: [m('nilo').previewCount],
+    // "... a peça do alvo sobe 3 m ..."
+    supreme: [SUPREME.nilo.liftMeters],
+    // "... espera entre movimentos 15% maior."
+    deficiency: [up(m('nilo').inputCooldownMul)],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

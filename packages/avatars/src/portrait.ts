@@ -115,6 +115,7 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'red-lipstick': return `<g data-prop="red-lipstick"><path d="M${cx - 4} ${cy + 9} Q${cx} ${cy + 13.5} ${cx + 4} ${cy + 9}" stroke="#d0182a" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>`;
     case 'gold-necklaces': return `<g data-prop="gold-necklaces" fill="none" stroke="#e6c35a" stroke-width="1.4"><path d="M42 66 Q50 74 58 66"/><path d="M40 68 Q50 80 60 68"/></g>`;
     case 'gold-rings': return `<g data-prop="gold-rings"><circle cx="20" cy="90" r="4.5" fill="${s.skin}"/><circle cx="18" cy="88.5" r="1.6" fill="none" stroke="#e6c35a" stroke-width="1.1"/><circle cx="22" cy="88.5" r="1.6" fill="none" stroke="#e6c35a" stroke-width="1.1"/></g>`;
+    case 'solution-diagram': return `<g data-prop="solution-diagram" fill="${s.glow}"><rect x="72" y="60" width="9" height="6" rx="1"/><rect x="88" y="60" width="9" height="6" rx="1"/><rect x="80" y="76" width="9" height="6" rx="1"/><path d="M81 63 H88 M77 66 L83 76 M92 66 L86 76" stroke="${s.glow}" stroke-width="1.3" fill="none"/></g>`;
     default: {
       const never: never = id;
       return never;

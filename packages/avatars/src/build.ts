@@ -544,6 +544,17 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (const dx of [-0.04, 0.04]) k.ring(o, 'metal', '#e6c35a', 0.09, 0.025, [H.x + dx, H.y - 0.06, H.z * 0.3 + 0.07], [HALF_PI, 0, 0]);
       return;
     }
+    case 'solution-diagram': {
+      // Diagrama de solucao holografico na mao direita: 3 caixas ligadas por tracos de luz.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.32, H.z + 0.18];
+      for (const [dx, dy] of [[-0.15, 0.12], [0.15, 0.12], [0, -0.12]] as const) {
+        k.box(o, 'glow', s.glow, [0.13, 0.09, 0.02], [c[0]! + dx, c[1]! + dy, c[2]!], undefined, 2);
+      }
+      k.box(o, 'glow', s.glow, [0.17, 0.014, 0.014], [c[0]!, c[1]! + 0.12, c[2]!], undefined, 1.6);
+      for (const sg of [-1, 1]) k.box(o, 'glow', s.glow, [0.014, 0.2, 0.014], [c[0]! + sg * 0.075, c[1]!, c[2]!], [0, 0, sg * 0.6], 1.6);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

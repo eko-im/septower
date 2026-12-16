@@ -102,6 +102,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: +1 escudo', A('spell:light'), A('shield'), C('shield')), seen('dark: proxima peca do alvo vira S (forcedNext)', A('spell:dark'))],
     deficiency: [felt('hard drop 30% mais lento', A('slow-hard'), C('trait:hardDropMul'))],
   },
+  nilo: {
+    passive: [seen('fila de 2 pecas', C('queue'))],
+    supreme: [seen('light: proxima peca vira O (forcedNext)', A('spell:light')), seen('dark: peca do alvo sobe 3 m (teleporte)', A('spell:dark'), A('teleport'))],
+    deficiency: [felt('espera 15% maior entre movimentos', C('trait:inputCooldownMul'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

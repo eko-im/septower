@@ -60,7 +60,10 @@ const sec = (s: number): string => String(s).replace('.', ',');
 export function traitChips(m: Modifiers): Trait[] {
   const out: Trait[] = [];
   if (m.fallSpeedMul !== 1) out.push({ id: 'fallSpeedMul', icon: '⇩', text: `pra ontem: queda +${pct(m.fallSpeedMul)}%` });
-  if (m.inputCooldownMul !== 1) out.push({ id: 'inputCooldownMul', icon: '»', text: `120 Hz: espera -${pct(m.inputCooldownMul)}%` });
+  if (m.inputCooldownMul !== 1) {
+    const text = m.inputCooldownMul < 1 ? `120 Hz: espera -${pct(m.inputCooldownMul)}%` : `comitê: espera +${pct(m.inputCooldownMul)}%`;
+    out.push({ id: 'inputCooldownMul', icon: m.inputCooldownMul < 1 ? '»' : '⌛', text });
+  }
   if (m.lowMassMul !== 1) {
     const where = m.lowMassBelowY < 0 ? 'na metade de baixo' : `até ${sec(m.lowMassBelowY)} m`;
     out.push({ id: 'lowMassMul', icon: '▼', text: `base +${pct(m.lowMassMul)}% de massa ${where}` });

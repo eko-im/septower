@@ -776,6 +776,7 @@ export class Match {
         if (!seat.mods.selfShield) return; // R34: SURVIVAL Sexta 6 vagas, a light nao da escudo
         seat.shields = Math.min(seat.shields + 1, SUPREME.yara.maxShields);
         return;
+      case 'nilo': seat.forcedNext = SUPREME.nilo.lightPiece; return;
     }
   }
 
@@ -836,6 +837,18 @@ export class Match {
         return;
       }
       case 'yara': t.forcedNext = SUPREME.yara.darkPiece; return;
+      case 'nilo': {
+        // Refatoracao: a peca ativa do alvo volta `liftMeters` para o alto, se couber. Senao, nada.
+        const p = t.active;
+        if (!p) return;
+        const pos = p.body.translation();
+        const up = { x: pos.x, y: pos.y + SUPREME.nilo.liftMeters, z: pos.z };
+        if (this.canPlace(p.cells, up, p.body)) {
+          p.body.setTranslation(up, true);
+          this.teleported(p.body);
+        }
+        return;
+      }
     }
   }
 
