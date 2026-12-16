@@ -94,7 +94,7 @@ A P2 traz a matriz de aparelhos, sem promessa de suporte.
 
 - **Recarga com o servidor vivo:** a arena guarda no `sessionStorage` o código da sala e os `seatToken` das vagas locais. Ao recarregar com esses dados, ela manda `watch` (não `create`) no socket da arena e vira espectadora, porque a anfitriã não volta (`room.ts:164-168`, `:207`). Esse socket fica preso à sala: um `resume` nele devolve `wrong_phase` (`server.ts:617-624`, `:641-642`). Por isso a espectadora abre **um socket novo por `seatToken`** e manda `resume` em cada um (`server.ts:641-650`, `room.ts:191-200`). Ela não manda `join`: só a arena anfitriã cria vaga local nova. A espectadora também não configura nem inicia partida. A partida em curso termina normalmente. Para jogar de novo, cria-se sala nova e todos entram outra vez.
 - **`bad_token` num `resume`:** vale só para aquela vaga. O servidor responde assim também a token desconhecido ou fora do escopo (`server.ts:643-646`). A arena descarta aquele token e aquela vaga e segue com as outras; a sala não é recriada.
-- **Sala perdida:** só um fechamento 1012 ou um `no_room` no `watch` da sala antiga provam que a sala acabou (`server.ts:621-622`, `:713-714`). Nesses dois casos a arena descarta tokens e código, cria sala nova, e cada controle precisa de ✕/A de novo.
+- **Sala perdida:** um fechamento 1012 prova que a sala acabou (`server.ts:713-714`): os tokens já não valem. Um `no_room` no `watch` da sala antiga **não** prova sozinho, porque uma conexão com escopo (sessão vencida, convite ainda válido, `server.ts:480-492`) recebe `no_room` sem que o servidor procure a sala (`:620`). Por isso, depois desse `no_room`, a arena manda `create` no mesmo socket, que ainda está sem sala. Só com acesso pleno o `create` cria sala (`:591-593`). Se vier `role` de anfitriã, o acesso é pleno e a sala antiga acabou (`:621-622`): a arena descarta tokens e código, fica com a sala nova, e cada controle precisa de ✕/A de novo. Se o `create` também der `no_room` (escopo), ou qualquer outro erro, a arena guarda tokens e código e pede novo acesso: recarregar leva ao login.
 - **Mudança de servidor que daria mais, fora da P1:** um token de anfitriã. O `role` entregaria o token e uma nova `ArenaMsg` reclamaria o papel; `Room.addArena` aceitaria quem tem o token. Isso abre exceção à regra «ninguém herda» (#78) e pede revisão de segurança própria.
 
 ## Mapeamento
@@ -155,7 +155,7 @@ Na P2, o jogador pode trocar a família nas opções (fica no `localStorage`). D
   - retorno com um único `id` igual;
   - empate pede escolha;
   - índice reaproveitado por outro controle;
-  - 1012, ou `no_room` no `watch` da sala antiga, descarta todos os tokens e cria sala nova; `bad_token` num `resume` descarta só aquela vaga.
+  - 1012 descarta todos os tokens e cria sala nova; `no_room` no `watch` seguido de `create` com `role` de anfitriã também; `no_room` no `create` (escopo) ou outro erro guarda tokens e código e pede novo acesso; `bad_token` num `resume` descarta só aquela vaga.
 - Despachante de vibração com atuador falso que registra chamadas e outro que rejeita.
 
 **E2E (Playwright).** Controles simulados tornam o teste reproduzível e independente de hardware ([`addInitScript`](https://playwright.dev/docs/api/class-browsercontext#browser-context-add-init-script)):
@@ -167,6 +167,7 @@ Na P2, o jogador pode trocar a família nas opções (fica no `localStorage`). D
 6. Recarregar a arena no meio da partida: ela volta como espectadora com `watch`, abre um socket por `seatToken` com `resume`, sem `join`; as duas vagas locais retomam e a partida termina.
 7. Um dos dois tokens salvos é inválido: aquela vaga recebe `bad_token` e é descartada; a outra retoma e a sala continua.
 8. Reiniciar o servidor (1012): a arena cria sala nova e os controles precisam de ✕/A.
+9. Sessão vencida com convite válido: a arena recarrega com escopo, recebe `no_room` no `watch` e no `create`, guarda tokens e código e pede novo acesso; nenhuma sala nova nasce.
 
 **Manual.** Matriz curta com aparelhos reais: `id` lido, `mapping`, todos os botões, vibração, tempo até a primeira ação.
 
@@ -202,7 +203,8 @@ Na P2, o jogador pode trocar a família nas opções (fica no `localStorage`). D
 - [ ] Empate de `id` não retoma sozinho e pede escolha (E2E).
 - [ ] Recarga da arena com servidor vivo: volta como espectadora com `watch`, abre um socket novo por `seatToken` com `resume`, não manda `join`, e a partida em curso termina; «jogar de novo» leva a sala nova (E2E).
 - [ ] `bad_token` num `resume` descarta só aquela vaga e a sala continua (E2E).
-- [ ] 1012, ou `no_room` no `watch` da sala antiga: tokens descartados, sala nova, novas entradas (E2E).
+- [ ] 1012, ou `no_room` no `watch` seguido de `create` aceito: tokens descartados, sala nova, novas entradas (E2E).
+- [ ] Conexão com escopo (sessão vencida, convite válido): `no_room` no `watch` e no `create` guarda tokens e código, pede novo acesso e não cria sala (unidade e E2E).
 - [ ] Intervalo entre leituras medido com a arena desenhando (p50 e p95 em `performance.now()`), anotado.
 - [ ] Arena sem foco: comportamento medido em Chrome e Firefox, anotado.
 - [ ] Vibração no controle local com atuador falso (unidade).
