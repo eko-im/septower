@@ -394,7 +394,7 @@ export class Match {
     let v = PHYSICS.baseFallSpeed * (this.config.mode === 'RACE' ? d.raceFallSpeedMul ?? d.fallSpeedMul : d.fallSpeedMul) * seat.mods.fallSpeedMul;
     if (this.duel) v *= this.difficulty.survivalDuel7p?.fallSpeedMul ?? 1;
     if (seat.active?.penalized) v *= seat.mods.lostBlockPenaltyFallMul;
-    if (seat.soft) v *= PHYSICS.softDropMultiplier;
+    if (seat.soft) v *= PHYSICS.softDropMultiplier * seat.mods.softDropMul;
     return v;
   }
 
@@ -523,7 +523,7 @@ export class Match {
     if (tie && seat.lands % tie.every === 0) seat.tied.set(p.body, this.ticks(tie.seconds));
     const desk = seat.mods.maintAlert;
     if (desk && seat.lands % desk.every === 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(desk.seconds));
-    if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && (seat.chargeProgress += this.mode.chargePerLand) >= MAGIC.piecesPerCharge) {
+    if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && (seat.chargeProgress += this.mode.chargePerLand * seat.mods.chargeMul) >= MAGIC.piecesPerCharge) {
       seat.charge++;
       seat.chargeProgress = 0;
       this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
@@ -777,6 +777,19 @@ export class Match {
         seat.shields = Math.min(seat.shields + 1, SUPREME.yara.maxShields);
         return;
       case 'nilo': seat.forcedNext = SUPREME.nilo.lightPiece; return;
+      case 'lia': {
+        // Mudanca de Requisito: a peca da vez troca de lugar com a 1a da fila (nasce de novo no alto, como no Hold).
+        const p = seat.active;
+        const next = seat.queue[0];
+        if (!p || next === undefined) return;
+        seat.queue[0] = p.kind;
+        if (p.jelly) seat.jellyNext = true; // a gelatina do Ciro segue para a peca que entra
+        this.removeBody(p.body);
+        seat.piecesSpawned--; // a troca nao conta como peca nova
+        this.spawn(seat, next);
+        if (seat.active) seat.active.holdUsed = p.holdUsed;
+        return;
+      }
     }
   }
 
@@ -846,6 +859,18 @@ export class Match {
         if (this.canPlace(p.cells, up, p.body)) {
           p.body.setTranslation(up, true);
           this.teleported(p.body);
+        }
+        return;
+      }
+      case 'lia': {
+        // Requisito mudou: a peca ativa do alvo gira 90 graus em z (se couber na faixa). Senao, nada.
+        const p = t.active;
+        if (!p) return;
+        let cells = p.cells;
+        for (let i = 0; i < SUPREME.lia.darkTurns; i++) cells = rotateCells(cells, 'z', 1);
+        if (this.inLane(t, cells, p.body.translation()) && this.canPlace(cells, p.body.translation(), p.body)) {
+          p.cells = cells;
+          this.buildColliders(p);
         }
         return;
       }

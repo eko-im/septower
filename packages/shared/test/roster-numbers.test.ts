@@ -112,6 +112,13 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... espera entre movimentos 15% maior."
     deficiency: [up(m('nilo').inputCooldownMul)],
   },
+  lia: {
+    // "Cada pouso conta +25% para a carga da magia."
+    passive: [up(m('lia').chargeMul)],
+    supreme: [],
+    // "... soft drop 25% mais lento."
+    deficiency: [down(m('lia').softDropMul)],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

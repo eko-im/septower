@@ -42,7 +42,7 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
-  | 'cableTie' | 'landFrictionMul' | 'hardDropMul';
+  | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul';
 
 export interface Trait {
   id: TraitId;
@@ -77,6 +77,8 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.cableTie) out.push({ id: 'cableTie', icon: '◎', text: `abraçadeira: a cada ${m.cableTie.every} pousos, bloco firme ${sec(m.cableTie.seconds)} s` });
   if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `cálculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
   if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecável: hard drop -${pct(m.hardDropMul)}%` });
+  if (m.chargeMul !== 1) out.push({ id: 'chargeMul', icon: '✦', text: `requisito bem escrito: carga +${pct(m.chargeMul)}% por pouso` });
+  if (m.softDropMul !== 1) out.push({ id: 'softDropMul', icon: '⇣', text: `só mais um detalhe: soft drop -${pct(m.softDropMul)}%` });
   return out;
 }
 

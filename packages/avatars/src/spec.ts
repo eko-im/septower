@@ -31,7 +31,7 @@ export type PropId =
   | 'cyber-magnifier' | 'reopened-stamp'
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
-  | 'solution-diagram';
+  | 'solution-diagram' | 'req-scroll';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -125,6 +125,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#2e6b4f', bottom: '#3b3f4a', hair: '#2b1f17', hairStyle: 'afro', skin: TOY_SKIN, accent: '#7a5cff', glow: '#b9a8ff',
     build: { width: 1.2, height: 0.95 }, props: ['half-blazer', 'round-glasses', 'solution-diagram'],
     look: 'cabelo volumoso escuro, oculos redondos, camisa verde, meio blazer, diagrama de solucao holografico',
+  },
+  // Forca do Ciro (mesmo corpo, calca e oculos redondos): chanel cacheado castanho, blusa ameixa e lista de requisitos.
+  lia: {
+    top: '#8a4f7d', bottom: '#2a2a30', hair: '#3a2418', hairStyle: 'curly-bob', skin: TOY_SKIN, accent: '#2bb673', glow: '#7ff0b4',
+    build: { width: 1, height: 1 }, props: ['round-glasses', 'req-scroll'],
+    look: 'chanel cacheado castanho, oculos redondos, blusa ameixa, lista de requisitos desenrolada',
   },
 };
 

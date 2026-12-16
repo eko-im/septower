@@ -555,6 +555,15 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (const sg of [-1, 1]) k.box(o, 'glow', s.glow, [0.014, 0.2, 0.014], [c[0]! + sg * 0.075, c[1]!, c[2]!], [0, 0, sg * 0.6], 1.6);
       return;
     }
+    case 'req-scroll': {
+      // Lista de requisitos: rolo de papel na mao esquerda, folha desenrolada quase ate o chao, linhas na cor dela.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.05, H.z + 0.16];
+      k.cyl(o, 'matte', '#f4efe2', 0.36, 0.1, 0.1, c, [0, 0, HALF_PI]);
+      k.box(o, 'matte', '#fbf8ef', [0.3, 0.6, 0.012], [c[0]!, c[1]! - 0.33, c[2]! + 0.02]);
+      for (let i = 0; i < 5; i++) k.box(o, 'matte', s.accent, [0.2 - (i % 2) * 0.06, 0.018, 0.006], [c[0]! - (i % 2) * 0.03, c[1]! - 0.12 - i * 0.1, c[2]! + 0.03]);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

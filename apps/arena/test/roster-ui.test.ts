@@ -107,6 +107,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: proxima peca vira O (forcedNext)', A('spell:light')), seen('dark: peca do alvo sobe 3 m (teleporte)', A('spell:dark'), A('teleport'))],
     deficiency: [felt('espera 15% maior entre movimentos', C('trait:inputCooldownMul'))],
   },
+  lia: {
+    passive: [felt('carga +25% por pouso', C('trait:chargeMul'))],
+    supreme: [seen('light: troca a peca da vez pela 1a da fila', A('spell:light')), seen('dark: peca do alvo gira 90 graus', A('spell:dark'))],
+    deficiency: [felt('soft drop 25% mais lento', C('trait:softDropMul'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

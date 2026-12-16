@@ -57,6 +57,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   jonas: { light: `Organização: torre arrumada ${secs(SUPREME.jonas.organizeSeconds)}`, dark: 'Cabo: peça puxada pro meio' },
   yara: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.yara.darkPiece}` },
   nilo: { light: `Prova de Conceito: vem ${SUPREME.nilo.lightPiece}`, dark: `Refatoração: peça subiu ${SUPREME.nilo.liftMeters} m` },
+  lia: { light: 'Mudança de Requisito: peça trocada', dark: 'Requisito mudou: peça girou' },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */

@@ -6,7 +6,7 @@
 export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
-  | 'nilo';
+  | 'nilo' | 'lia';
 
 export interface Modifiers {
   previewCount: number;
@@ -64,6 +64,10 @@ export interface Modifiers {
   landFrictionMul: number;
   /** Yara: multiplicador da velocidade do hard drop. */
   hardDropMul: number;
+  /** Lia: multiplicador do progresso de carga de magia por pouso. */
+  chargeMul: number;
+  /** Lia: multiplicador da velocidade do soft drop. */
+  softDropMul: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -94,6 +98,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   selfShield: true,
   landFrictionMul: 1,
   hardDropMul: 1,
+  chargeMul: 1,
+  softDropMul: 1,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -111,6 +117,8 @@ export const SUPREME = {
   yara: { maxShields: 1, darkPiece: 'S' },
   /** Nilo: a light troca a proxima peca por esta; a dark sobe a peca ativa do alvo `liftMeters` (se couber). */
   nilo: { lightPiece: 'O', liftMeters: 3 },
+  /** Lia: a dark gira a peca ativa do alvo 90 graus em z (se couber). A light troca a peca da vez pela 1a da fila. */
+  lia: { darkTurns: 1 },
 } as const;
 
 export interface Ability {
@@ -244,6 +252,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Prova de Conceito', text: 'Sua próxima peça vira um bloco O, ou a peça do alvo sobe 3 m para refazer o desenho.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Comitê de Arquitetura', text: 'Cada passo passa pelo comitê: espera entre movimentos 15% maior.', implemented: { sim: true, ui: true } },
     modifiers: { previewCount: 2, inputCooldownMul: 1.15 },
+  },
+  {
+    id: 'lia', name: 'Lia', role: 'BA', title: 'A Tradutora de Requisitos',
+    flavor: 'Ela pergunta «por quê?» cinco vezes. A torre agradece.',
+    passive: { name: 'Requisito Bem Escrito', text: 'Cada pouso conta +25% para a carga da magia.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Mudança de Requisito', text: 'Troca a peça da vez pela próxima da fila, ou faz a peça do alvo girar.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Só Mais um Detalhe', text: 'Ela lê tudo com calma: soft drop 25% mais lento.', implemented: { sim: true, ui: true } },
+    modifiers: { chargeMul: 1.25, softDropMul: 0.75 },
   },
 ];
 

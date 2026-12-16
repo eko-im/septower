@@ -271,6 +271,16 @@ describe('tracos do elenco ficticio', () => {
     expect(AVATARS.nilo.top).not.toBe(AVATARS.hugo.top);
   });
 
+  test('Lia: forca do Ciro (mesmo corpo, calca e oculos redondos), chanel cacheado, lista de requisitos', () => {
+    for (const p of ['round-glasses', 'req-scroll']) both('lia', p);
+    expect(AVATARS.lia.build).toEqual(AVATARS.ciro.build);
+    expect(AVATARS.lia.bottom).toBe(AVATARS.ciro.bottom);
+    expect(AVATARS.ciro.props).toContain('round-glasses');
+    hairIn('lia', 'curly-bob');
+    expect(AVATARS.lia.hairStyle).not.toBe(AVATARS.ciro.hairStyle);
+    expect(AVATARS.lia.top).not.toBe(AVATARS.ciro.top);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());
