@@ -1,4 +1,4 @@
-// Mede o p99 de Match.step() com 7 vagas (bots) no laco real do servidor.
+// Mede o p99 de Match.step() com 7 vagas (bots) no loop real do servidor.
 // Uso: npm run bench -w @septower/server   (BENCH_SECONDS=30 por padrao)
 import WebSocket from 'ws';
 import { startServer } from '../src/server.js';

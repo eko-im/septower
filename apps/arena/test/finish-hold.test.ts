@@ -1,5 +1,5 @@
 // Review #142 (P2): a contagem de chegada da arena usa os mesmos modificadores da vaga que o sim. Na RACE INTERN o
-// raceCharacterMods tira o +0,25 s do Aurélio: a contagem começa em 3 e o HUD não mostra "Regressão".
+// raceCharacterMods tira o +0,25 s do Ciro: a contagem começa em 3 e o HUD não mostra "Regressão".
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initPhysics, Match, matchRules, type DifficultyId } from '@septower/shared';
@@ -13,7 +13,7 @@ function simHold(difficulty: DifficultyId): number {
   try { return m.mode.finishHoldSeconds + m.seats[0]!.mods.finishHoldExtraSeconds; } finally { m.free(); }
 }
 
-describe('contagem de chegada do Aurélio (review #142)', () => {
+describe('contagem de chegada do Ciro (review #142)', () => {
   it('RACE INTERN: 3 s, igual ao sim, sem extra', () => {
     const rules = { mode: 'RACE', difficulty: 'INTERN' } as const;
     expect(simHold('INTERN')).toBe(3);

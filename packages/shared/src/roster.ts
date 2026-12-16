@@ -51,12 +51,12 @@ export interface Modifiers {
   layoutShift: number;
   /** Dimas: magias dark recebidas anuladas por partida. */
   shields: number;
-  /** Jonas: a cada `every` pousos, o bloco que pousou ganha amortecimento por `seconds` (laco). */
-  lasso: { every: number; seconds: number; linearDamping: number; angularDamping: number } | null;
+  /** Jonas: a cada `every` pousos, o bloco que pousou ganha amortecimento por `seconds` (abracadeira). */
+  cableTie: { every: number; seconds: number; linearDamping: number; angularDamping: number } | null;
   /** Jonas: a cada `every` pousos, comandos travados por `seconds` (lockedTicks). */
-  helpDesk: { every: number; seconds: number } | null;
-  /** Jonas: a magia dark (laco) leva a peca ativa do rival para o meio do pedestal. false = a dark nao move nada. */
-  rivalLasso: boolean;
+  maintAlert: { every: number; seconds: number } | null;
+  /** Jonas: a magia dark (cabo) leva a peca ativa do rival para o meio do pedestal. false = a dark nao move nada. */
+  rivalPull: boolean;
   /** Yara: a magia light da 1 escudo. false = a light nao da escudo (a carga e gasta). */
   selfShield: boolean;
   /** Yara: multiplicador do atrito no pouso. */
@@ -87,9 +87,9 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   contextSwitch: null,
   layoutShift: 0,
   shields: 0,
-  lasso: null,
-  helpDesk: null,
-  rivalLasso: true,
+  cableTie: null,
+  maintAlert: null,
+  rivalPull: true,
   selfShield: true,
   landFrictionMul: 1,
   hardDropMul: 1,
@@ -106,7 +106,7 @@ export const SUPREME = {
   // CA-05: trava de 1,2 s = 56% da vida da peca na Sexta 18h (2,13 s); 3 s travava a peca inteira.
   dimas: { laserSeconds: 8, statusModalSeconds: 1.2 },
   ciro: { qualityGateBlocks: 3, jellyFriction: 0.1 },
-  jonas: { rodeoSeconds: 3 },
+  jonas: { organizeSeconds: 3 },
   yara: { maxShields: 1, darkPiece: 'S' },
 } as const;
 
@@ -216,14 +216,14 @@ export const ROSTER: readonly Character[] = [
     modifiers: { finishHoldExtraSeconds: 0.25, stressVision: { angularSpeed: 1.5, holdSeconds: 0.5 } },
   },
   {
-    id: 'jonas', name: 'Jonas', role: 'infra', title: 'O Cowboy do Data Center',
-    flavor: 'No quarto pouso, o laço firma o bloco da vez. Até o balanço entra no compasso.',
-    passive: { name: 'Laço Certeiro', text: 'A cada 4 pousos, o laço firma o bloco por 1,5 s.', implemented: { sim: true, ui: true } },
-    supreme: { name: 'Rodeio no Rack', text: 'Doma a própria torre por 3 s ou laça a peça do rival pro meio.', implemented: { sim: true, ui: true } },
-    deficiency: { name: 'Chamado Urgente', text: 'A cada 10 pousos, toca o telefone do suporte: comandos travados por 0,8 s.', implemented: { sim: true, ui: true } },
+    id: 'jonas', name: 'Jonas', role: 'infra', title: 'O Organizador de Cabos',
+    flavor: 'No quarto pouso, a abraçadeira firma o bloco da vez. Até o balanço fica alinhado.',
+    passive: { name: 'Abraçadeira Certeira', text: 'A cada 4 pousos, a abraçadeira firma o bloco por 1,5 s.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Organização de Cabos', text: 'Arruma a própria torre por 3 s ou puxa pelo cabo a peça do rival pro meio.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Chamado Urgente', text: 'A cada 10 pousos, dispara o alerta de manutenção: comandos travados por 0,8 s.', implemented: { sim: true, ui: true } },
     modifiers: {
-      lasso: { every: 4, seconds: 1.5, linearDamping: 2, angularDamping: 6 },
-      helpDesk: { every: 10, seconds: 0.8 },
+      cableTie: { every: 4, seconds: 1.5, linearDamping: 2, angularDamping: 6 },
+      maintAlert: { every: 10, seconds: 0.8 },
     },
   },
   {

@@ -226,7 +226,7 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: 
     }
     if (path === GOOGLE_START) {
       // O cookie de estado so volta no callback se o login comecar no mesmo host de PUBLIC_URL (localhost, IP da LAN).
-      // Uma vez so: proxy que reescreve o Host nao vira laco de redirecionamento.
+      // Uma vez so: proxy que reescreve o Host nao vira loop de redirecionamento.
       if (req.headers.host !== baseHost && !params.has('canon')) {
         res.writeHead(302, { location: `${base}${GOOGLE_START}?canon=1&next=${encodeURIComponent(safeNext(params.get('next')))}`, 'cache-control': 'no-store' }).end();
         return true;

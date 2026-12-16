@@ -65,7 +65,7 @@ describe('CueTracker: texto segue as regras da sala', () => {
   /** n vagas: vaga 0 = `a`, vaga 1 = `b`, o resto dorval. */
   const room = (tick: number, n: number, a: Who, b: Who, events: GameEvent[], mine?: BodySnapshot[]): MatchSnapshot =>
     ({ tick, winner: null, seats: Array.from({ length: n }, (_, i) => at(i, i === 0 ? a : i === 1 ? b : 'dorval', i === 0 ? mine : undefined)), events });
-  const lasso: GameEvent = { tick: 1, type: 'hit', from: 0, to: 1, side: 'dark', character: 'jonas' };
+  const pull: GameEvent = { tick: 1, type: 'hit', from: 0, to: 1, side: 'dark', character: 'jonas' };
   const shield: GameEvent = { tick: 1, type: 'cast', from: 0, side: 'light', character: 'yara' };
   const swarm: GameEvent = { tick: 1, type: 'cast', from: 0, side: 'light', character: 'tavio' };
   const run = (rules: [ModeId, DifficultyId] | null, n: number, a: Who, e: GameEvent, seat: number): string[] => {
@@ -75,11 +75,11 @@ describe('CueTracker: texto segue as regras da sala', () => {
     return t.texts(seat, 0);
   };
 
-  it('R34 Jonas: na SURVIVAL Sexta 6 vagas o laço não puxa; com 5 vagas ou na RACE puxa', () => {
-    expect(run(['SURVIVAL', 'FRIDAY_18H'], 6, 'jonas', lasso, 1)).toEqual(['Laço: peça do rival não se mexe']);
-    expect(run(['SURVIVAL', 'FRIDAY_18H'], 5, 'jonas', lasso, 1)).toEqual(['Laço: peça puxada pro meio']);
-    expect(run(['RACE', 'FRIDAY_18H'], 6, 'jonas', lasso, 1)).toEqual(['Laço: peça puxada pro meio']);
-    expect(run(null, 6, 'jonas', lasso, 1)).toEqual(['Laço: peça puxada pro meio']);
+  it('R34 Jonas: na SURVIVAL Sexta 6 vagas o cabo não puxa; com 5 vagas ou na RACE puxa', () => {
+    expect(run(['SURVIVAL', 'FRIDAY_18H'], 6, 'jonas', pull, 1)).toEqual(['Cabo: peça do rival não se mexe']);
+    expect(run(['SURVIVAL', 'FRIDAY_18H'], 5, 'jonas', pull, 1)).toEqual(['Cabo: peça puxada pro meio']);
+    expect(run(['RACE', 'FRIDAY_18H'], 6, 'jonas', pull, 1)).toEqual(['Cabo: peça puxada pro meio']);
+    expect(run(null, 6, 'jonas', pull, 1)).toEqual(['Cabo: peça puxada pro meio']);
   });
 
   it('R34 Yara: na SURVIVAL Sexta 6 vagas a Planta Aprovada não dá escudo; fora dali dá', () => {

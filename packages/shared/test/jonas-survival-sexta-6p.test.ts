@@ -1,6 +1,6 @@
 // R33 (issue #33): Jonas na SURVIVAL Sexta 18h com 6 vagas vencia 1,83x a media (1920 partidas, 6 bots do servidor,
-// seeds 5000-6919). Causa: a dark (laco) que leva a peca ativa do rival para o meio do pedestal. Ali a dark nao move nada
-// (gasta a carga e conta como magia recebida). So ali: outras vagas, modos e dificuldades seguem com o laco.
+// seeds 5000-6919). Causa: a dark (cabo) que leva a peca ativa do rival para o meio do pedestal. Ali a dark nao move nada
+// (gasta a carga e conta como magia recebida). So ali: outras vagas, modos e dificuldades seguem com o cabo.
 // Ver reports/septower-r33-survival-sexta-6p-balance.md.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -19,7 +19,7 @@ const mods = (mode: ModeId, difficulty: DifficultyId, seats: number, character: 
 };
 
 /** Jonas (vaga 0) lanca a dark na vaga 1, com a peca dela 2 passos fora do meio. Devolve o x final menos o meio. */
-const lassoOffset = (mode: ModeId, seats: number) => {
+const pullOffset = (mode: ModeId, seats: number) => {
   const m = new Match({
     seed: 42, seats: ['jonas', ...Array(seats - 1).fill(null)].map((character) => ({ character })),
     mode, difficulty: 'FRIDAY_18H', episode: 2, theme: 'datacenter',
@@ -38,26 +38,26 @@ const lassoOffset = (mode: ModeId, seats: number) => {
   return dx;
 };
 
-describe('Jonas: dark (laco) na SURVIVAL Sexta 6 vagas (R33)', () => {
+describe('Jonas: dark (cabo) na SURVIVAL Sexta 6 vagas (R33)', () => {
   it('SURVIVAL Sexta 6 vagas: dark nao move a peca, resto igual ao roster', () => {
     const v = mods('SURVIVAL', 'FRIDAY_18H', 6);
-    expect(v.rivalLasso).toBe(false);
-    expect({ ...v, rivalLasso: true }).toEqual(resolveModifiers('jonas'));
-    expect(lassoOffset('SURVIVAL', 6)).toBeCloseTo(2 * PHYSICS.gridStep, 6);
+    expect(v.rivalPull).toBe(false);
+    expect({ ...v, rivalPull: true }).toEqual(resolveModifiers('jonas'));
+    expect(pullOffset('SURVIVAL', 6)).toBeCloseTo(2 * PHYSICS.gridStep, 6);
   });
 
   it('outras vagas e modos na Sexta: a dark leva a peca ao meio', () => {
-    expect(lassoOffset('SURVIVAL', 5)).toBe(0);
-    expect(lassoOffset('SURVIVAL', 7)).toBe(0);
-    expect(lassoOffset('RACE', 6)).toBe(0);
+    expect(pullOffset('SURVIVAL', 5)).toBe(0);
+    expect(pullOffset('SURVIVAL', 7)).toBe(0);
+    expect(pullOffset('RACE', 6)).toBe(0);
   });
 
-  it('outras vagas, modos e dificuldades: laco do roster', () => {
+  it('outras vagas, modos e dificuldades: cabo do roster', () => {
     for (const d of Object.keys(DIFFICULTIES) as DifficultyId[]) {
       for (const mode of Object.keys(MODES) as ModeId[]) {
         for (const seats of [1, 3, 5, 6, 7]) {
           if (mode === 'SURVIVAL' && d === 'FRIDAY_18H' && seats === 6) continue;
-          expect(mods(mode, d, seats).rivalLasso, `${mode}/${d}/${seats}`).toBe(true);
+          expect(mods(mode, d, seats).rivalPull, `${mode}/${d}/${seats}`).toBe(true);
         }
       }
     }

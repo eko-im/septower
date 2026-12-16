@@ -508,11 +508,11 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.ball(o, 'metal', '#c9ccd2', 0.07, [0, 1.0, torsoZ + 0.01]);
       return;
     }
-    case 'lasso': {
-      // Laco de vaqueiro enrolado na mao direita.
+    case 'cable-reel': {
+      // Rolo de cabo de rede na mao direita.
       const o = { prop: id, part: 'armR' as const };
-      for (let i = 0; i < 3; i++) k.ring(o, 'matte', '#c8a46a', 0.36 - i * 0.04, 0.03, [H.x + 0.02 * i, H.y - 0.02 * i, H.z + 0.12], [HALF_PI, 0, 0.2]);
-      k.cyl(o, 'matte', '#c8a46a', 0.4, 0.03, 0.03, [H.x + 0.1, H.y - 0.25, H.z + 0.12], [0, 0, 0.3]);
+      for (let i = 0; i < 3; i++) k.ring(o, 'matte', '#2f7fd0', 0.36 - i * 0.04, 0.03, [H.x + 0.02 * i, H.y - 0.02 * i, H.z + 0.12], [HALF_PI, 0, 0.2]);
+      k.cyl(o, 'matte', '#2f7fd0', 0.4, 0.03, 0.03, [H.x + 0.1, H.y - 0.25, H.z + 0.12], [0, 0, 0.3]);
       return;
     }
     case 'sunglasses': {

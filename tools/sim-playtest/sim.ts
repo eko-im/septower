@@ -383,7 +383,7 @@ export class Person {
         const dz = targetZ === null ? 0 : Math.round((targetZ - a.pos.z) / PHYSICS.gridStep);
         if (dx === 0 && dz === 0) break;
         await this.tap({ t: 'move', dx: Math.sign(dx), dz: Math.sign(dz) });
-        // R12 (#33): a espera do polegar pode durar ate 250 ms; uma magia (deficit do Zeno, laco
+        // R12 (#33): a espera do polegar pode durar ate 250 ms; uma magia (deficit do Zeno, cabo
         // do Jonas) pode teleportar a peca nela. Base do passo = a peca como estava no envio.
         const b = this.tv.active(s.index);
         if (b && b.id === active.id) this.onMove(s.index, b.id, b.pos.x, b.pos.z);

@@ -8,8 +8,8 @@ describe('card: exceções das regras', () => {
     for (const c of ruleChanges(id)) expect(c.phrase, `${id} em ${c.where}`).not.toBeUndefined();
   });
 
-  it('R34 Jonas: SURVIVAL Sexta 6 vagas, o laço não puxa', () => {
-    expect(cardExceptions('jonas')).toEqual(['Na SURVIVAL Sexta 18h com 6 vagas: o laço da suprema não puxa a peça do rival.']);
+  it('R34 Jonas: SURVIVAL Sexta 6 vagas, o cabo não puxa', () => {
+    expect(cardExceptions('jonas')).toEqual(['Na SURVIVAL Sexta 18h com 6 vagas: o cabo da suprema não puxa a peça do rival.']);
   });
   it('R34 Yara: SURVIVAL Sexta 6 vagas sem escudo; R17 RACE Sexta hard drop 15%', () => {
     expect(cardExceptions('yara')).toEqual([
@@ -29,7 +29,7 @@ describe('card: exceções das regras', () => {
     expect(cardExceptions('otto')).toContain('Na RACE STAFF: a peça acoplada vem a cada 18 peças.');
     expect(cardExceptions('otto').some((x) => x.includes('SURVIVAL Sexta 18h') && x.includes('não faz ponte'))).toBe(true);
   });
-  it('Aurélio: na PUZZLE e na SURVIVAL Sexta 18h o Quality Gate perdoa 1 perda (R19, R36); RACE INTERN sem o +0,25 s (R38)', () => {
+  it('Ciro: na PUZZLE e na SURVIVAL Sexta 18h o Quality Gate perdoa 1 perda (R19, R36); RACE INTERN sem o +0,25 s (R38)', () => {
     expect(cardExceptions('ciro')).toEqual(['Na RACE INTERN: chega sem a estabilidade extra.', 'Na PUZZLE INTERN, PUZZLE PLENO, PUZZLE STAFF, PUZZLE Sexta 18h e SURVIVAL Sexta 18h: o Quality Gate perdoa 1 perda, não 3.']);
   });
   it('quem nenhuma regra muda não ganha linha', () => {

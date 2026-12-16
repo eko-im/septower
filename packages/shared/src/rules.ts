@@ -98,13 +98,13 @@ const SURVIVAL_DUEL_7P_SEXTA = { lives: 1, fallSpeedMul: 1.5 } as const;
 // (480). Folga do encaixe 0,05 -> 0,1 m: 0,60x (480); atrito 1,8x deu 0,28x. Ver reports/septower-r32-survival-sexta-6p-spread.md.
 // shortcut: folga maior so na SURVIVAL Sexta 6p; rever junto com o tremor.
 // R34 (#33, PR #135): ali o Jonas vencia 1,83x e a Yara 1,63x a media (1920 partidas, 6 bots). Causa: a dark do
-// Jonas (laco que move a peca do rival) e a light da Yara (escudo proprio) em torre 3D com 6 vagas. Sem as duas:
+// Jonas (cabo que move a peca do rival) e a light da Yara (escudo proprio) em torre 3D com 6 vagas. Sem as duas:
 // Jonas 0,97x, Yara 1,43x, pior |ln| 0,682 -> 0,557 (Ivo 0,51 -> 0,57); outros modos/vagas 0/80 partidas diferentes.
-// Ablacao da Yara (480): sem escudo 1,33x, sem dark 1,51x. shortcut: laco e escudo sem efeito so na SURVIVAL Sexta 6p.
+// Ablacao da Yara (480): sem escudo 1,33x, sem dark 1,51x. shortcut: cabo e escudo sem efeito so na SURVIVAL Sexta 6p.
 const SURVIVAL_6P_SEXTA_MODS = {
   ivo: { gridSnap: { tolerance: 0.1, frictionMul: 1.4, tremorSeconds: 0, tremorImpulse: 0.3, tremorPeriodTicks: 15 } },
   zeno: { layoutShift: 0 },
-  jonas: { rivalLasso: false },
+  jonas: { rivalPull: false },
   yara: { selfShield: false },
 } as const;
 

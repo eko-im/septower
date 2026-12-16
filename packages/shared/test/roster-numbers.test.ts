@@ -89,12 +89,12 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     deficiency: [m('ciro').finishHoldExtraSeconds],
   },
   jonas: {
-    // "A cada 4 pousos, o laco firma o bloco por 1,5 s."
-    passive: [m('jonas').lasso!.every, m('jonas').lasso!.seconds],
+    // "A cada 4 pousos, a abracadeira firma o bloco por 1,5 s."
+    passive: [m('jonas').cableTie!.every, m('jonas').cableTie!.seconds],
     // "Doma a propria torre por 3 s ..."
-    supreme: [SUPREME.jonas.rodeoSeconds],
+    supreme: [SUPREME.jonas.organizeSeconds],
     // "A cada 10 pousos, ... comandos travados por 0,8 s."
-    deficiency: [m('jonas').helpDesk!.every, m('jonas').helpDesk!.seconds],
+    deficiency: [m('jonas').maintAlert!.every, m('jonas').maintAlert!.seconds],
   },
   yara: {
     // "Blocos pousados ganham +25% de atrito ..."

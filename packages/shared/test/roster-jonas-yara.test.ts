@@ -22,8 +22,8 @@ const until = (m: Match, ok: () => boolean, max = 60 * S, each?: () => void) => 
 const landTo = (m: Match, i: number, n: number) => until(m, () => m.seats[i]!.lands >= n, 120 * S, () => m.push(i, { t: 'hard' }));
 const damping = (m: Match, i: number) => m.seats[i]!.landed.map((b) => [b.linearDamping(), b.angularDamping()]);
 
-describe('Jonas: Laco Certeiro (a cada 4 pousos)', () => {
-  const g = mods('jonas').lasso!;
+describe('Jonas: Abracadeira Certeira (a cada 4 pousos)', () => {
+  const g = mods('jonas').cableTie!;
 
   it('o 4o pouso fica amortecido 1,5 s e so ele; depois volta a 0', () => {
     const m = make(['jonas']);
@@ -32,15 +32,15 @@ describe('Jonas: Laco Certeiro (a cada 4 pousos)', () => {
     m.step();
     expect(damping(m, 0).flat().every((x) => x === 0)).toBe(true);
     landTo(m, 0, g.every);
-    const roped = s.landed[s.landed.length - 1]!;
-    expect([roped.linearDamping(), roped.angularDamping()]).toEqual([g.linearDamping, g.angularDamping]);
-    for (const b of s.landed) if (b !== roped) expect(b.linearDamping()).toBe(0);
+    const tiedNow = s.landed[s.landed.length - 1]!;
+    expect([tiedNow.linearDamping(), tiedNow.angularDamping()]).toEqual([g.linearDamping, g.angularDamping]);
+    for (const b of s.landed) if (b !== tiedNow) expect(b.linearDamping()).toBe(0);
     m.run(g.seconds * S);
-    expect([roped.linearDamping(), roped.angularDamping()]).toEqual([0, 0]);
+    expect([tiedNow.linearDamping(), tiedNow.angularDamping()]).toEqual([0, 0]);
     m.free();
   });
 
-  it('dois lacos seguidos: o primeiro bloco segue amortecido ate o proprio prazo', () => {
+  it('duas abracadeiras seguidas: o primeiro bloco segue amortecido ate o proprio prazo', () => {
     const m = make(['jonas']);
     const s = m.seats[0]!;
     landTo(m, 0, g.every);
@@ -64,7 +64,7 @@ describe('Jonas: Laco Certeiro (a cada 4 pousos)', () => {
 });
 
 describe('Jonas: Chamado Urgente (a cada 10 pousos)', () => {
-  const d = mods('jonas').helpDesk!;
+  const d = mods('jonas').maintAlert!;
 
   it('no 10o pouso os comandos travam 0,8 s; no 9o nao', () => {
     const m = make(['jonas']);
@@ -89,9 +89,9 @@ describe('Jonas: Chamado Urgente (a cada 10 pousos)', () => {
   });
 });
 
-describe('Jonas: Rodeio no Rack', () => {
+describe('Jonas: Organizacao de Cabos', () => {
   it('light: a torre inteira amortece por 3 s e o giro perde mais velocidade', () => {
-    const g = mods('jonas').lasso!;
+    const g = mods('jonas').cableTie!;
     const spin = (cast: boolean) => {
       const m = make(['jonas']);
       landTo(m, 0, 2);
@@ -106,7 +106,7 @@ describe('Jonas: Rodeio no Rack', () => {
       m.run(S / 4);
       const w = Math.abs(b.angvel().y);
       if (cast) {
-        m.run(SUPREME.jonas.rodeoSeconds * S);
+        m.run(SUPREME.jonas.organizeSeconds * S);
         expect(damping(m, 0).flat().every((x) => x === 0)).toBe(true);
       }
       m.free();
@@ -194,7 +194,7 @@ describe('Yara', () => {
 });
 
 describe('Jonas: prazo exato em passos de fisica', () => {
-  const g = mods('jonas').lasso!;
+  const g = mods('jonas').cableTie!;
   /** Conta os world.step em que `held()` e verdade (lido logo antes do passo). */
   const countHeld = (m: Match, held: () => boolean) => {
     const box = { n: 0 };
@@ -203,7 +203,7 @@ describe('Jonas: prazo exato em passos de fisica', () => {
     return box;
   };
 
-  it('laco: o bloco fica amortecido em exatamente 180 passos', () => {
+  it('abracadeira: o bloco fica amortecido em exatamente 180 passos', () => {
     const m = make(['jonas']);
     const s = m.seats[0]!;
     landTo(m, 0, g.every - 1);
@@ -216,7 +216,7 @@ describe('Jonas: prazo exato em passos de fisica', () => {
     m.free();
   });
 
-  it('rodeio: a torre fica amortecida em exatamente 360 passos', () => {
+  it('organizacao: a torre fica amortecida em exatamente 360 passos', () => {
     const m = make(['jonas']);
     landTo(m, 0, 2);
     m.run(S);
@@ -224,8 +224,8 @@ describe('Jonas: prazo exato em passos de fisica', () => {
     const box = countHeld(m, () => b.linearDamping() === g.linearDamping);
     charged(m, 0);
     send(m, 0, { t: 'magic', side: 'light' });
-    m.run(SUPREME.jonas.rodeoSeconds * S + 10);
-    expect(Math.round(SUPREME.jonas.rodeoSeconds * S)).toBe(360);
+    m.run(SUPREME.jonas.organizeSeconds * S + 10);
+    expect(Math.round(SUPREME.jonas.organizeSeconds * S)).toBe(360);
     expect(box.n).toBe(360);
     m.free();
   });

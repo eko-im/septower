@@ -18,7 +18,7 @@ SLOT | ID | NOME | PAPEL NO JOGO | PIADA DO JOGO | MALHAS 3D | PROPS (IDs do jog
 08 | otto | Otto | dev-fs | Conserto Relâmpago | 11 | utility-belt, ui-badge, sql-badge, goatee | cabelo penteado para tras, cavanhaque, cinto de utilidades, selo de interface de um lado e de banco do outro
 09 | dimas | Dimas | PM | Cobrança de Status | 9 | holo-stopwatch, blueprint-clipboard, mustache | cabelo espetado castanho, bigode, cronometro holografico, prancheta com planta azul
 10 | ciro | Ciro | QA | Achei o Bug! | 11 | cyber-magnifier, reopened-stamp, round-glasses | topete ruivo, oculos redondos, lupa cibernetica, carimbo REOPENED
-11 | jonas | Jonas | infra | Rodeio no Rack | 7 | mustache, lasso | cachos escuros, bigode, camiseta telha, laco de vaqueiro
+11 | jonas | Jonas | infra | Organização de Cabos | 7 | mustache, cable-reel | cachos escuros, bigode, camiseta telha, rolo de cabo de rede
 12 | yara | Yara | arquiteta | Planta Aprovada | 8 | thin-glasses, gold-necklaces, gold-rings | cachos longos escuros, oculos finos, camisa petroleo, colares e aneis dourados
 
 CONCEITOS FICCIONAIS — sem ID, vaga, retrato de controle, modelo do jogo, habilidades ou biografia.

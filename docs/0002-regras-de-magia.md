@@ -97,13 +97,13 @@ Numeros em `roster.ts` (`SUPREME`, `contextSwitch`, `layoutShift`, `shields`) e 
 
 ## 8. Jonas e Yara (elenco 12)
 
-Numeros em `roster.ts` (`lasso`, `helpDesk`, `landFrictionMul`, `hardDropMul`, `SUPREME.jonas`, `SUPREME.yara`). Testes em `packages/shared/test/roster-jonas-yara.test.ts`. Nenhum id novo em `EFFECT_IDS`: a arena desenha pelos eventos `land`, `cast`, `hit`, pelo `snap` e pela queda da peca ativa (`apps/arena/src/cues.ts`).
+Numeros em `roster.ts` (`cableTie`, `maintAlert`, `landFrictionMul`, `hardDropMul`, `SUPREME.jonas`, `SUPREME.yara`). Testes em `packages/shared/test/roster-jonas-yara.test.ts`. Nenhum id novo em `EFFECT_IDS`: a arena desenha pelos eventos `land`, `cast`, `hit`, pelo `snap` e pela queda da peca ativa (`apps/arena/src/cues.ts`).
 
 | Efeito | Definicao | Numeros |
 | --- | --- | --- |
-| Jonas, Laco Certeiro | Pouso numero 4, 8, 12... da vaga: aquele bloco ganha amortecimento linear e angular. | a cada 4 pousos, 1,5 s, 2 / 6 |
-| Jonas, Rodeio no Rack (light) | Amortecimento em todos os blocos pousados da vaga. | 3 s, 2 / 6 |
-| Jonas, Rodeio no Rack (dark) | A peca ativa do alvo vai para x = centro do pedestal, z = 0, se couber; senao nada. Sai com `snap`. | - |
+| Jonas, Abracadeira Certeira | Pouso numero 4, 8, 12... da vaga: aquele bloco ganha amortecimento linear e angular. | a cada 4 pousos, 1,5 s, 2 / 6 |
+| Jonas, Organizacao de Cabos (light) | Amortecimento em todos os blocos pousados da vaga. | 3 s, 2 / 6 |
+| Jonas, Organizacao de Cabos (dark) | A peca ativa do alvo vai para x = centro do pedestal, z = 0, se couber; senao nada. Sai com `snap`. | - |
 | Jonas, Chamado Urgente | Pouso numero 10, 20, 30...: `lockedTicks` da vaga. | a cada 10 pousos, 0,8 s |
 | Yara, Calculo Estrutural | Atrito do bloco no pouso x1,25 (soma com o episodio e o Ivo). | x1,25 |
 | Yara, Planta Aprovada (light) | +1 escudo, maximo 1. O escudo e o mesmo do Dimas. | max 1 |

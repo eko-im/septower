@@ -1,4 +1,4 @@
-// R34 (issue #33): com o laco do Jonas desligado (R33), a Yara na SURVIVAL Sexta 18h com 6 vagas vencia 1,77x a media
+// R34 (issue #33): com o cabo do Jonas desligado (R33), a Yara na SURVIVAL Sexta 18h com 6 vagas vencia 1,77x a media
 // (1920 partidas, 6 bots do servidor, seeds 5000-6919). Causa: a light (1 escudo). Ali a light nao da escudo
 // (gasta a carga). So ali: outras vagas, modos e dificuldades seguem com o escudo.
 // Ver reports/septower-r34-survival-sexta-6p-yara-jonas.md.

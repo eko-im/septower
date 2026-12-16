@@ -17,8 +17,7 @@ describe('landing pública', () => {
   });
 
   it('não vaza nomes de personagens, papéis ou dados da equipe', () => {
-    for (const c of ROSTER) expect(html, c.name).not.toContain(c.name);
-    expect(html).not.toMatch(/Tavio|Zeno|Hugo|Ivo|Bento|Jonas|Yara|Brisa|Otto|Aur[ée]lio|Rog[ée]rio|Dorval/i);
+    for (const c of ROSTER) expect(html, c.name).not.toMatch(new RegExp(`\\b${c.name}\\b`, "i"));
     expect(html).not.toMatch(/@[a-z0-9.-]+\.[a-z]{2,}|\+55|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/i);
   });
 

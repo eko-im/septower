@@ -228,8 +228,8 @@ describe('tracos do elenco ficticio', () => {
     expect(arm('brisa')).toBeGreaterThan(2);
   });
 
-  test('Jonas: cachos escuros, bigode, camiseta telha, laco de vaqueiro', () => {
-    for (const p of ['mustache', 'lasso']) both('jonas', p);
+  test('Jonas: cachos escuros, bigode, camiseta telha, rolo de cabo de rede', () => {
+    for (const p of ['mustache', 'cable-reel']) both('jonas', p);
     expect(AVATARS.jonas.hairStyle).toBe('curly');
     const [r, g, b] = rgb(AVATARS.jonas.top);
     expect(r > g && g > b, 'telha').toBe(true);

@@ -29,7 +29,7 @@ export type PropId =
   | 'utility-belt' | 'ui-badge' | 'sql-badge'
   | 'holo-stopwatch' | 'blueprint-clipboard'
   | 'cyber-magnifier' | 'reopened-stamp'
-  | 'cap' | 'pendant' | 'lasso'
+  | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings';
 
 export interface AvatarSpec {
@@ -111,8 +111,8 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
   },
   jonas: {
     top: '#b5562e', bottom: '#2f3a4a', hair: '#2a1f18', hairStyle: 'curly', beard: '#2b211a', skin: TOY_SKIN, accent: '#c8873a', glow: '#ffc27a',
-    build: { width: 1.12, height: 1.04 }, props: ['mustache', 'lasso'],
-    look: 'cachos escuros, bigode, camiseta telha, laco de vaqueiro',
+    build: { width: 1.12, height: 1.04 }, props: ['mustache', 'cable-reel'],
+    look: 'cachos escuros, bigode, camiseta telha, rolo de cabo de rede',
   },
   yara: {
     top: '#1f5a63', bottom: '#2b2438', hair: '#1c2233', hairStyle: 'long-curls', skin: TOY_SKIN, accent: '#f7a8d0', glow: '#ffd1e8',

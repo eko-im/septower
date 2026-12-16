@@ -96,7 +96,7 @@ const visible = (page, sel) => page.locator(sel).first().evaluate((el) => {
   await s.page.click('button[type=submit]');
   await s.page.waitForSelector('#s-pick:not([hidden])');
   check(await s.page.locator('.card').count() === ROSTER_IDS.length, `pick: ${ROSTER_IDS.length} cartas`);
-  for (const [who, ability] of [['Jonas', 'Laço Certeiro'], ['Yara', 'Planta Aprovada']]) {
+  for (const [who, ability] of [['Jonas', 'Abraçadeira Certeira'], ['Yara', 'Planta Aprovada']]) {
     check(await s.page.locator('.card', { hasText: who }).filter({ hasText: ability }).count() === 1, `pick: carta de ${who} com ${ability}`);
   }
   const stories = await s.page.locator('.card .flavor:visible').allTextContents();
@@ -146,7 +146,7 @@ async function play(name, { difficulty = 'PLENO', self = selfSnap(), landscape =
   const s = await play('play', { onCmd: (cmd) => { if (cmd.t === 'soft') soft.emit(cmd.on ? 'on' : 'off'); } });
   check(await s.page.locator('#status .piece').count() === 4, 'play: fila de 3 + 1 hold');
   check(await s.page.locator('[data-action=forward]').count() === 0, 'play: 2.5D sem frente/tras');
-  // Regras fixas do Dorval (traitChips): sem este laco em main.ts o controle nao mostra nenhuma.
+  // Regras fixas do Dorval (traitChips): sem este loop em main.ts o controle nao mostra nenhuma.
   for (const id of ['lowMassMul', 'fallSpeedMul']) check(await visible(s.page, `[data-trait="${id}"]`), `play: regra fixa ${id} visivel`);
   await s.shot('3-play-portrait.png');
   const before = s.sent.filter((m) => m.t === 'cmd').length;

@@ -42,7 +42,7 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
-  | 'lasso' | 'landFrictionMul' | 'hardDropMul';
+  | 'cableTie' | 'landFrictionMul' | 'hardDropMul';
 
 export interface Trait {
   id: TraitId;
@@ -71,7 +71,7 @@ export function traitChips(m: Modifiers): Trait[] {
     out.push({ id: 'lostBlockPenalty', icon: '⏱', text: `perdeu bloco: ${m.lostBlockPenaltyPieces} peças +${pct(m.lostBlockPenaltyFallMul)}% de queda` });
   }
   if (m.finishHoldExtraSeconds > 0) out.push({ id: 'finishHoldExtra', icon: '✓', text: `regressão: +${sec(m.finishHoldExtraSeconds)} s estável na chegada` });
-  if (m.lasso) out.push({ id: 'lasso', icon: '◎', text: `laço: a cada ${m.lasso.every} pousos, bloco firme ${sec(m.lasso.seconds)} s` });
+  if (m.cableTie) out.push({ id: 'cableTie', icon: '◎', text: `abraçadeira: a cada ${m.cableTie.every} pousos, bloco firme ${sec(m.cableTie.seconds)} s` });
   if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `cálculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
   if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecável: hard drop -${pct(m.hardDropMul)}%` });
   return out;
@@ -89,7 +89,7 @@ export function lockReasons(seat: SelfSnapshot, tickHz: number): LockReason[] {
   const out: LockReason[] = [];
   if (seat.lockedTicks > 0) {
     const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1).replace('.', ',');
-    const why = seat.character === 'tavio' ? 'HTTP 429: ' : seat.character === 'jonas' ? 'telefone do suporte: ' : '';
+    const why = seat.character === 'tavio' ? 'HTTP 429: ' : seat.character === 'jonas' ? 'alerta de manutenção: ' : '';
     out.push({ id: 'locked', icon: '⊘', text: `${why}travado ${s} s` });
   }
   for (const e of seat.effects) {

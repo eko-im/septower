@@ -26,8 +26,8 @@ import { magicView, statusView } from '../../controller/src/messages.js';
 
 type Slot = 'passive' | 'supreme' | 'deficiency';
 /** Desenhos da arena que nao vem de flag: ver src/cues.ts. */
-type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra' | 'lasso' | 'help-desk' | 'firm-hand' | 'slow-hard';
-const CUES: readonly Cue[] = ['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra', 'lasso', 'help-desk', 'firm-hand', 'slow-hard'];
+type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra' | 'cable-tie' | 'maint-alert' | 'firm-hand' | 'slow-hard';
+const CUES: readonly Cue[] = ['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra', 'cable-tie', 'maint-alert', 'firm-hand', 'slow-hard'];
 /** EffectBase = case no switch do desenho; o resto = campo do snapshot ou regra do elenco que a tela desenha. */
 type Draws = EffectBase | 'queue' | 'holds' | 'shield' | 'locked' | 'placement-hint' | Cue | `trait:${TraitId}` | `spell:${'light' | 'dark'}`;
 interface Proof { on: 'arena' | 'controller'; draws: Draws }
@@ -93,9 +93,9 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     deficiency: [felt('+0,25 s de estabilidade na chegada', A('finish-extra'), C('trait:finishHoldExtra'))],
   },
   jonas: {
-    passive: [felt('a cada 4 pousos, bloco amortecido 1,5 s', A('lasso'), C('trait:lasso'))],
-    supreme: [felt('light: rodeio amortece a torre 3 s', A('spell:light')), seen('dark: peca do alvo puxada pro meio (teleporte)', A('spell:dark'), A('teleport'))],
-    deficiency: [seen('a cada 10 pousos, comandos travados 0,8 s', A('help-desk'), C('locked'))],
+    passive: [felt('a cada 4 pousos, bloco amortecido 1,5 s', A('cable-tie'), C('trait:cableTie'))],
+    supreme: [felt('light: organizacao amortece a torre 3 s', A('spell:light')), seen('dark: peca do alvo puxada pro meio (teleporte)', A('spell:dark'), A('teleport'))],
+    deficiency: [seen('a cada 10 pousos, comandos travados 0,8 s', A('maint-alert'), C('locked'))],
   },
   yara: {
     passive: [felt('+25% de atrito no pouso', A('firm-hand'), C('trait:landFrictionMul'))],
@@ -182,11 +182,11 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       return n === 2 && seen.join() === 'false,false,true,true,false';
     }
     case 'finish-extra': return finishHoldFor(who, 3) > finishHoldFor(null, 3);
-    case 'lasso': case 'help-desk': case 'firm-hand': {
+    case 'cable-tie': case 'maint-alert': case 'firm-hand': {
       // Texto depois do pouso numero n (eventos `land`), e so para quem tem o efeito.
-      const part = { lasso: 'Laço', 'help-desk': 'Help desk', 'firm-hand': 'Cálculo estrutural' }[cue];
+      const part = { 'cable-tie': 'Abraçadeira', 'maint-alert': 'Manutenção', 'firm-hand': 'Cálculo estrutural' }[cue];
       const m = resolveModifiers(who);
-      const every = cue === 'lasso' ? m.lasso?.every : cue === 'help-desk' ? m.helpDesk?.every : 1;
+      const every = cue === 'cable-tie' ? m.cableTie?.every : cue === 'maint-alert' ? m.maintAlert?.every : 1;
       if (!every) return false;
       // Relogio parado em 0: o texto dito em qualquer pouso fica. Tracker novo por contagem: so o pouso n diz.
       const fresh = (c: CharacterId, n: number) => {

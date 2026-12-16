@@ -6,7 +6,7 @@
 
 ## Doze micro-histórias para a seleção das salas
 
-O fato verificável vem do jogo; a imagem poética vem da cena. Não são relatos de emprego, hábitos ou personalidade de pessoas reais. A fala deve caber ao lado da regra literal, não substituí-la. [Elenco na versão analisada](https://github.com/eko-im/septower/blob/e2bfc91145bb598fd0a8a00e73293265855f427a/packages/shared/src/roster.ts) · [efeitos, alvos e exceções](0002-regras-de-magia.md).
+O fato verificável vem do jogo; a imagem poética vem da cena. Não são relatos de emprego, hábitos ou personalidade de pessoas reais. A fala deve caber ao lado da regra literal, não substituí-la. [Elenco](../packages/shared/src/roster.ts) · [efeitos, alvos e exceções](0002-regras-de-magia.md).
 
 | Ficha | Fala para o jogador | O que a regra deve deixar claro |
 |---|---|---|
@@ -20,7 +20,7 @@ O fato verificável vem do jogo; a imagem poética vem da cena. Não são relato
 | Otto | Entre uma coluna e outra, o vazio estava só esperando uma ponte. | A luz cria uma ponte temporária, não um novo pedestal permanente. |
 | Dimas | O laser risca uma linha no ar. A gravidade não assina o relatório. | A linha-guia dura oito segundos; quem escolhe onde soltar é o jogador. |
 | Ciro | Um bloco gira depressa. O detetive já tem uma pista. | A marca indica giro acima do limiar, não uma queda certa. A sombra afeta o alvo escolhido, não necessariamente o líder. |
-| Jonas | No quarto pouso, o laço firma o bloco da vez. Até o balanço entra no compasso. | A cada quatro pousos, o **bloco recém-pousado** ganha amortecimento temporário. Papel de ficção: «Laçador da Arena». |
+| Jonas | No quarto pouso, a abraçadeira firma o bloco da vez. Até o balanço fica alinhado. | A cada quatro pousos, o **bloco recém-pousado** ganha amortecimento temporário. Papel de ficção: «Laçador da Arena». |
 | Yara | A planta é do rival. O S é por conta da Yara. | Na sombra, a próxima peça do alvo vira S. Na luz, a proteção é da própria torre. |
 
 ### O que as três revisões mudaram
@@ -33,7 +33,7 @@ O fato verificável vem do jogo; a imagem poética vem da cena. Não são relato
 
 ## O que o sistema faz hoje
 
-Base `e2bfc91`: [física](../packages/shared/src/constants.ts), [regras](../packages/shared/src/rules.ts), [simulação](../packages/shared/src/sim.ts), [duelo](../apps/duel/src/server.ts) e [controle de salas](../apps/controller/src/input.ts). Configuração é diferente de medição em aparelho.
+Fontes: [física](../packages/shared/src/constants.ts), [regras](../packages/shared/src/rules.ts), [simulação](../packages/shared/src/sim.ts), [duelo](../apps/duel/src/server.ts) e [controle de salas](../apps/controller/src/input.ts). Configuração é diferente de medição em aparelho.
 
 | Dimensão | Valor ou observação | Consequência para o teste |
 |---|---|---|

@@ -26,7 +26,7 @@ export function seatModifiers(character: CharacterId | null, rules: CueRules | n
  * nada aconteceu, em vez do efeito do elenco. `mods` = do lancador.
  */
 export function spellText(who: CharacterId, side: 'light' | 'dark', mods: Mods, rules: CueRules | null): string | null {
-  if (side === 'dark') return who === 'jonas' && !mods.rivalLasso ? 'Laço: peça do rival não se mexe' : SPELL_CUE[who].dark;
+  if (side === 'dark') return who === 'jonas' && !mods.rivalPull ? 'Cabo: peça do rival não se mexe' : SPELL_CUE[who].dark;
   if (who === 'yara' && !mods.selfShield) return 'Planta Aprovada: sem escudo nesta partida';
   if (who === 'tavio' && rules) {
     const d = DIFFICULTIES[rules.difficulty];
@@ -54,7 +54,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   otto: { light: null, dark: null },
   dimas: { light: null, dark: null },
   ciro: { light: null, dark: null },
-  jonas: { light: `Rodeio: torre domada ${secs(SUPREME.jonas.rodeoSeconds)}`, dark: 'Laço: peça puxada pro meio' },
+  jonas: { light: `Organização: torre arrumada ${secs(SUPREME.jonas.organizeSeconds)}`, dark: 'Cabo: peça puxada pro meio' },
   yara: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.yara.darkPiece}` },
 };
 
@@ -76,7 +76,7 @@ interface SeatTrack {
   coupledId: number | null;
   /** Supremo que troca a proxima peca (sim.ts forcedNext vence megaPieceEvery): essa peca nao e a acoplada. */
   forced: boolean;
-  /** Pousos vistos (eventos `land`): laco e help desk do Jonas contam por aqui, como sim.ts `lands`. */
+  /** Pousos vistos (eventos `land`): abracadeira e alerta de manutencao do Jonas contam por aqui, como sim.ts `lands`. */
   lands: number;
   /** Ultima pose da peca ativa (y, tick): velocidade de queda para o hard drop da Yara. */
   fall: { id: number; y: number; tick: number } | null;
@@ -169,13 +169,13 @@ export class CueTracker {
         // intervalo de 33 ms, a marca cai na peca seguinte. Mandar `penalized` no snapshot se isso pesar.
         if (n > 0) { const t = this.track(e.from); t.penaltyLeft = n; t.penaltyMul = m.lostBlockPenaltyFallMul; }
       } else if (e.type === 'land') {
-        // shortcut: arena que entra no meio da partida conta do zero e erra a vez do laco; mandar `lands` no
+        // shortcut: arena que entra no meio da partida conta do zero e erra a vez da abracadeira; mandar `lands` no
         // snapshot se isso pesar.
         const m = mods(e.from);
         const t = this.track(e.from);
         t.lands++;
-        if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laço: bloco firme ${secs(m.lasso.seconds)}`, now);
-        if (m.helpDesk && t.lands % m.helpDesk.every === 0) this.say(e.from, 'Help desk: telefone tocando', now);
+        if (m.cableTie && t.lands % m.cableTie.every === 0) this.say(e.from, `Abraçadeira: bloco firme ${secs(m.cableTie.seconds)}`, now);
+        if (m.maintAlert && t.lands % m.maintAlert.every === 0) this.say(e.from, 'Manutenção: alerta disparado', now);
         if (m.landFrictionMul !== 1) this.say(e.from, `Cálculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
       }
     }

@@ -6,7 +6,7 @@ import { botTurn, type Bot } from '../src/room.js';
 const S = PHYSICS.tickHz;
 const CASTS: CharacterId[][] = [
   ['bento', 'dimas', 'otto', 'dorval', 'brisa', 'zeno', 'ciro'],
-  // Jonas (laco, help desk) e Yara (escudo extra) na mesa com os mais caros do tick.
+  // Jonas (abracadeira, alerta de manutencao) e Yara (escudo extra) na mesa com os mais caros do tick.
   ['bento', 'jonas', 'otto', 'yara', 'brisa', 'zeno', 'ciro'],
 ];
 

@@ -1,5 +1,5 @@
 // Sonda do pico de ~64 ms: roda Match.step() direto, tick a tick, e anota o que aconteceu no tick lento.
-// Mesmo laco do servidor (bots via botTurn, snapshot a cada 4 ticks), mas com o tempo de CADA tick.
+// Mesmo loop do servidor (bots via botTurn, snapshot a cada 4 ticks), mas com o tempo de CADA tick.
 import { PerformanceObserver } from 'node:perf_hooks';
 import { Match, Rng, initPhysics, type CharacterId, type DifficultyId, type ThemeId } from '@septower/shared';
 import { botTurn, type Bot } from '../../apps/server/src/room.js';

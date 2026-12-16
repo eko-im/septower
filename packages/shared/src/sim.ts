@@ -126,11 +126,11 @@ export interface SeatState {
   /** Placar: supremos lancados e magias dark recebidas (sem as anuladas). */
   casts: number;
   hitsTaken: number;
-  /** Pousos da vaga (Jonas: laco e help desk contam por aqui; a arena conta os eventos `land`). */
+  /** Pousos da vaga (Jonas: abracadeira e alerta de manutencao contam por aqui; a arena conta os eventos `land`). */
   lands: number;
-  /** Jonas: blocos no laco -> ticks restantes (cada um com o proprio prazo); rodeio (light) na torre inteira. */
-  lassoed: Map<RAPIER.RigidBody, number>;
-  rodeoTicks: number;
+  /** Jonas: blocos com abracadeira -> ticks restantes (cada um com o proprio prazo); organizacao (light) na torre inteira. */
+  tied: Map<RAPIER.RigidBody, number>;
+  organizeTicks: number;
   /** Jonas: amortecimento ligado no tick anterior (para desligar 1 vez no fim). */
   steadyOn: boolean;
 }
@@ -214,7 +214,7 @@ export class Match {
       charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
-      lands: 0, lassoed: new Map(), rodeoTicks: 0, steadyOn: false,
+      lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false,
     };
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
     return seat;
@@ -519,9 +519,9 @@ export class Match {
     seat.landed.push(p.body);
     this.events.push({ tick: this.tick, type: 'land', from: seat.index });
     seat.lands++;
-    const lasso = seat.mods.lasso;
-    if (lasso && seat.lands % lasso.every === 0) seat.lassoed.set(p.body, this.ticks(lasso.seconds));
-    const desk = seat.mods.helpDesk;
+    const tie = seat.mods.cableTie;
+    if (tie && seat.lands % tie.every === 0) seat.tied.set(p.body, this.ticks(tie.seconds));
+    const desk = seat.mods.maintAlert;
     if (desk && seat.lands % desk.every === 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(desk.seconds));
     if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && (seat.chargeProgress += this.mode.chargePerLand) >= MAGIC.piecesPerCharge) {
       seat.charge++;
@@ -592,26 +592,26 @@ export class Match {
   }
 
   /**
-   * Jonas: laco (1 bloco) e rodeio (torre inteira) amortecem com os numeros do laco. Ao acabar os dois,
+   * Jonas: abracadeira (1 bloco) e organizacao (torre inteira) amortecem com os numeros da abracadeira. Ao acabar os dois,
    * desliga 1 vez. Nao mexe em torre sem Jonas (o amortecimento da Brisa e de outra vaga).
    */
   private steady(seat: SeatState): void {
-    const g = seat.mods.lasso;
+    const g = seat.mods.cableTie;
     if (!g) return;
     // Um prazo de N ticks segura exatamente N world.step: conta este passo e so depois desconta.
-    const roped = new Set<RAPIER.RigidBody>();
-    for (const [b, left] of seat.lassoed) {
-      if (!seat.landed.includes(b)) { seat.lassoed.delete(b); continue; }
-      roped.add(b);
-      if (left > 1) seat.lassoed.set(b, left - 1);
-      else seat.lassoed.delete(b);
+    const tiedNow = new Set<RAPIER.RigidBody>();
+    for (const [b, left] of seat.tied) {
+      if (!seat.landed.includes(b)) { seat.tied.delete(b); continue; }
+      tiedNow.add(b);
+      if (left > 1) seat.tied.set(b, left - 1);
+      else seat.tied.delete(b);
     }
-    const rodeo = seat.rodeoTicks > 0;
-    if (rodeo) seat.rodeoTicks--;
-    const on = roped.size > 0 || rodeo;
+    const organizing = seat.organizeTicks > 0;
+    if (organizing) seat.organizeTicks--;
+    const on = tiedNow.size > 0 || organizing;
     if (!on && !seat.steadyOn) return;
     for (const b of seat.landed) {
-      const held = rodeo || roped.has(b);
+      const held = organizing || tiedNow.has(b);
       b.setLinearDamping(held ? g.linearDamping : 0);
       b.setAngularDamping(held ? g.angularDamping : 0);
     }
@@ -771,7 +771,7 @@ export class Match {
       }
       case 'dimas': seat.fx.set('laser', this.ticks(SUPREME.dimas.laserSeconds)); return;
       case 'ciro': seat.gateLeft = (this.config.mode === 'PUZZLE' ? this.difficulty.puzzleQualityGateBlocks : this.config.mode === 'SURVIVAL' ? this.difficulty.survivalQualityGateBlocks : undefined) ?? SUPREME.ciro.qualityGateBlocks; return;
-      case 'jonas': seat.rodeoTicks = this.ticks(SUPREME.jonas.rodeoSeconds); return;
+      case 'jonas': seat.organizeTicks = this.ticks(SUPREME.jonas.organizeSeconds); return;
       case 'yara':
         if (!seat.mods.selfShield) return; // R34: SURVIVAL Sexta 6 vagas, a light nao da escudo
         seat.shields = Math.min(seat.shields + 1, SUPREME.yara.maxShields);
@@ -824,9 +824,9 @@ export class Match {
       case 'dimas': t.fx.set('status-modal', this.ticks(SUPREME.dimas.statusModalSeconds)); return;
       case 'ciro': t.jellyNext = true; return;
       case 'jonas': {
-        // Laco: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
+        // Cabo: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
         const p = t.active;
-        if (!p || !caster.rivalLasso) return;
+        if (!p || !caster.rivalPull) return;
         const pos = p.body.translation();
         const mid = { x: t.originX, y: pos.y, z: 0 };
         if ((pos.x !== mid.x || pos.z !== 0) && this.canPlace(p.cells, mid, p.body)) {
