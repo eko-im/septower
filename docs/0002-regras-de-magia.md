@@ -95,7 +95,7 @@ Numeros em `roster.ts` (`SUPREME`, `contextSwitch`, `layoutShift`, `shields`) e 
 - Placar: `ResultRow.magicCast` e `magicTaken`. Bots do servidor usam magia (`botTurn` em `apps/server/src/room.ts`).
 - Medido (7 bots, 120 s, `apps/server/test/balance.test.ts`): p99 do tick ~0,7-1,2 ms; input travado por vaga 0-4,6%; historico do ROLLBACK no maximo 360 entradas.
 
-## 8. Jonas e Yara (elenco 12)
+## 8. Jonas (infra) e Yara (arquiteta)
 
 Numeros em `roster.ts` (`cableTie`, `maintAlert`, `landFrictionMul`, `hardDropMul`, `SUPREME.jonas`, `SUPREME.yara`). Testes em `packages/shared/test/roster-jonas-yara.test.ts`. Nenhum id novo em `EFFECT_IDS`: a arena desenha pelos eventos `land`, `cast`, `hit`, pelo `snap` e pela queda da peca ativa (`apps/arena/src/cues.ts`).
 

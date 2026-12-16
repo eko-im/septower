@@ -26,8 +26,8 @@ function hairSvg(style: HairStyle, c: string, skin: string): string {
   if (style === 'curly') for (let i = 0; i < 6; i++) out += `<circle cx="${cx - 22 + i * 8.8}" cy="${cy - r + 4 - (i % 2) * 4}" r="6" fill="${c}"/>`;
   // Cabelo volumoso: cachos grandes em arco por cima e dos lados (nao cobrem os olhos).
   if (style === 'afro') for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.1125); out += `<circle data-hair="afro" cx="${(cx + (r + 3) * Math.cos(a)).toFixed(1)}" cy="${(cy - 4 + (r + 3) * Math.sin(a)).toFixed(1)}" r="9" fill="${c}"/>`; }
-  // Dreads: mechas compridas descendo dos dois lados ate o ombro.
-  if (style === 'dreads') for (const sg of [-1, 1]) for (let i = 0; i < 3; i++) out += `<rect data-hair="dreads" x="${cx + sg * (r - 2 + i * 3.5) - 2.2}" y="${cy - 8 + i * 2}" width="4.4" height="${34 - i * 4}" rx="2.2" fill="${c}"/>`;
+  // Dreads longos: mechas compridas descendo dos dois lados ate abaixo do ombro.
+  if (style === 'dreads') for (const sg of [-1, 1]) for (let i = 0; i < 3; i++) out += `<rect data-hair="dreads" x="${cx + sg * (r - 2 + i * 3.5) - 2.2}" y="${cy - 8 + i * 2}" width="4.4" height="${50 - i * 4}" rx="2.2" fill="${c}"/>`;
   // Entradas: a pele aparece nos dois cantos da testa.
   if (style === 'receding') for (const sg of [-1, 1]) out += `<ellipse cx="${cx + sg * 10}" cy="${cy - r + 6}" rx="6" ry="5" fill="${skin}"/>`;
   if (style === 'slick') out += `<path d="M${cx - r} ${cy - 8} Q${cx - 6} ${cy - r - 8} ${cx + 12} ${cy - r + 2}" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/>`;

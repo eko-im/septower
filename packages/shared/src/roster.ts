@@ -158,7 +158,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { rotationRateLimit: 7, rateLimitLockSeconds: 1.2 },
   },
   {
-    id: 'hugo', name: 'Hugo', role: 'PO, SA', title: 'O Senhor do Backlog',
+    id: 'hugo', name: 'Hugo', role: 'PO', title: 'O Senhor do Backlog',
     flavor: 'Cabem duas peças na reserva. Até o plano B trouxe um plano B.',
     passive: { name: 'Backlog Priorizado', text: '2 slots de Hold: guarda duas peças para depois.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Repriorização do Backlog', text: 'Sua próxima peça vira viga reta, ou o alvo ganha um cubo NFR 2x2x2.', implemented: { sim: true, ui: true } },
@@ -166,7 +166,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { holdSlots: 2, hardDropLock: { every: 10, seconds: 0.5 } },
   },
   {
-    id: 'ivo', name: 'Ivo', role: 'UX/UI', title: 'O Mestre do Pixel-Perfect',
+    id: 'ivo', name: 'Ivo', role: 'Designer', title: 'O Mestre do Pixel-Perfect',
     flavor: 'Se o pouso sai do alinhamento, a torre ensaia um passinho.',
     passive: { name: 'Snap to Grid', text: 'Encaixe alinhado ganha +40% de atrito.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Auto-Layout', text: 'Realinha 2 blocos ou tira o contraste dos rivais.', implemented: { sim: true, ui: true } },
@@ -200,7 +200,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { megaPieceEvery: 12, lowMassMul: 1.2, lowMassBelowY: -1, highCooldownMul: 1 / 1.2 },
   },
   {
-    id: 'dimas', name: 'Dimas', role: 'PM, SA', title: 'O Guardião do Cronograma',
+    id: 'dimas', name: 'Dimas', role: 'PM', title: 'O Guardião do Cronograma',
     flavor: 'O laser risca uma linha no ar. A gravidade não assina o relatório.',
     passive: { name: 'Mitigação de Risco', text: '1 escudo por partida anula a 1ª magia dark recebida.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Cobrança de Status', text: 'Guia laser, ou um Status Report na tela dos rivais.', implemented: { sim: true, ui: true } },
@@ -208,7 +208,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { lostBlockPenaltyPieces: 2, lostBlockPenaltyFallMul: 1.25, shields: 1 },
   },
   {
-    id: 'ciro', name: 'Ciro', role: 'BA, QA', title: 'O Caçador de Edge Cases',
+    id: 'ciro', name: 'Ciro', role: 'QA', title: 'O Caçador de Edge Cases',
     flavor: 'Um bloco gira depressa. O detetive já tem uma pista.',
     passive: { name: 'Raio-X de Qualidade', text: 'Destaca blocos que giram depressa nas torres.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Achei o Bug!', text: 'Liga o Quality Gate, ou manda uma peça de gelatina ao alvo.', implemented: { sim: true, ui: true } },
@@ -216,8 +216,8 @@ export const ROSTER: readonly Character[] = [
     modifiers: { finishHoldExtraSeconds: 0.25, stressVision: { angularSpeed: 1.5, holdSeconds: 0.5 } },
   },
   {
-    id: 'jonas', name: 'Jonas', role: 'Laçador da Arena', title: 'O Organizador de Cabos',
-    flavor: 'No quarto pouso, a abraçadeira firma o bloco da vez. Até o balanço fica alinhado.',
+    id: 'jonas', name: 'Jonas', role: 'infra', title: 'O Organizador de Cabos',
+    flavor: 'Infra boa ninguém nota: no quarto pouso, a abraçadeira firma o bloco da vez.',
     passive: { name: 'Abraçadeira Certeira', text: 'A cada 4 pousos, a abraçadeira firma o bloco por 1,5 s.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Organização de Cabos', text: 'Arruma a própria torre por 3 s ou puxa pelo cabo a peça do rival pro meio.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Chamado Urgente', text: 'A cada 10 pousos, dispara o alerta de manutenção: comandos travados por 0,8 s.', implemented: { sim: true, ui: true } },
@@ -227,7 +227,7 @@ export const ROSTER: readonly Character[] = [
     },
   },
   {
-    id: 'yara', name: 'Yara', role: 'designer, arquiteta', title: 'A Arquiteta da Torre Perfeita',
+    id: 'yara', name: 'Yara', role: 'arquiteta', title: 'A Arquiteta da Torre Perfeita',
     flavor: 'A planta é do rival. O S é por conta da Yara.',
     passive: { name: 'Cálculo Estrutural', text: 'Blocos pousados ganham +25% de atrito: a estrutura fica firme.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Planta Aprovada', text: 'Blinda a obra com 1 escudo ou manda ao rival uma peça S fora do projeto.', implemented: { sim: true, ui: true } },

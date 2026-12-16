@@ -167,10 +167,10 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
     }
   }
   if (style === 'dreads') {
-    // Dreads longos: mechas da touca ate o ombro, dos lados e atras.
+    // Dreads longos: mechas da touca descendo dos lados e atras ate abaixo do ombro.
     for (let i = 0; i < 11; i++) {
       const a = Math.PI * (0.38 + (i / 10) * 1.24);
-      k.cyl(o, 'matte', hex, 0.85, 0.11, 0.09, [0.5 * Math.sin(a), -0.2, 0.5 * Math.cos(a) - 0.04], [0.12 * Math.cos(a), 0, -0.12 * Math.sin(a)], 6);
+      k.cyl(o, 'matte', hex, 1.1, 0.11, 0.09, [0.52 * Math.sin(a), -0.35, 0.5 * Math.cos(a) - 0.04], [0.12 * Math.cos(a), 0, -0.12 * Math.sin(a)], 6);
     }
   }
   if (style === 'slick') k.ball(o, 'matte', hex, 0.42, [-0.18, 0.42, 0.22], [1.3, 0.35, 0.8], 1, [0, 0, 0.3]);

@@ -172,11 +172,21 @@ describe('tracos do elenco ficticio', () => {
     expect(lum(AVATARS.zeno.top), 'camiseta clara').toBeGreaterThan(0.4);
   });
 
-  test('Bento: careca, barba curta ruiva, muito musculoso', () => {
+  test('Bento: dreads longos loiros, barba curta ruiva, muito musculoso', () => {
     for (const p of ['short-beard', 'muscles']) both('bento', p);
     expect(has('bento', 'db-shield')).toBe(true);
-    hairIn('bento', 'bald');
-    expect(hairMesh('bento'), 'careca sem malha de cabelo').toBe(false);
+    hairIn('bento', 'dreads');
+    expect(hairMesh('bento'), 'dreads com malha de cabelo').toBe(true);
+    const [r, g, b] = rgb(AVATARS.bento.hair);
+    expect(lum(AVATARS.bento.hair), 'loiro: cabelo claro').toBeGreaterThan(0.6);
+    expect(r > g && g > b, 'loiro: tom quente').toBe(true);
+    // Dreads longos descem abaixo do ombro no 3D (y < -0,8 ao lado do rosto) e no retrato (mecha ate y >= 80).
+    const pos = buildAvatar(scene, 'bento', mats).meshes.find((x) => x.name === 'bento:head:matte')!.getVerticesData('position')!;
+    let low = 0;
+    for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.4 && pos[i + 1]! < -0.8) low++;
+    expect(low, 'dreads longos no 3D').toBeGreaterThan(20);
+    const ends = [...portraitSvg('bento').matchAll(/data-hair="dreads" x="[\d.-]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/g)].map((m) => Number(m[1]) + Number(m[2]));
+    expect(Math.max(...ends), 'dreads longos no retrato').toBeGreaterThanOrEqual(80);
     expect(AVATARS.bento.build.width, 'largo').toBeGreaterThanOrEqual(1.4);
     // Musculoso: bracos mais grossos que os de quem nao e.
     const arm = (id: 'bento' | 'brisa') => {

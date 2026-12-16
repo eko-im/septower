@@ -90,9 +90,9 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     look: 'cachos curtos ruivos, cavanhaque, camiseta mostarda, oculos RGB, hoverboard',
   },
   bento: {
-    top: '#6d7a8c', bottom: '#3a414c', hair: '#2a1d16', hairStyle: 'bald', beard: '#9a4a26', skin: TOY_SKIN, accent: '#9aa7b8', glow: '#5fb0ff',
+    top: '#6d7a8c', bottom: '#3a414c', hair: '#e6c56a', hairStyle: 'dreads', beard: '#9a4a26', skin: TOY_SKIN, accent: '#9aa7b8', glow: '#5fb0ff',
     build: { width: 1.45, height: 0.95 }, props: ['silicon-armor', 'db-shield', 'hammer', 'short-beard', 'muscles'],
-    look: 'careca, barba curta ruiva, muito musculoso, armadura pesada de silicio, escudo de banco de dados, martelo',
+    look: 'dreads longos loiros, barba curta ruiva, muito musculoso, armadura pesada de silicio, escudo de banco de dados, martelo',
   },
   otto: {
     top: '#5a3a8a', bottom: '#4a3b2a', hair: '#2b1c14', hairStyle: 'slick', skin: TOY_SKIN, accent: '#4fe0d2', glow: '#6ff5e6',

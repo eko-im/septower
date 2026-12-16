@@ -11,15 +11,15 @@ SLOT | ID | NOME | PAPEL NO JOGO | PIADA DO JOGO | MALHAS 3D | PROPS (IDs do jog
 01 | dorval | Dorval | CEO | Pivot de Segunda de Manhã | 10 | suit, kpi-aura, espresso, round-glasses, stubble | cabelo grisalho penteado, oculos redondos, barba por fazer, terno escuro, aura dourada de KPI, xicara de espresso
 02 | brisa | Brisa | Manager | Daily Surpresa | 11 | chevron-knit, headset-left, headset-right, holo-tablet | coque ruivo, malha coral com faixas em V, calça azul-marinho, headset duplo e tablet holográfico
 03 | tavio | Tavio | ai-ops | Orquestração Swarm | 13 | hoodie, stubble, drone-scout, drone-builder, drone-critic | topete castanho, barba por fazer, moletom azul, 3 drones em orbita (batedor, construtor, critico)
-04 | hugo | Hugo | PO, SA | Repriorização do Backlog | 9 | thin-glasses, half-blazer, architect-helmet | cabelo raspado claro, oculos finos, camiseta azul, meio blazer, meio capacete de arquiteto
-05 | ivo | Ivo | UX/UI | Auto-Layout | 9 | turtleneck, neon-ruler, stubble | cabelo espetado preto, barba por fazer, todo de preto minimalista, regua neon dourada
+04 | hugo | Hugo | PO | Repriorização do Backlog | 9 | thin-glasses, half-blazer, architect-helmet | cabelo raspado claro, oculos finos, camiseta azul, meio blazer, meio capacete de arquiteto
+05 | ivo | Ivo | Designer | Auto-Layout | 9 | turtleneck, neon-ruler, stubble | cabelo espetado preto, barba por fazer, todo de preto minimalista, regua neon dourada
 06 | zeno | Zeno | dev-fe | z-index: 99999 | 9 | rgb-glasses, goatee, hoverboard | cachos curtos ruivos, cavanhaque, camiseta mostarda, oculos RGB, hoverboard
-07 | bento | Bento | dev-be | ROLLBACK | 13 | silicon-armor, db-shield, hammer, short-beard, muscles | careca, barba curta ruiva, muito musculoso, armadura pesada de silicio, escudo de banco de dados, martelo
+07 | bento | Bento | dev-be | ROLLBACK | 13 | silicon-armor, db-shield, hammer, short-beard, muscles | dreads longos loiros, barba curta ruiva, muito musculoso, armadura pesada de silicio, escudo de banco de dados, martelo
 08 | otto | Otto | dev-fs | Conserto Relâmpago | 11 | utility-belt, ui-badge, sql-badge, goatee | cabelo penteado para tras, cavanhaque, cinto de utilidades, selo de interface de um lado e de banco do outro
-09 | dimas | Dimas | PM, SA | Cobrança de Status | 9 | holo-stopwatch, blueprint-clipboard, mustache | cabelo espetado castanho, bigode, cronometro holografico, prancheta com planta azul
-10 | ciro | Ciro | BA, QA | Achei o Bug! | 11 | cyber-magnifier, reopened-stamp, round-glasses | topete ruivo, oculos redondos, lupa cibernetica, carimbo REOPENED
-11 | jonas | Jonas | Laçador da Arena | Organização de Cabos | 7 | mustache, cable-reel | cachos escuros, bigode, camiseta telha, rolo de cabo de rede
-12 | yara | Yara | designer, arquiteta | Planta Aprovada | 8 | thin-glasses, gold-necklaces, gold-rings | cachos longos escuros, oculos finos, camisa petroleo, colares e aneis dourados
+09 | dimas | Dimas | PM | Cobrança de Status | 9 | holo-stopwatch, blueprint-clipboard, mustache | cabelo espetado castanho, bigode, cronometro holografico, prancheta com planta azul
+10 | ciro | Ciro | QA | Achei o Bug! | 11 | cyber-magnifier, reopened-stamp, round-glasses | topete ruivo, oculos redondos, lupa cibernetica, carimbo REOPENED
+11 | jonas | Jonas | infra | Organização de Cabos | 7 | mustache, cable-reel | cachos escuros, bigode, camiseta telha, rolo de cabo de rede
+12 | yara | Yara | arquiteta | Planta Aprovada | 8 | thin-glasses, gold-necklaces, gold-rings | cachos longos escuros, oculos finos, camisa petroleo, colares e aneis dourados
 
 CONCEITOS FICCIONAIS — sem ID, vaga, retrato de controle, modelo do jogo, habilidades ou biografia.
 A | Estudo A | bússola prismática · capa plissada
