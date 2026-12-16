@@ -1,16 +1,13 @@
 // Leitura do QR da arena a partir dos pixels (PNG do screenshot) e conferencia do link que ele leva.
 // O link decodificado e o que os celulares abrem: nunca o texto do DOM.
-import jsqrModule from 'jsqr';
+import jsqr from 'jsqr';
 import { decodePng } from './png.js';
-
-// jsqr e CommonJS com `exports.default`; no ESM do Node o default import e o module.exports.
-const jsQR = ((jsqrModule as unknown as { default?: unknown }).default ?? jsqrModule) as unknown as
-  (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null;
 
 /** Texto do QR no PNG, ou null se nao houver QR legivel. */
 export function readQr(png: Uint8Array): string | null {
   const img = decodePng(png);
-  return jsQR(img.data, img.width, img.height)?.data ?? null;
+  // jsqr e CommonJS: no ESM do Node (tsx, vitest) o default import e o module.exports, que traz a funcao em `default`.
+  return jsqr.default(img.data, img.width, img.height)?.data ?? null;
 }
 
 /** Tira o valor de convite (`j`) e de chave (`k`) do link antes de logar ou gravar. */

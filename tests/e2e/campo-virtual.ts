@@ -1,0 +1,482 @@
+// Campo virtual do #42: a TV mostra o QR, o script le o QR nos pixels do screenshot e abre o link em dois
+// celulares emulados (WebKit com perfil de iPhone e Chromium com perfil de Android, cada um no seu processo
+// e no seu contexto, com cookies e armazenamento proprios). Os dois entram pelo convite do QR, escolhem
+// personagem, jogam uma RACE com toques nos botoes da tela, conferem o mesmo vencedor nas tres telas e voltam
+// ao lobby para uma segunda rodada, que a TV inicia e encerra. Toda espera e por mensagem real do /ws ou por
+// DOM (tests/e2e/screens.ts), nunca por relogio.
+//
+// Producao (CAMPO_BASE, padrao https://septower.fly.dev): sempre roda a sonda so de leitura (/healthz, portao
+// da arena, do controle e do /ws, convite falso, build da landing); nenhuma sala e criada. A arena de producao
+// so abre com a chave do time ou com login Google. Com CAMPO_ACCESS_KEY_FILE (arquivo 0600 com a chave; o
+// valor nunca vai ao log nem ao JSON) a partida roda em producao. Sem ele, roda num servidor local configurado
+// como producao: chave do time e login Google ligados, entao o QR leva o convite de sala `?j=`, como no Fly.
+// O servidor local ouve so em 127.0.0.1 e morre no fim, com as salas.
+//
+// Uso:
+//   PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js OUT=/tmp/campo npm run campo:virtual
+// Precisa do Chromium e do WebKit do Playwright (`npx playwright install chromium webkit`).
+// Sai com 1 e lista as falhas se algo nao bater; o veredito fica em $OUT/campo-virtual.json.
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { platform, release, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import WebSocket from 'ws';
+import { matchRules } from '@septower/shared';
+import type { ResultRow } from '@septower/shared/net';
+import type { CharacterId } from '@septower/shared/view';
+import { checkJoinUrl, readQr, redactUrl } from './qr.js';
+import {
+  HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, seatOf, selfOf, until, watch, type Screen,
+} from './screens.js';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const out = resolve(process.env.OUT ?? join(tmpdir(), 'septower-campo-virtual'));
+mkdirSync(out, { recursive: true });
+const pwPath = process.env.PLAYWRIGHT;
+const pw = pwPath ? await import(pathToFileURL(pwPath).href) : await import('playwright' as string);
+const { chromium, webkit, devices } = pw.chromium ? pw : pw.default;
+
+const PROD = (process.env.CAMPO_BASE ?? 'https://septower.fly.dev').replace(/\/+$/, '');
+const KEY_FILE = process.env.CAMPO_ACCESS_KEY_FILE;
+/** Meta da RACE INTERN (rules.ts): a dificuldade mais curta, a mesma do ensaio de oito telas. */
+const GOAL = matchRules('RACE', 'INTERN').goalHeight;
+/** A RACE tem tempo-limite de 180 s (rules.ts); passou disto sem resultado, falha. */
+const MATCH_MS = Number(process.env.CAMPO_MATCH_MS ?? 240_000);
+const TAP_MS = 10_000;
+/** Tavio joga pela sombra do Copiloto (placementHint); o outro solta espalhando as pecas, como em eight-screens.ts. */
+const COPILOT: CharacterId = 'tavio';
+const MOVES = [0, -2, 2, -1, 1] as const;
+const PICKS: [CharacterId, CharacterId] = [COPILOT, 'hugo'];
+
+const t0 = Date.now();
+const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+const log = (s: string) => console.log(`[${elapsed()}] ${s}`);
+const failures: string[] = [];
+const checks: { ok: boolean; what: string }[] = [];
+const check = (ok: boolean, what: string) => {
+  checks.push({ ok, what });
+  if (!ok) failures.push(what);
+  log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
+};
+const shots: string[] = [];
+async function shot(page: any, name: string): Promise<Buffer> {
+  const path = join(out, name);
+  const png: Buffer = await page.screenshot({ path });
+  shots.push(path);
+  return png;
+}
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} nao acabou em ${ms} ms`)), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+// ---- producao: sonda so de leitura (nenhuma sala criada) ----
+interface HttpProbe { path: string; status: number; expected: number }
+function wsStatus(url: string): Promise<number> {
+  return new Promise((done) => {
+    const ws = new WebSocket(url);
+    ws.on('unexpected-response', (_req, res) => { done(res.statusCode ?? 0); ws.terminate(); });
+    ws.on('open', () => { done(101); ws.close(); });
+    ws.on('error', () => done(0));
+  });
+}
+const siteAssets = (html: string) => [...html.matchAll(/\/site-assets\/[\w.-]+\.(?:css|js)/g)].map((m) => m[0]).sort();
+async function probeProduction(base: string) {
+  const http: HttpProbe[] = [];
+  const probe = async (path: string, expected: number) => {
+    const r = await fetch(`${base}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(45_000) });
+    http.push({ path: redactUrl(path), status: r.status, expected });
+    return r;
+  };
+  // Primeiro pedido acorda a maquina parada do Fly (auto_stop); o resto ja chega quente.
+  const healthzBody = (await (await probe('/healthz', 200)).text()).trim();
+  const matchesBefore = await (await probe('/healthz/matches', 200)).json();
+  const landing = await (await probe('/', 200)).text();
+  const arenaHtml = await (await probe('/arena/', 401)).text();
+  await probe('/play/', 401);
+  // Convite que nao existe: o portao recusa sem perguntar ao Google.
+  await probe(`/play/?j=${randomBytes(18).toString('base64url')}&room=ABCD`, 401);
+  await probe('/auth/me', 204);
+  const ws = await wsStatus(`${base.replace(/^http/, 'ws')}/ws`);
+  const localSite = join(root, 'apps/site/dist/index.html');
+  const remote = siteAssets(landing);
+  const local = existsSync(localSite) ? siteAssets(readFileSync(localSite, 'utf8')) : null;
+  return {
+    base, http, healthzBody, matchesBefore,
+    arenaOffersGoogle: /href="\/auth\/google\?next=/.test(arenaHtml),
+    wsWithoutCredential: ws,
+    landingAssets: remote,
+    landingSameAsLocalBuild: local === null ? null : remote.length > 0 && JSON.stringify(remote) === JSON.stringify(local),
+  };
+}
+
+// ---- servidor local configurado como producao (so sem a chave de producao) ----
+function freePort(): Promise<number> {
+  return new Promise((ok, fail) => {
+    const s = createServer();
+    s.once('error', fail);
+    s.listen(0, '127.0.0.1', () => {
+      const a = s.address();
+      s.close(() => ok(typeof a === 'object' && a ? a.port : 0));
+    });
+  });
+}
+async function startLocal(): Promise<{ base: string; key: string; server: ChildProcess }> {
+  const port = await freePort();
+  // *.localhost resolve para o proprio Mac (RFC 6761) e nao e "localhost": a arena mostra o QR, como com PUBLIC_URL publico.
+  const base = `http://campo.localhost:${port}`;
+  const key = randomBytes(24).toString('base64url');
+  const env: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith('SEPTOWER_')) env[k] = v;
+  Object.assign(env, {
+    PORT: String(port), HOST: '127.0.0.1', PUBLIC_URL: base,
+    SEPTOWER_ACCESS_KEY: key,
+    // Login Google ligado como no Fly: o QR passa a levar o convite da sala, nunca a chave. Nada aqui fala com o Google.
+    SEPTOWER_GOOGLE_CLIENT_ID: 'campo-virtual.apps.googleusercontent.com',
+    SEPTOWER_GOOGLE_CLIENT_SECRET: randomBytes(24).toString('base64url'),
+    SEPTOWER_SESSION_SECRET: randomBytes(32).toString('base64url'),
+    SEPTOWER_GOOGLE_DOMAINS: '*',
+  });
+  const server = spawn(join(root, 'node_modules/.bin/tsx'), [join(root, 'apps/server/src/main.ts')], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let serverLog = '';
+  server.stderr!.on('data', (d: Buffer) => { serverLog += d.toString(); });
+  await new Promise<void>((ok, fail) => {
+    const timer = setTimeout(() => fail(new Error(`servidor local nao subiu em 30 s\n${serverLog}`)), 30_000);
+    server.stdout!.on('data', (d: Buffer) => {
+      serverLog += d.toString();
+      if (/arena http:\/\/\S+\/arena\//.test(serverLog)) { clearTimeout(timer); ok(); }
+    });
+    server.on('exit', (code) => { clearTimeout(timer); fail(new Error(`servidor local saiu (${code})\n${serverLog}`)); });
+  });
+  return { base, key, server };
+}
+
+function readKeyFile(path: string): string {
+  const mode = statSync(path).mode & 0o777;
+  if (mode & 0o077) throw new Error(`CAMPO_ACCESS_KEY_FILE precisa de permissao 0600 (tem ${mode.toString(8)})`);
+  const key = readFileSync(path, 'utf8').trim();
+  if (!key) throw new Error('CAMPO_ACCESS_KEY_FILE vazio');
+  return key;
+}
+
+/** Safari do iOS de verdade, no simulador: so com o Xcode completo. Sem ele, registra o motivo. */
+async function iosSimulator(url: string): Promise<Record<string, unknown>> {
+  const r = spawnSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], { encoding: 'utf8' });
+  if (r.error || r.status !== 0) return { available: false, reason: (r.stderr || String(r.error ?? 'xcrun simctl falhou')).trim().split('\n')[0] };
+  const list: { devices: Record<string, { udid: string; state: string; name: string }[]> } = JSON.parse(r.stdout);
+  const booted = Object.values(list.devices).flat().find((d) => d.state === 'Booted');
+  if (!booted) return { available: true, opened: false, reason: 'nenhum simulador ligado (xcrun simctl boot <UDID>)' };
+  const o = spawnSync('xcrun', ['simctl', 'openurl', booted.udid, url], { encoding: 'utf8' });
+  if (o.status !== 0) return { available: true, device: booted.name, opened: false, reason: o.stderr.trim() };
+  await sleep(8_000);
+  const path = join(out, '02b-ios-simulator-safari.png');
+  const s = spawnSync('xcrun', ['simctl', 'io', booted.udid, 'screenshot', path], { encoding: 'utf8' });
+  if (s.status === 0) shots.push(path);
+  return { available: true, device: booted.name, opened: true, screenshot: s.status === 0 ? path : null };
+}
+
+interface Phone extends Screen { label: string; character: CharacterId; ctx: any; engine: string; device: string; version: string }
+
+const gitSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim() || null;
+const report: Record<string, unknown> = {
+  ranAt: new Date().toISOString(), sha: gitSha, goalM: GOAL,
+  environment: {
+    node: process.version, platform: platform(), release: release(),
+    playwright: pwPath ? JSON.parse(readFileSync(join(dirname(pwPath), 'package.json'), 'utf8')).version : null,
+  },
+};
+const target = KEY_FILE ? 'producao' : 'local-como-producao';
+report.target = target;
+report.where = {
+  production: ['sonda so de leitura: /healthz, /healthz/matches, landing, portao de /arena/, /play/ e /ws, convite falso, /auth/me', ...(KEY_FILE ? ['partida inteira'] : [])],
+  local: KEY_FILE ? [] : ['partida inteira: arena, QR, dois celulares, duas rodadas, num servidor local com chave do time e login Google ligados'],
+};
+
+let production: Awaited<ReturnType<typeof probeProduction>> | null = null;
+try {
+  production = await probeProduction(PROD);
+  report.production = production;
+  const st = (p: string) => production!.http.find((h) => h.path.startsWith(p))?.status;
+  check(st('/healthz') === 200 && production.healthzBody === 'ok', `producao: /healthz 200 "ok" (${PROD})`);
+  check(st('/arena/') === 401 && production.arenaOffersGoogle, 'producao: /arena/ sem credencial da 401 e oferece Entrar com Google');
+  check(st('/play/?j=') === 401, 'producao: convite de sala inexistente nao abre /play/ (401)');
+  check(st('/play/') === 401, 'producao: /play/ sem convite da 401');
+  check(production.wsWithoutCredential === 401, `producao: /ws sem cookie recusado (${production.wsWithoutCredential})`);
+  log(`producao: landing igual ao build local: ${production.landingSameAsLocalBuild}; partidas em curso: ${JSON.stringify(production.matchesBefore)}`);
+} catch (e) {
+  failures.push(`sonda de producao: ${String(e)}`);
+  report.production = { error: String(e) };
+}
+
+let local: Awaited<ReturnType<typeof startLocal>> | null = null;
+const browsers: any[] = [];
+const screens: Screen[] = [];
+let exitCode = 0;
+try {
+  const base = KEY_FILE ? PROD : (local = await startLocal()).base;
+  const key = KEY_FILE ? readKeyFile(KEY_FILE) : local!.key;
+  report.server = { base, gate: KEY_FILE ? 'producao' : { accessKey: true, google: true, domains: '*' } };
+  log(`alvo da partida: ${target} (${base})`);
+
+  const tv = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  browsers.push(tv);
+  // 1) TV: a anfitria abre a arena com a chave do time (?k= vira cookie e sai da barra).
+  const arenaPage = await (await tv.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  const arena = watch('arena', arenaPage);
+  screens.push(arena);
+  await arenaPage.goto(`${base}/arena/?k=${encodeURIComponent(key)}&engine=webgl&quality=low`);
+  check(!new URL(arenaPage.url()).searchParams.has('k'), 'arena: a chave saiu da barra de endereco');
+  await arenaPage.waitForSelector('.lobby .code:not(:empty)');
+  const code = ((await arenaPage.textContent('.lobby .code')) ?? '').trim();
+  const sel = (i: number) => arenaPage.locator('.lobby select').nth(i);
+  await sel(2).selectOption('RACE');
+  await sel(3).selectOption('INTERN');
+  await until(arena, 'config RACE/INTERN sem bots', (m) => {
+    const c = lastOf(m, 'room')?.state.config;
+    return c?.mode === 'RACE' && c.difficulty === 'INTERN' && c.bots === 0;
+  });
+  await arenaPage.waitForFunction(() => {
+    const q = document.querySelector<HTMLImageElement>('.lobby .qr');
+    return !!q && !q.hidden && q.complete && q.naturalWidth > 0;
+  });
+  log(`sala ${code}`);
+
+  // 2) QR pelos pixels: a tela inteira da TV (o que a camera ve) e o recorte do QR.
+  const decoded = readQr(await shot(arenaPage, '01-arena-lobby-qr.png'));
+  const cropPath = join(out, '02-qr-recorte.png');
+  const decodedCrop = readQr(await arenaPage.locator('.lobby .qr').screenshot({ path: cropPath }));
+  shots.push(cropPath);
+  check(decoded !== null, 'QR decodificado dos pixels da tela inteira da arena');
+  if (!decoded) throw new Error('QR ilegivel no screenshot da arena');
+  const link = checkJoinUrl(decoded, new URL(base).origin, code, true);
+  check(link.ok, `link do QR: ${redactUrl(decoded)}${link.problems.length ? ` (${link.problems.join('; ')})` : ''}`);
+  check(link.access === 'j', `QR leva o convite da sala (?j=), nao a chave do time (acesso: ${link.access})`);
+  check(decodedCrop === decoded, 'recorte do QR decodifica no mesmo link');
+  const joinUrl = roomOf(arena)?.joinUrl;
+  check(decoded === joinUrl, 'link do QR igual ao joinUrl que o servidor mandou a arena');
+  const printed = ((await arenaPage.textContent('.lobby .url')) ?? '').trim();
+  check(printed === decoded, 'link escrito na TV igual ao do QR');
+  report.qr = {
+    decodedFrom: '01-arena-lobby-qr.png', decodedUrl: redactUrl(decoded), access: link.access, room: link.room,
+    sameAsCrop: decodedCrop === decoded, sameAsServer: decoded === joinUrl, sameAsPrinted: printed === decoded,
+  };
+  report.iosSimulator = await iosSimulator(decoded);
+  log(`simulador iOS: ${JSON.stringify(report.iosSimulator)}`);
+
+  // 3) Dois celulares: cada um no seu motor, processo e contexto (cookies e localStorage separados), abrem o link do QR.
+  const specs = [
+    { label: 'iPhone', browser: await webkit.launch(), device: 'iPhone 15', engine: 'webkit' },
+    { label: 'Android', browser: await chromium.launch(), device: 'Pixel 7', engine: 'chromium' },
+  ];
+  const phones: Phone[] = [];
+  for (const [i, s] of specs.entries()) {
+    browsers.push(s.browser);
+    const ctx = await s.browser.newContext({ ...devices[s.device] });
+    // Conta o tipo de cada pointerdown: os toques do roteiro precisam chegar como 'touch', nao como mouse.
+    await ctx.addInitScript(`(() => {
+      const w = window; w.__campoPointer = {};
+      addEventListener('pointerdown', (e) => { w.__campoPointer[e.pointerType] = (w.__campoPointer[e.pointerType] || 0) + 1; }, true);
+    })();`);
+    const page = await ctx.newPage();
+    const phone: Phone = Object.assign(watch(s.label, page), { label: s.label, character: PICKS[i]!, ctx, engine: s.engine, device: s.device, version: s.browser.version() });
+    phones.push(phone);
+    screens.push(phone);
+  }
+  await Promise.all(phones.map(async (p) => {
+    await p.page.goto(decoded);
+    await p.page.waitForFunction(() => document.getElementById('net')?.textContent === 'conectado');
+    check(!new URL(p.page.url()).searchParams.has('j'), `${p.label}: o convite saiu da barra de endereco`);
+    const prefilled = ((await p.page.inputValue('#room')) as string).toUpperCase();
+    check(prefilled === code, `${p.label}: sala ${code} ja preenchida pelo link do QR (${prefilled})`);
+    await shot(p.page, `03-${p.label.toLowerCase()}-entrar.png`);
+    await p.page.locator('#name').fill(p.label);
+    await p.page.locator('#join button[type=submit]').tap({ timeout: TAP_MS });
+    await p.page.waitForSelector('#s-pick:not([hidden])');
+  }));
+  for (const p of phones) {
+    const names: string[] = (await p.ctx.cookies()).map((c: { name: string }) => c.name);
+    check(names.includes('septower_j') && !names.includes('septower_k') && !names.some((n) => n.endsWith('septower_s')),
+      `${p.label}: entrou so com o convite da sala, sem chave nem conta Google (cookies: ${names.join(', ')})`);
+    const arenaStatus: number = (await p.ctx.request.get(`${base}/arena/`, { maxRedirects: 0 })).status();
+    check(arenaStatus === 401, `${p.label}: o convite do QR nao abre a arena (${arenaStatus})`);
+  }
+  log('2 celulares na tela de escolha');
+
+  // 4) Escolha em serie: o personagem do primeiro fica travado no segundo.
+  const cardOf = (page: any, id: CharacterId) => page.locator('#cards .card', { hasText: new RegExp(`^${id}`, 'i') });
+  const [first, second] = phones as [Phone, Phone];
+  await cardOf(first.page, first.character).tap({ timeout: TAP_MS });
+  await first.page.waitForSelector('#cards .card.mine');
+  const locked = await second.page.waitForFunction((id: string) => [...document.querySelectorAll<HTMLButtonElement>('#cards .card:disabled')]
+    .some((b) => b.textContent?.toLowerCase().startsWith(id)), first.character, { timeout: WAIT_MS }).then(() => true, () => false);
+  check(locked, `${second.label}: ${first.character} travado depois da escolha do ${first.label}`);
+  await cardOf(second.page, second.character).tap({ timeout: TAP_MS });
+  await second.page.waitForSelector('#cards .card.mine');
+  for (const p of phones) await shot(p.page, `04-${p.label.toLowerCase()}-escolha.png`);
+  for (const p of phones) {
+    await p.page.locator('#ready').tap({ timeout: TAP_MS });
+    await p.page.waitForSelector('#ready.on');
+  }
+  const lobbyRoom = await until(arena, '2 prontos na arena', (m) => {
+    const r = lastOf(m, 'room')?.state;
+    return r && r.seats.length === 2 && r.seats.every((s) => s.ready && s.connected) ? r : undefined;
+  });
+  check(new Set(lobbyRoom.seats.map((s) => s.character)).size === 2, `2 personagens distintos: ${lobbyRoom.seats.map((s) => `${s.name}=${s.character}`).join(', ')}`);
+  await arenaPage.locator('.lobby .pready', { hasText: 'pronto' }).nth(1).waitFor();
+  await shot(arenaPage, '05-arena-lobby-prontos.png');
+
+  // 5) Rodada 1: a TV inicia; cada celular move, gira e solta pelos botoes, ate a meta ou o tempo-limite.
+  const startAt = Date.now();
+  await arenaPage.click('.lobby button.big');
+  await Promise.all(phones.map((p) => p.page.waitForSelector('#s-play:not([hidden])')));
+  const playing = await until(arena, 'fase playing', (m) => (lastOf(m, 'room')?.state.phase === 'playing' ? lastOf(m, 'room')!.state : undefined));
+  const matchOf = new Map<CharacterId, number>(playing.seats.map((s) => [s.character!, s.matchIndex!]));
+  log(`rodada 1 comecou: ${[...matchOf].map(([c, i]) => `${c}=${i}`).join(' ')}`);
+  const over = () => roomOf(arena)?.phase === 'results';
+  async function press(p: Phone, selector: string): Promise<boolean> {
+    if (over()) return false;
+    try {
+      await p.page.locator(selector).tap({ timeout: TAP_MS });
+      return true;
+    } catch (e) {
+      // A partida pode acabar entre a leitura do estado e o toque: o botao some com a tela de resultado.
+      if (over()) return false;
+      throw e;
+    }
+  }
+  async function play(p: Phone): Promise<{ drops: number; misses: number }> {
+    const me = matchOf.get(p.character)!;
+    let drops = 0;
+    let misses = 0;
+    while (!over()) {
+      const self = selfOf(p);
+      if (!self || !activeBody(seatOf(arena, me)) || self.finished || self.height >= GOAL) {
+        // Sem peca, ou segurando a torre acima da meta: espera estado novo (ou o fim, visto na arena).
+        const n = p.msgs.length;
+        await until(arena, `estado novo de ${p.label}`, () => p.msgs.length > n || over()).catch(() => undefined);
+        continue;
+      }
+      if (p.character === COPILOT) {
+        const r = await aim(arena, me, (s) => press(p, s), over);
+        if (r === 'over') break;
+        if (r === 'missed') misses++;
+      } else {
+        const mv = MOVES[drops % MOVES.length]!;
+        if (drops % 2 === 1 && !(await press(p, '#pad-act button[data-action="rotZn"]'))) break;
+        let moved = true;
+        for (let k = 0; k < Math.abs(mv) && moved; k++) moved = await press(p, `#pad-move button[data-action="${mv < 0 ? 'left' : 'right'}"]`);
+        if (!moved) break;
+      }
+      const mark = arena.msgs.length;
+      if (!(await press(p, '#pad-act button[data-action="hard"]'))) break;
+      drops++;
+      await until(arena, `pouso de ${p.label}`, () => over() || events(arena, mark).some((e) => (e.type === 'land' || e.type === 'lost') && e.from === me))
+        .catch((e) => { if (!over()) throw e; });
+    }
+    return { drops, misses };
+  }
+  // Fotos no meio da rodada, sem segurar o jogo; falha de foto nao derruba o veredito.
+  const midShots = (async () => {
+    await until(arena, '4 pousos', () => over() || events(arena).filter((e) => e.type === 'land').length >= 4, MATCH_MS);
+    if (over()) return;
+    await shot(arenaPage, '06-arena-partida.png');
+    for (const p of phones) await shot(p.page, `07-${p.label.toLowerCase()}-jogando.png`);
+  })().catch((e) => log(`fotos do meio da rodada: ${e}`));
+  const played = await withTimeout(Promise.all(phones.map((p) => play(p))), MATCH_MS, 'rodada 1');
+  await midShots;
+  const matchSeconds = (Date.now() - startAt) / 1000;
+  log(`rodada 1 acabou em ${matchSeconds.toFixed(1)} s; solturas: ${played.map((d) => d.drops).join(',')}`);
+  for (const p of phones) {
+    const v = fastestActive(arena, matchOf.get(p.character)!);
+    check(v > HARD_MIN_MS, `${p.label}: o SOLTAR tocado no celular chegou ao jogo (peca a ${v.toFixed(1)} m/s > ${HARD_MIN_MS})`);
+  }
+
+  // 6) Mesmo vencedor nas tres telas.
+  await arenaPage.waitForSelector('.results:not([hidden]) h1');
+  await shot(arenaPage, '08-arena-resultado.png');
+  const title = ((await arenaPage.textContent('.results h1')) ?? '').trim();
+  const res = resultsOf(arena)!;
+  const winnerRow: ResultRow | undefined = res.rows.find((r) => r.matchIndex === res.winner);
+  check(res.winner !== null && !!winnerRow, `ha vencedor: ${winnerRow?.name} (${winnerRow?.character}, ${winnerRow?.height} m, ${winnerRow?.finished ? 'chegou a meta' : 'tempo-limite'})`);
+  check(!!winnerRow && title === `${winnerRow.name} venceu!`, `titulo da arena bate com o vencedor: "${title}"`);
+  const sameWinnerOn: string[] = ['arena'];
+  for (const p of phones) {
+    await p.page.waitForSelector('#s-results:not([hidden]) #rows li.win');
+    const win = ((await p.page.textContent('#rows li.win')) ?? '').trim();
+    const ok = resultsOf(p)?.winner === res.winner && !!winnerRow && win.startsWith(`${winnerRow.name} `);
+    check(ok, `${p.label}: mesmo vencedor (${win})`);
+    if (ok) sameWinnerOn.push(p.label);
+    await shot(p.page, `09-${p.label.toLowerCase()}-resultado.png`);
+  }
+  const touches: Record<string, Record<string, number>> = {};
+  for (const p of phones) {
+    const counts: Record<string, number> = await p.page.evaluate('window.__campoPointer');
+    touches[p.label] = counts;
+    check((counts.touch ?? 0) > 0 && !counts.mouse, `${p.label}: os toques chegaram ao controle como touch (${JSON.stringify(counts)})`);
+  }
+
+  // 7) Rodada 2: a anfitria volta ao lobby, os dois ficam prontos de novo, a TV inicia e encerra.
+  await arenaPage.click('.results button.big');
+  await until(arena, 'volta ao lobby', () => roomOf(arena)?.phase === 'lobby');
+  await Promise.all(phones.map((p) => p.page.waitForSelector('#s-pick:not([hidden])')));
+  for (const p of phones) {
+    await p.page.locator('#ready').tap({ timeout: TAP_MS });
+    await p.page.waitForSelector('#ready.on');
+  }
+  await until(arena, '2 prontos para a rodada 2', () => roomOf(arena)?.seats.every((s) => s.ready));
+  await arenaPage.click('.lobby button.big');
+  await until(arena, 'rodada 2 em jogo', () => roomOf(arena)?.phase === 'playing');
+  const round2 = (await Promise.all(phones.map((p) => p.page.waitForSelector('#s-play:not([hidden])').then(() => true, () => false)))).every(Boolean);
+  await shot(arenaPage, '10-arena-rodada2.png');
+  await arenaPage.click('.end-match');
+  await until(arena, 'fim da rodada 2', () => roomOf(arena)?.phase === 'results');
+  check(round2, 'rodada 2: os dois celulares voltaram a jogar na mesma sala, e a TV encerrou');
+
+  for (const s of screens) check(s.errors.length === 0, `${s.name}: sem erro de console/pagina${s.errors.length ? ` (${s.errors.join(' | ')})` : ''}`);
+  report.phones = phones.map((p, i) => ({
+    label: p.label, engine: p.engine, browserVersion: p.version, device: p.device, userAgent: devices[p.device].userAgent,
+    viewport: devices[p.device].viewport, isMobile: devices[p.device].isMobile, hasTouch: devices[p.device].hasTouch,
+    character: p.character, matchIndex: matchOf.get(p.character), pointerdown: touches[p.label],
+    drops: played[i]!.drops, copilotMisses: played[i]!.misses,
+  }));
+  report.round1 = { seconds: matchSeconds, winner: winnerRow, endedBy: winnerRow?.finished ? 'meta' : 'tempo-limite', sameWinnerOn, rows: res.rows };
+  report.round2 = { started: round2, endedByHost: roomOf(arena)?.phase === 'results' };
+} catch (e) {
+  failures.push(String((e as Error).stack ?? e));
+  for (const s of screens) if (s.errors.length) failures.push(`${s.name}: ${s.errors.join(' | ')}`);
+  for (const s of screens) await s.page.screenshot({ path: join(out, `falha-${s.name.toLowerCase()}.png`) }).catch(() => undefined);
+} finally {
+  for (const b of browsers) await b.close().catch(() => undefined);
+  local?.server.kill('SIGTERM');
+}
+
+// Producao depois do teste. Com a chave, a sala criada la some sozinha 10 min depois do ultimo socket
+// (roomIdleMs); fechar na hora pede sessao Google de admin. Sem a chave, nada foi criado la.
+if (production) {
+  const after = await fetch(`${PROD}/healthz/matches`, { signal: AbortSignal.timeout(45_000) }).then((r) => r.json(), (e) => ({ error: String(e) }));
+  report.productionAfter = after;
+  if (KEY_FILE) check(typeof after.live === 'number' && after.live <= production.matchesBefore.live, `producao: nenhuma partida deixada em curso (${JSON.stringify(after)})`);
+}
+report.notProven = [
+  'camera de celular lendo o QR na tela da TV: o QR foi lido dos pixels do screenshot',
+  'toque fisico e tela real: os toques sao eventos touch do Playwright',
+  'Safari e Chrome de celular de verdade: WebKit e Chromium do Playwright com perfil de aparelho',
+  'hardware de celular, bateria, rede movel e o Wi-Fi da sala',
+  'pessoas: se entenderam os controles e se jogariam de novo',
+];
+report.screenshots = shots;
+report.checks = checks;
+report.failures = failures;
+report.verdict = failures.length ? 'REPROVADO' : 'APROVADO';
+writeFileSync(join(out, 'campo-virtual.json'), `${JSON.stringify(report, null, 2)}\n`);
+log(`veredito ${report.verdict}: ${join(out, 'campo-virtual.json')}`);
+if (failures.length) {
+  console.error(`\ncampo virtual: ${failures.length} falha(s) em ${elapsed()}\n${failures.join('\n')}`);
+  exitCode = 1;
+} else log('campo virtual: ok');
+process.exit(exitCode);

@@ -11,8 +11,11 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { matchRules } from '@septower/shared';
-import type { ResultRow, RoomState, SelfSnapshot, ServerMsg } from '@septower/shared/net';
-import type { Cell, CharacterId, GameEvent, SeatSnapshot } from '@septower/shared/view';
+import type { ResultRow } from '@septower/shared/net';
+import type { CharacterId } from '@septower/shared/view';
+import {
+  HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, selfOf, until, watch, type Screen,
+} from './screens.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = resolve(process.env.OUT ?? join(tmpdir(), 'septower-e2e'));
@@ -26,16 +29,10 @@ const GOAL = Number(process.env.E2E_GOAL ?? matchRules('RACE', 'INTERN').goalHei
 const MATCH_SEED = process.env.E2E_SEED ?? '42';
 /** Quem não precisa mais carregar evita empilhar perto da meta até ambas as magias saírem. */
 const HOLD_BACK_M = 6;
-/** Teto de cada espera por estado. Passou disso, e falha (nunca "segue assim mesmo"). */
-const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 60_000);
 // Partida no CI (log "partida acabou em"), #64: antes, 16 runs verdes de 29,9 a 257,1 s e 1 estouro dos 360 s;
 // com o Copiloto do Tavio e a espera que acorda pelo fim, 45,2 / 48,4 / 60,9 s (3 runs do PR #70).
 // 360 s ficam como estao (ordem do review do #63), sem estourar os 12 min do job.
 const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 360_000);
-/** PHYSICS.tickHz (o "." de @septower/shared carrega o Rapier; aqui so tipos). */
-const TICK_HZ = 120;
-/** Queda acima disto so com SOLTAR (hardDropSpeed 30 m/s; a mais rapida sem ele: 2 x 1,15 x 1,25 x 3 soft = 8,6). */
-const HARD_MIN_MS = 15;
 /** Peca "nova" para a prova do SOLTAR: mais de 3 m acima da torre (nasce a spawnClearance = 6 m). A 30 m/s sao ~12 ticks de queda. */
 const FRESH_M = 3;
 // Quem lanca o que: Dimas light (linha-guia na propria torre), Otto dark (CORS no alvo).
@@ -46,9 +43,6 @@ const TARGET: CharacterId = 'brisa';
 // sem desperdicio e fecha a RACE. Os outros 6 soltam as cegas, o que fazia a partida durar de 24 a 315 s (#64).
 const COPILOT: CharacterId = 'tavio';
 const PICKS: CharacterId[] = [LIGHT, DARK, TARGET, COPILOT, 'hugo', 'ivo', 'ciro'];
-/** PHYSICS.gridStep: um toque de lado anda 0,5 m. */
-const GRID_STEP = 0.5;
-const shapeKey = (cells: readonly Cell[]) => cells.map((c) => c.join(',')).sort().join(';');
 
 const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
@@ -74,82 +68,6 @@ const base = await new Promise<string>((ok, fail) => {
   server.on('exit', (code) => { clearTimeout(timer); fail(new Error(`servidor saiu (${code})\n${serverLog}`)); });
 });
 log(`servidor em ${base}`);
-
-// ---- paginas ----
-interface Screen {
-  name: string;
-  page: any;
-  errors: string[];
-  /** Mensagens do servidor, na ordem, so desta pagina. */
-  msgs: ServerMsg[];
-  /** Acorda quem espera por mensagem nova. */
-  waiters: Set<() => void>;
-}
-
-function watch(name: string, page: any): Screen {
-  const s: Screen = { name, page, errors: [], msgs: [], waiters: new Set() };
-  page.on('pageerror', (e: Error) => s.errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m: any) => { if (m.type() === 'error') s.errors.push(`console: ${m.text()}`); });
-  page.on('websocket', (ws: any) => {
-    ws.on('framereceived', (f: { payload: string | Buffer }) => {
-      s.msgs.push(JSON.parse(String(f.payload)) as ServerMsg);
-      for (const w of s.waiters) w();
-    });
-  });
-  return s;
-}
-
-/** Espera ate `pred` valer sobre as mensagens recebidas (checa a cada mensagem nova). */
-function until<T>(s: Screen, what: string, pred: (msgs: ServerMsg[]) => T | undefined | null | false, ms = WAIT_MS): Promise<T> {
-  return new Promise((ok, fail) => {
-    const tryIt = () => {
-      const v = pred(s.msgs);
-      if (v) { s.waiters.delete(tryIt); clearTimeout(timer); ok(v); }
-    };
-    const timer = setTimeout(() => { s.waiters.delete(tryIt); fail(new Error(`${s.name}: ${what} nao aconteceu em ${ms} ms`)); }, ms);
-    s.waiters.add(tryIt);
-    tryIt();
-  });
-}
-
-const lastOf = <K extends ServerMsg['t']>(msgs: ServerMsg[], t: K): Extract<ServerMsg, { t: K }> | undefined => {
-  for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i]!.t === t) return msgs[i] as Extract<ServerMsg, { t: K }>;
-  return undefined;
-};
-const roomOf = (s: Screen): RoomState | undefined => lastOf(s.msgs, 'room')?.state;
-const selfOf = (s: Screen): SelfSnapshot | undefined => lastOf(s.msgs, 'self')?.seat;
-const resultsOf = (s: Screen) => lastOf(s.msgs, 'results');
-/** Eventos de jogo que a arena recebeu, com o indice da mensagem (para "depois de X"). */
-function events(arena: Screen, from = 0): GameEvent[] {
-  const evs: GameEvent[] = [];
-  for (let i = from; i < arena.msgs.length; i++) {
-    const m = arena.msgs[i]!;
-    if (m.t === 'snapshot') evs.push(...m.snap.events);
-  }
-  return evs;
-}
-function activeBody(s: SeatSnapshot | undefined) {
-  if (!s || s.eliminated || s.finished) return undefined;
-  return s.bodies.at(s.effects.some((e) => e.id === 'bridge') ? -2 : -1);
-}
-
-/**
- * Queda mais rapida (m/s) da peca ativa da vaga `seat` na partida, vista nos snapshots da arena.
- * A peca ativa e o ultimo corpo da vaga (a ponte de Ivo, se houver, vem depois dela) e cai em
- * velocidade fixa (cinematica): so o SOLTAR passa de HARD_MIN_MS. Bloco solto caindo no abismo nao conta.
- */
-function fastestActive(arena: Screen, seat: number): number {
-  let prev: { tick: number; id: number; y: number } | undefined;
-  let max = 0;
-  for (const m of arena.msgs) {
-    if (m.t !== 'snapshot') continue;
-    const b = activeBody(m.snap.seats.find((x) => x.index === seat));
-    if (!b) { prev = undefined; continue; }
-    if (prev && prev.id === b.id && m.snap.tick > prev.tick) max = Math.max(max, ((prev.y - b.pos.y) / (m.snap.tick - prev.tick)) * TICK_HZ);
-    prev = { tick: m.snap.tick, id: b.id, y: b.pos.y };
-  }
-  return max;
-}
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const screens: Screen[] = [];
@@ -313,44 +231,7 @@ try {
     return !!b && b.id === first.id && Math.abs(b.pos.x) >= 5;
   }
 
-  /** Forma atual (celulas giradas) do corpo `id`, pela ultima mensagem `shapes` da arena. */
-  function shapeOf(id: number): readonly Cell[] | undefined {
-    for (let i = arena.msgs.length - 1; i >= 0; i--) {
-      const m = arena.msgs[i]!;
-      if (m.t === 'shapes') { const s = m.shapes.find((x) => x.id === id); if (s) return s.cells; }
-    }
-    return undefined;
-  }
-  /**
-   * Gira e anda a peca ativa ate o encaixe do Copiloto Heuristico (placementHint, so na vaga do Tavio),
-   * pelos mesmos botoes do celular; cada toque espera a arena mostrar o efeito. Sem dica (ou toque
-   * recusado 24 vezes), solta onde esta, como o PlacerBot do servidor. false = a partida acabou.
-   */
   let aimMiss = 0;
-  async function aim(p: Screen, seat: number, press: (sel: string) => Promise<boolean>): Promise<boolean> {
-    for (let step = 0; step < 24; step++) {
-      if (over()) return false;
-      const s = lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === seat);
-      const b = activeBody(s);
-      const hint = s?.placementHint;
-      const cells = b && shapeOf(b.id);
-      if (!b || !hint || !cells) return true;
-      const dx = Math.round((hint.x - b.pos.x) / GRID_STEP);
-      const turn = shapeKey(cells) !== shapeKey(hint.cells);
-      if (!turn && dx === 0) return true;
-      const before = `${b.id}|${shapeKey(cells)}|${Math.round(b.pos.x / GRID_STEP)}`;
-      if (!(await press(turn ? '#pad-act button[data-action="rotZn"]' : `#pad-move button[data-action="${dx < 0 ? 'left' : 'right'}"]`))) return false;
-      // Toque recusado (parede, recarga de 8 ticks) em 1 s: solta onde esta, como o PlacerBot. Esperar mais
-      // deixava a peca cair sozinha fora do encaixe e a torre do Tavio desabava (#64).
-      const took = await until(arena, `efeito do toque de ${p.name}`, () => {
-        const nb = activeBody(lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === seat));
-        const nc = nb && shapeOf(nb.id);
-        return over() || !nb || !nc || `${nb.id}|${shapeKey(nc)}|${Math.round(nb.pos.x / GRID_STEP)}` !== before;
-      }, 1_000).then(() => true, () => false);
-      if (!took) { aimMiss++; return true; }
-    }
-    return true;
-  }
 
   async function play(p: (typeof phones)[number]): Promise<number> {
     const me = matchOf.get(p.character)!;
@@ -421,7 +302,9 @@ try {
         if (!(await steerOff(p, me))) continue;
       } else if (p.character === COPILOT && spellsDone) {
         // Tavio segue a sombra do Copiloto e solta sem o ritmo de 2 s: e quem fecha a partida.
-        if (!(await aim(p, me, press))) break;
+        const aimed = await aim(arena, me, press, over);
+        if (aimed === 'over') break;
+        if (aimed === 'missed') aimMiss++;
         log(`${p.name}: copiloto, torre ${self.height.toFixed(1)} m, toques recusados ${aimMiss}`);
       } else {
         // Os lançadores continuam conquistando a carga por pousos; o antigo holdBack os parava
