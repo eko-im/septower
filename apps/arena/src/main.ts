@@ -42,6 +42,17 @@ endBtn.textContent = 'Encerrar';
 endBtn.addEventListener('click', () => send({ t: 'end' }));
 hud.root.append(endBtn);
 document.getElementById('ui')!.append(hud.root, lobby.root, resultsUi.root);
+// Sair: so aparece com conta Google conectada (GET /auth/logout pede confirmacao). Fora das cenas ?demo= (capturas do CI).
+if (!demo) {
+  void fetch('/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
+    if (r.status !== 200) return;
+    const out = document.createElement('a');
+    out.className = 'logout';
+    out.href = '/auth/logout';
+    out.textContent = 'Sair';
+    lobby.root.append(out);
+  }, () => {});
+}
 // Espectadora tambem destrava o som no primeiro toque.
 addEventListener('pointerdown', () => { void sfx.unlock(); }, { once: true });
 

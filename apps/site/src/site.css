@@ -231,8 +231,56 @@ footer { padding-block: var(--st-space-6); flex-wrap: wrap; }
   .mode-list p { max-width: 52ch; }
 }
 
+/* Páginas de acesso (entrar, erro do login, sair): mesmo céu e marca da landing, um cartão no centro. */
+.gate-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: radial-gradient(ellipse 90% 55% at 50% 100%, var(--st-horizon), var(--st-ridge) 45%, transparent),
+    linear-gradient(var(--st-ink), var(--st-night) 70%, var(--st-ink));
+}
+.gate { display: grid; place-items: center; padding-block: var(--st-space-7); }
+.gate-card {
+  width: min(100%, 30rem);
+  padding: var(--st-space-6) var(--st-space-5);
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow);
+  text-align: center;
+}
+.gate-card h1 { font-size: clamp(2rem, 8vw, 2.75rem); -webkit-text-stroke: 0; }
+.gate-card .lead { margin: var(--st-space-4) auto var(--st-space-5); overflow-wrap: anywhere; }
+.gate-actions { display: grid; gap: var(--st-space-3); justify-items: center; }
+.gate-actions form { display: contents; }
+.gate-actions .button { width: 100%; max-width: 20rem; cursor: pointer; font: inherit; font-weight: 750; }
+/* Botão no padrão "Sign in with Google" (tema claro): fundo branco, contorno cinza, logo G colorido. */
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-space-3);
+  width: 100%;
+  max-width: 20rem;
+  min-height: 3rem;
+  padding: 0 var(--st-space-5);
+  border: 1px solid var(--st-google-stroke);
+  border-radius: var(--st-radius-full);
+  background: var(--st-google-fill);
+  color: var(--st-google-text);
+  font-weight: 600;
+  transition: background-color 180ms, box-shadow 180ms;
+}
+.google-button:hover { background: var(--st-google-hover); box-shadow: var(--st-shadow-sm); }
+.g-logo { width: 1.25rem; height: 1.25rem; flex: none; }
+.gate-note { margin-top: var(--st-space-5); font-size: .9375rem; }
+.gate-back { margin-top: var(--st-space-4); font-size: .9375rem; }
+.gate-back a { color: var(--st-gold); text-decoration: underline; text-underline-offset: .2em; }
+button:focus-visible { outline: 3px solid var(--st-gold); outline-offset: 5px; }
+
 @media (prefers-reduced-motion: reduce) {
   .fall { animation: none; }
   .button { transition: none; }
   .button:hover, .button:active { transform: none; }
+  .google-button { transition: none; }
 }

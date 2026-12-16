@@ -485,5 +485,7 @@ function render(): void {
   else if (screen === 'results') renderResults();
 }
 
+// Sair: so com conta Google conectada (o convite da sala sozinho nao tem conta para sair).
+void fetch('/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then((r) => { if (r.status === 200) $('logout').hidden = false; }, () => {});
 render();
 connect();

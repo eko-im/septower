@@ -106,3 +106,8 @@ body.locked .pad button { opacity: 0.4; }
 /* Ivo dark ('low-contrast'): o proprio controle perde o contraste. */
 body.low-contrast { --fg: #5b5670; --dim: #4a4560; --accent: #5b5670; --ok: #5b5670; --warn: #6b6070; }
 body.low-contrast .magic-btn, body.low-contrast .pad button.hard { filter: saturate(0.2) brightness(0.7); }
+
+/* Sair da conta Google: discreto, so aparece com sessao Google (main.ts consulta /auth/me). */
+.logout-row { margin-top: 1.5rem; }
+.logout { display: inline-block; min-height: 2.75rem; padding: 0.6rem 0; color: var(--dim); text-decoration: underline; text-underline-offset: 0.2em; }
+.logout[hidden] { display: none; }

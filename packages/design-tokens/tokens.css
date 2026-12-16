@@ -12,6 +12,11 @@
   --st-border: #ffffff26;
   --st-border-strong: #ffffff55;
   --st-danger: #ff8a80;
+  /* Botão "Entrar com Google" no tema claro das diretrizes de marca do Google (não usar fora dele). */
+  --st-google-fill: #ffffff;
+  --st-google-hover: #f2f2f2;
+  --st-google-stroke: #747775;
+  --st-google-text: #1f1f1f;
 
   /* Derivados: realce, véus e brilhos de fundo. */
   --st-gold-soft: #ffe3a6;

@@ -119,6 +119,49 @@ describe('entrar com Google', () => {
     expect(r.status).toBe(401);
     expect(r.body).toContain('/auth/google?next=%2Fplay%2F%3Froom%3DABCD');
     expect(r.body).not.toContain(DOMAIN);
+    expect(r.body).toContain('Entrar com Google');
+    expect(r.body).not.toMatch(/conta do trabalho|<script|style="/);
+    expect(r.headers['content-security-policy']).toMatch(/default-src 'none'; style-src 'self'/);
+  });
+
+  it('pagina de acesso usa o molde do build do site; sem ele, cai no minimo', async () => {
+    const site = mkdtempSync(join(tmpdir(), 'septower-site-'));
+    writeFileSync(join(site, 'index.html'), '<!doctype html><title>landing</title>');
+    writeFileSync(join(site, 'acesso.html'), '<!doctype html><title>__SEPTOWER_TITLE__</title><link rel="stylesheet" href="/site-assets/acesso.css"><main>__SEPTOWER_BODY__</main>');
+    const s = await boot({ staticDirs: { arena: dist, play: dist, site } });
+    const r = await get(s.port, '/arena/');
+    expect(r.status).toBe(401);
+    expect(r.body).toContain('/site-assets/acesso.css');
+    expect(r.body).toContain('<title>Entrar · septower</title>');
+    expect(r.body).toContain('/auth/google?next=%2Farena%2F');
+    // O CSS da pagina de acesso e publico (mesmo caminho dos assets da landing).
+    expect((await get(s.port, '/site-assets/acesso.css')).status).not.toBe(401);
+    const plain = await get((await boot()).port, '/arena/');
+    expect(plain.body).toContain('<main class="gate">');
+  });
+
+  it("dominio '*': qualquer conta Google verificada entra; sem '*' a regra antiga segue; tirar '*' corta a sessao", async () => {
+    const any = await boot({ google: googleOpts({ domains: ['*'], adminEmails: [] }) });
+    const gmail = await login(any.port, { hd: undefined, email: 'ana@gmail.com' });
+    expect(gmail.status).toBe(302);
+    const sess = cookieNamed(gmail, SESSION_COOKIE)!;
+    expect((await get(any.port, '/arena/', { cookie: sess })).status).toBe(200);
+    expect((await get(any.port, '/admin/', { cookie: sess })).status).toBe(403);
+    expect((await login(any.port, { hd: 'qualquer.example', email: 'bia@qualquer.example' })).status).toBe(302);
+    expect((await login(any.port, { hd: undefined, email: 'ana@gmail.com', email_verified: false })).status).toBe(403);
+    // Com '*' o seletor do Google nao recebe dica de dominio.
+    expect((await start(any.port)).loc.searchParams.has('hd')).toBe(false);
+    // Mesmo segredo sem '*': a sessao de gmail que so entrava por ele cai na hora.
+    const strict = await boot();
+    expect((await get(strict.port, '/arena/', { cookie: sess })).status).toBe(401);
+  });
+
+  it("checkClaims com '*': membro sem hd; admin segue exigindo autoridade do Google", () => {
+    const o = { clientId: CLIENT, nonce: 'n', domains: ['*'], admins: ['x@empresa.example', ADMIN], nowSec: 0 };
+    expect(checkClaims({ ...claims('n'), email: 'ana@gmail.com', hd: undefined, iat: 0 }, o)).toEqual({ ok: true, email: 'ana@gmail.com', admin: false, hd: '' });
+    expect(checkClaims({ ...claims('n'), email: ADMIN, hd: undefined, iat: 0 }, o)).toEqual({ ok: true, email: ADMIN, admin: true, hd: '' });
+    // Email que o Google nao controla (sem hd do proprio dominio) nunca vira admin, so membro.
+    expect(checkClaims({ ...claims('n'), email: 'x@empresa.example', hd: undefined, iat: 0 }, o)).toEqual({ ok: true, email: 'x@empresa.example', admin: false, hd: '' });
   });
 
   it('sem login Google configurado, tudo como antes', async () => {
@@ -423,13 +466,38 @@ describe('/admin/', () => {
     const s = await boot();
     const sess = cookieNamed(await login(s.port, { email: ADMIN, hd: undefined }), SESSION_COOKIE)!;
     const csrf = /name="csrf" value="([^"]+)"/.exec((await get(s.port, '/admin/', { cookie: sess })).body)![1]!;
-    expect((await get(s.port, '/auth/logout', { cookie: sess })).status).toBe(405);
+    // GET mostra a confirmacao com o email e o formulario; so o POST sai.
+    const confirm = await get(s.port, '/auth/logout', { cookie: sess });
+    expect(confirm.status).toBe(200);
+    expect(confirm.body).toContain(ADMIN);
+    expect(confirm.body).toMatch(/<form method="post" action="\/auth\/logout"><input type="hidden" name="csrf" value="[^"]+">/);
+    expect(confirm.headers['content-security-policy']).toMatch(/form-action 'self'/);
+    expect(setCookies(confirm)).toEqual([]);
     const form = { cookie: sess, 'content-type': 'application/x-www-form-urlencoded' };
     expect((await http(s.port, '/auth/logout', form, 'POST', 'csrf=errado')).status).toBe(403);
     const out = await http(s.port, '/auth/logout', form, 'POST', `csrf=${csrf}`);
     expect(out.status).toBe(302);
     expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE, JOIN_COOKIE]);
     expect(setCookies(out)[0]).toMatch(/Max-Age=0/);
+  });
+
+  it('sair sem conta conectada: pagina sem formulario; /auth/me diz quem esta conectado', async () => {
+    const s = await boot();
+    const none = await get(s.port, '/auth/logout');
+    expect(none.status).toBe(200);
+    expect(none.body).toContain('Nenhuma conta conectada');
+    expect(none.body).not.toContain('<form');
+    const anon = await get(s.port, '/auth/me');
+    expect(anon.status).toBe(204);
+    expect(anon.headers['cache-control']).toBe('no-store');
+    const sess = cookieNamed(await login(s.port), SESSION_COOKIE)!;
+    const me = await get(s.port, '/auth/me', { cookie: sess });
+    expect(me.status).toBe(200);
+    expect(JSON.parse(me.body)).toEqual({ email: `ana@${DOMAIN}` });
+    expect(me.headers['access-control-allow-origin']).toBeUndefined();
+    // A chave do link sozinha nao e conta Google.
+    expect((await get(s.port, '/auth/me', { cookie: `${ACCESS_COOKIE}=${KEY}` })).status).toBe(204);
+    expect((await get((await boot({ google: undefined })).port, '/auth/me')).status).toBe(204);
   });
 
   it('ws aberto cai quando a sessao vence; socket com a chave segue aberto', async () => {
