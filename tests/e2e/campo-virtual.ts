@@ -47,7 +47,10 @@ const KEY_FILE = process.env.CAMPO_ACCESS_KEY_FILE;
 const GOAL = matchRules('RACE', 'INTERN').goalHeight;
 /** A RACE tem tempo-limite de 180 s (rules.ts); passou disto sem resultado, falha. */
 const MATCH_MS = Number(process.env.CAMPO_MATCH_MS ?? 240_000);
-const TAP_MS = 10_000;
+/** 30 s, o teto padrao de acao do Playwright (o dos cliques do eight-screens.ts): numa maquina carregada um toque espera a tela voltar a desenhar. */
+const TAP_MS = 30_000;
+/** Os mesmos flags da TV e do eight-screens.ts: GL por software, sem depender da GPU do Mac. */
+const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 /** Tavio joga pela sombra do Copiloto (placementHint); o outro solta espalhando as pecas, como em eight-screens.ts. */
 const COPILOT: CharacterId = 'tavio';
 const MOVES = [0, -2, 2, -1, 1] as const;
@@ -185,6 +188,15 @@ async function iosSimulator(url: string): Promise<Record<string, unknown>> {
 
 interface Phone extends Screen { label: string; character: CharacterId; ctx: any; engine: string; device: string; version: string }
 
+/** Toque na tela do celular; o erro diz qual aparelho travou. */
+async function tap(p: Phone, target: string | { tap(opts: { timeout: number }): Promise<unknown> }): Promise<void> {
+  try {
+    await (typeof target === 'string' ? p.page.locator(target) : target).tap({ timeout: TAP_MS });
+  } catch (e) {
+    throw new Error(`${p.label}: ${(e as Error).message}`);
+  }
+}
+
 const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();
 const report: Record<string, unknown> = {
   ranAt: new Date().toISOString(), sha: git('rev-parse', 'HEAD') || null, uncommittedChanges: git('status', '--porcelain').length > 0, goalM: GOAL,
@@ -226,7 +238,7 @@ try {
   report.server = { base, gate: KEY_FILE ? 'producao' : { accessKey: true, google: true, domains: '*' } };
   log(`alvo da partida: ${target} (${base})`);
 
-  const tv = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const tv = await chromium.launch({ args: SOFTWARE_GL });
   browsers.push(tv);
   // 1) TV: a anfitria abre a arena com a chave do time (?k= vira cookie e sai da barra).
   const arenaPage = await (await tv.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
@@ -278,7 +290,7 @@ try {
   // 3) Dois celulares: cada um no seu motor, processo e contexto (cookies e localStorage separados), abrem o link do QR.
   const specs = [
     { label: 'iPhone', browser: await webkit.launch(), device: 'iPhone 15', engine: 'webkit' },
-    { label: 'Android', browser: await chromium.launch(), device: 'Pixel 7', engine: 'chromium' },
+    { label: 'Android', browser: await chromium.launch({ args: SOFTWARE_GL }), device: 'Pixel 7', engine: 'chromium' },
   ];
   const phones: Phone[] = [];
   for (const [i, s] of specs.entries()) {
@@ -302,7 +314,7 @@ try {
     check(prefilled === code, `${p.label}: sala ${code} ja preenchida pelo link do QR (${prefilled})`);
     await shot(p.page, `03-${p.label.toLowerCase()}-entrar.png`);
     await p.page.locator('#name').fill(p.label);
-    await p.page.locator('#join button[type=submit]').tap({ timeout: TAP_MS });
+    await tap(p, '#join button[type=submit]');
     await p.page.waitForSelector('#s-pick:not([hidden])');
   }));
   for (const p of phones) {
@@ -317,16 +329,16 @@ try {
   // 4) Escolha em serie: o personagem do primeiro fica travado no segundo.
   const cardOf = (page: any, id: CharacterId) => page.locator('#cards .card', { hasText: new RegExp(`^${id}`, 'i') });
   const [first, second] = phones as [Phone, Phone];
-  await cardOf(first.page, first.character).tap({ timeout: TAP_MS });
+  await tap(first, cardOf(first.page, first.character));
   await first.page.waitForSelector('#cards .card.mine');
   const locked = await second.page.waitForFunction((id: string) => [...document.querySelectorAll<HTMLButtonElement>('#cards .card:disabled')]
     .some((b) => b.textContent?.toLowerCase().startsWith(id)), first.character, { timeout: WAIT_MS }).then(() => true, () => false);
   check(locked, `${second.label}: ${first.character} travado depois da escolha do ${first.label}`);
-  await cardOf(second.page, second.character).tap({ timeout: TAP_MS });
+  await tap(second, cardOf(second.page, second.character));
   await second.page.waitForSelector('#cards .card.mine');
   for (const p of phones) await shot(p.page, `04-${p.label.toLowerCase()}-escolha.png`);
   for (const p of phones) {
-    await p.page.locator('#ready').tap({ timeout: TAP_MS });
+    await tap(p, '#ready');
     await p.page.waitForSelector('#ready.on');
   }
   const lobbyRoom = await until(arena, '2 prontos na arena', (m) => {
@@ -348,7 +360,7 @@ try {
   async function press(p: Phone, selector: string): Promise<boolean> {
     if (over()) return false;
     try {
-      await p.page.locator(selector).tap({ timeout: TAP_MS });
+      await tap(p, selector);
       return true;
     } catch (e) {
       // A partida pode acabar entre a leitura do estado e o toque: o botao some com a tela de resultado.
@@ -432,7 +444,7 @@ try {
   await until(arena, 'volta ao lobby', () => roomOf(arena)?.phase === 'lobby');
   await Promise.all(phones.map((p) => p.page.waitForSelector('#s-pick:not([hidden])')));
   for (const p of phones) {
-    await p.page.locator('#ready').tap({ timeout: TAP_MS });
+    await tap(p, '#ready');
     await p.page.waitForSelector('#ready.on');
   }
   await until(arena, '2 prontos para a rodada 2', () => roomOf(arena)?.seats.every((s) => s.ready));
@@ -456,7 +468,12 @@ try {
 } catch (e) {
   failures.push(String((e as Error).stack ?? e));
   for (const s of screens) if (s.errors.length) failures.push(`${s.name}: ${s.errors.join(' | ')}`);
-  for (const s of screens) await s.page.screenshot({ path: join(out, `falha-${s.name.toLowerCase()}.png`) }).catch(() => undefined);
+  for (const s of screens) {
+    const path = join(out, `falha-${s.name.toLowerCase()}.png`);
+    // Tela que nem fotografa tambem e evidencia: fica registrada, nao engolida.
+    await s.page.screenshot({ path, timeout: 15_000 }).then(() => shots.push(path),
+      (e: Error) => failures.push(`${s.name}: sem screenshot de falha (${e.message.split('\n')[0]})`));
+  }
 } finally {
   for (const b of browsers) await b.close().catch(() => undefined);
   local?.server.kill('SIGTERM');
