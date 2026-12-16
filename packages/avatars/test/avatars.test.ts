@@ -35,8 +35,8 @@ describe('bonequinhos', () => {
   const mats = avatarMaterials(scene);
   const built = new Map(ids.map((id) => [id, buildAvatar(scene, id, mats)] as const));
 
-  test('o elenco tem 12 e cada um tem boneco (tirar 1 do AVATARS quebra aqui)', () => {
-    expect(ids).toHaveLength(12);
+  test('cada personagem do elenco tem boneco (tirar 1 do AVATARS quebra aqui)', () => {
+    expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
       expect(AVATARS[id], id).toBeDefined();
       const a = built.get(id)!;
@@ -260,9 +260,20 @@ describe('tracos do elenco ficticio', () => {
     expect(low('brisa')).toBe(0);
   });
 
-  test('so o elenco tem boneco: ninguem fora dos 12', () => {
+  test('Nilo: forca do Hugo (mesmo corpo e meio blazer), cabelo volumoso, oculos redondos, diagrama de solucao', () => {
+    for (const p of ['round-glasses', 'solution-diagram']) both('nilo', p);
+    expect(has('nilo', 'half-blazer')).toBe(true);
+    expect(AVATARS.nilo.build).toEqual(AVATARS.hugo.build);
+    expect(AVATARS.hugo.props).toContain('half-blazer');
+    hairIn('nilo', 'afro');
+    expect(AVATARS.nilo.hairStyle).not.toBe(AVATARS.hugo.hairStyle);
+    expect(AVATARS.nilo.hair).not.toBe(AVATARS.hugo.hair);
+    expect(AVATARS.nilo.top).not.toBe(AVATARS.hugo.top);
+  });
+
+  test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
-    expect(ids).toHaveLength(12);
+    expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());
   });
 
   test('sem marca de tecnologia: escudo, selo e prancheta sao genericos', () => {
