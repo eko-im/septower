@@ -42,7 +42,7 @@ describe('RACE vencivel (r3 race fix)', () => {
   }
 
   it('2,5D: bloco pousado e empurrado a 1 m/s para pelo atrito em menos de 0,5 s', () => {
-    const m = new Match({ seed: 7, seats: [{ character: null }], mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'vek' });
+    const m = new Match({ seed: 7, seats: [{ character: null }], mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'datacenter' });
     const s = m.seats[0]!;
     m.push(0, { t: 'hard' });
     while (s.landed.length === 0) m.step();

@@ -11,7 +11,7 @@ beforeAll(async () => { await initPhysics(); });
 const MODE_IDS: readonly ModeId[] = ['RACE', 'SURVIVAL', 'PUZZLE'];
 
 function match(mode: ModeId, difficulty: DifficultyId, seats: number): Match {
-  return new Match({ seed: 42, seats: Array.from({ length: seats }, () => ({ character: null })), mode, difficulty, episode: 1, theme: 'vek' });
+  return new Match({ seed: 42, seats: Array.from({ length: seats }, () => ({ character: null })), mode, difficulty, episode: 1, theme: 'datacenter' });
 }
 
 describe('SURVIVAL Sexta 18h com 7 vagas: duelo final (R26)', () => {

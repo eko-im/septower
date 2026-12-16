@@ -13,7 +13,7 @@ const DIFFS: DifficultyId[] = ['INTERN', 'PLENO', 'STAFF', 'FRIDAY_18H'];
 describe('R36: as ultimas de pe saem no mesmo tick', () => {
   for (const mode of MODES) for (const difficulty of DIFFS) {
     it(`${mode} ${difficulty}: a partida acaba no tick da saida, com vencedor entre as duas`, () => {
-      const m = new Match({ seed: 3, seats: [{ character: null }, { character: null }], mode, difficulty, episode: 1, theme: 'vek' });
+      const m = new Match({ seed: 3, seats: [{ character: null }, { character: null }], mode, difficulty, episode: 1, theme: 'datacenter' });
       for (const s of m.seats) s.lives = 1;
       // Mesma peca, mesmos comandos nas duas vagas: as duas pecas saem do pedestal e caem juntas.
       for (let i = 0; i < 8; i++) { m.push(0, { t: 'move', dx: 1, dz: 0 }); m.push(1, { t: 'move', dx: 1, dz: 0 }); m.run(PHYSICS.inputCooldownTicks); }
@@ -32,7 +32,7 @@ describe('R36: as ultimas de pe saem no mesmo tick', () => {
   it('SURVIVAL: mesma seed, mesmo vencedor (sorteio pela seed, nao pelo indice)', () => {
     const winners = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
       const run = () => {
-        const m = new Match({ seed, seats: [{ character: null }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 1, theme: 'vek' });
+        const m = new Match({ seed, seats: [{ character: null }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
         for (const s of m.seats) s.lives = 1;
         for (let i = 0; i < 8; i++) { m.push(0, { t: 'move', dx: 1, dz: 0 }); m.push(1, { t: 'move', dx: 1, dz: 0 }); m.run(PHYSICS.inputCooldownTicks); }
         for (let i = 0; i < 20 * PHYSICS.tickHz && m.winner === null; i++) m.step();
@@ -49,7 +49,7 @@ describe('R36: as ultimas de pe saem no mesmo tick', () => {
   });
 
   it('SURVIVAL: torre alta que ja tinha saido antes nao vence; so concorre quem saiu no ultimo tick', () => {
-    const m = new Match({ seed: 3, seats: [{ character: null }, { character: null }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 1, theme: 'vek' });
+    const m = new Match({ seed: 3, seats: [{ character: null }, { character: null }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
     const [a, b, c] = m.seats as [typeof m.seats[0], typeof m.seats[0], typeof m.seats[0]];
     // Vaga 2 empilha rapido (hard drop) enquanto 0 e 1 esperam iguais.
     for (let k = 0; k < 3; k++) {
@@ -72,7 +72,7 @@ describe('R36: as ultimas de pe saem no mesmo tick', () => {
   });
 
   it('SURVIVAL: so AFK no fim, sem vencedor (parado nunca vence)', () => {
-    const m = new Match({ seed: 3, seats: [{ character: null }, { character: null }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 1, theme: 'vek' });
+    const m = new Match({ seed: 3, seats: [{ character: null }, { character: null }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
     m.forfeit(2);
     m.step();
     m.forfeit(0);

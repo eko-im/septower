@@ -45,7 +45,7 @@ export function botTurn(match: Match, bot: Bot): Command[] {
   const castTick = bot.castAfterTicks !== undefined && bot.bornTick !== undefined && match.tick - bot.bornTick === bot.castAfterTicks;
   if ((cmd?.t === 'hard' || castTick) && match.seats[bot.matchIndex]!.charge > 0) {
     const targets = match.targetsOf(bot.matchIndex);
-    const darkOnly = match.seats[bot.matchIndex]!.character === 'suleiman'; // Suleiman nao tem light
+    const darkOnly = match.seats[bot.matchIndex]!.character === 'dorval'; // Dorval nao tem light
     const light = !darkOnly && (bot.rng.next() < 0.3 || targets.length === 0);
     if (light) out.push({ t: 'magic', side: 'light' });
     else if (targets.length > 0) out.push({ t: 'magic', side: 'dark', target: targets[bot.rng.int(targets.length)]! });

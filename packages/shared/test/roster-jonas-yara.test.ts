@@ -1,4 +1,4 @@
-// Rafael e Rose: os 6 efeitos. Cada teste falha se o efeito sair do sim (prova de mutacao no PR).
+// Jonas e Yara: os 6 efeitos. Cada teste falha se o efeito sair do sim (prova de mutacao no PR).
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   Match, initPhysics, PHYSICS, ROSTER, SUPREME,
@@ -9,7 +9,7 @@ beforeAll(async () => { await initPhysics(); });
 
 const S = PHYSICS.tickHz;
 const make = (cast: (CharacterId | null)[], over: Partial<MatchConfig> = {}) => new Match({
-  seed: 42, seats: cast.map((character) => ({ character })), mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek', ...over,
+  seed: 42, seats: cast.map((character) => ({ character })), mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter', ...over,
 });
 const mods = (id: CharacterId) => ROSTER.find((c) => c.id === id)!.modifiers;
 const charged = (m: Match, i: number) => { m.seats[i]!.charge = 1; };
@@ -22,26 +22,26 @@ const until = (m: Match, ok: () => boolean, max = 60 * S, each?: () => void) => 
 const landTo = (m: Match, i: number, n: number) => until(m, () => m.seats[i]!.lands >= n, 120 * S, () => m.push(i, { t: 'hard' }));
 const damping = (m: Match, i: number) => m.seats[i]!.landed.map((b) => [b.linearDamping(), b.angularDamping()]);
 
-describe('Rafael: Laco Certeiro (a cada 4 pousos)', () => {
-  const g = mods('rafael').lasso!;
+describe('Jonas: Abracadeira Certeira (a cada 4 pousos)', () => {
+  const g = mods('jonas').cableTie!;
 
   it('o 4o pouso fica amortecido 1,5 s e so ele; depois volta a 0', () => {
-    const m = make(['rafael']);
+    const m = make(['jonas']);
     const s = m.seats[0]!;
     landTo(m, 0, g.every - 1);
     m.step();
     expect(damping(m, 0).flat().every((x) => x === 0)).toBe(true);
     landTo(m, 0, g.every);
-    const roped = s.landed[s.landed.length - 1]!;
-    expect([roped.linearDamping(), roped.angularDamping()]).toEqual([g.linearDamping, g.angularDamping]);
-    for (const b of s.landed) if (b !== roped) expect(b.linearDamping()).toBe(0);
+    const tiedNow = s.landed[s.landed.length - 1]!;
+    expect([tiedNow.linearDamping(), tiedNow.angularDamping()]).toEqual([g.linearDamping, g.angularDamping]);
+    for (const b of s.landed) if (b !== tiedNow) expect(b.linearDamping()).toBe(0);
     m.run(g.seconds * S);
-    expect([roped.linearDamping(), roped.angularDamping()]).toEqual([0, 0]);
+    expect([tiedNow.linearDamping(), tiedNow.angularDamping()]).toEqual([0, 0]);
     m.free();
   });
 
-  it('dois lacos seguidos: o primeiro bloco segue amortecido ate o proprio prazo', () => {
-    const m = make(['rafael']);
+  it('duas abracadeiras seguidas: o primeiro bloco segue amortecido ate o proprio prazo', () => {
+    const m = make(['jonas']);
     const s = m.seats[0]!;
     landTo(m, 0, g.every);
     const first = s.landed[s.landed.length - 1]!;
@@ -55,7 +55,7 @@ describe('Rafael: Laco Certeiro (a cada 4 pousos)', () => {
     m.free();
   });
 
-  it('sem Rafael o 4o pouso nao amortece', () => {
+  it('sem Jonas o 4o pouso nao amortece', () => {
     const m = make([null]);
     landTo(m, 0, g.every);
     expect(damping(m, 0).flat().every((x) => x === 0)).toBe(true);
@@ -63,11 +63,11 @@ describe('Rafael: Laco Certeiro (a cada 4 pousos)', () => {
   });
 });
 
-describe('Rafael: Saudade do Help Desk (a cada 10 pousos)', () => {
-  const d = mods('rafael').helpDesk!;
+describe('Jonas: Chamado Urgente (a cada 10 pousos)', () => {
+  const d = mods('jonas').maintAlert!;
 
   it('no 10o pouso os comandos travam 0,8 s; no 9o nao', () => {
-    const m = make(['rafael']);
+    const m = make(['jonas']);
     const s = m.seats[0]!;
     landTo(m, 0, d.every - 1);
     expect(s.lockedTicks).toBe(0);
@@ -81,7 +81,7 @@ describe('Rafael: Saudade do Help Desk (a cada 10 pousos)', () => {
     m.free();
   });
 
-  it('sem Rafael o 10o pouso nao trava', () => {
+  it('sem Jonas o 10o pouso nao trava', () => {
     const m = make([null]);
     landTo(m, 0, d.every);
     expect(m.seats[0]!.lockedTicks).toBe(0);
@@ -89,11 +89,11 @@ describe('Rafael: Saudade do Help Desk (a cada 10 pousos)', () => {
   });
 });
 
-describe('Rafael: Rodeio no Rack', () => {
+describe('Jonas: Organizacao de Cabos', () => {
   it('light: a torre inteira amortece por 3 s e o giro perde mais velocidade', () => {
-    const g = mods('rafael').lasso!;
+    const g = mods('jonas').cableTie!;
     const spin = (cast: boolean) => {
-      const m = make(['rafael']);
+      const m = make(['jonas']);
       landTo(m, 0, 2);
       m.run(S);
       if (cast) {
@@ -106,7 +106,7 @@ describe('Rafael: Rodeio no Rack', () => {
       m.run(S / 4);
       const w = Math.abs(b.angvel().y);
       if (cast) {
-        m.run(SUPREME.rafael.rodeoSeconds * S);
+        m.run(SUPREME.jonas.organizeSeconds * S);
         expect(damping(m, 0).flat().every((x) => x === 0)).toBe(true);
       }
       m.free();
@@ -116,7 +116,7 @@ describe('Rafael: Rodeio no Rack', () => {
   });
 
   it('dark: a peca ativa do alvo vai para o meio do pedestal e sai com snap', () => {
-    const m = make(['rafael', null]);
+    const m = make(['jonas', null]);
     const t = m.seats[1]!;
     m.step();
     for (let i = 0; i < 2; i++) { send(m, 1, { t: 'move', dx: 1, dz: 0 }); m.run(PHYSICS.inputCooldownTicks); }
@@ -132,7 +132,7 @@ describe('Rafael: Rodeio no Rack', () => {
   });
 });
 
-describe('Rose', () => {
+describe('Yara', () => {
   it('Calculo Estrutural: o bloco pousado tem +25% de atrito', () => {
     const friction = (c: CharacterId | null) => {
       const m = make([c]);
@@ -141,7 +141,7 @@ describe('Rose', () => {
       m.free();
       return f;
     };
-    expect(friction('rose') / friction(null)).toBeCloseTo(mods('rose').landFrictionMul!, 6);
+    expect(friction('yara') / friction(null)).toBeCloseTo(mods('yara').landFrictionMul!, 6);
   });
 
   it('Acabamento Impecavel: hard drop 30% mais lento (a mesma queda leva mais ticks)', () => {
@@ -155,20 +155,20 @@ describe('Rose', () => {
       m.free();
       return n;
     };
-    expect(ticks('rose')).toBeGreaterThan(ticks(null));
+    expect(ticks('yara')).toBeGreaterThan(ticks(null));
   });
 
   it('Planta Aprovada light: ganha 1 escudo (maximo 1) e o escudo anula a magia dark seguinte', () => {
-    const m = make(['rose', 'lauma']);
+    const m = make(['yara', 'brisa']);
     expect(m.seats[0]!.shields).toBe(0);
     charged(m, 0);
     send(m, 0, { t: 'magic', side: 'light' });
-    expect(m.seats[0]!.shields).toBe(SUPREME.rose.maxShields);
+    expect(m.seats[0]!.shields).toBe(SUPREME.yara.maxShields);
     expect(m.snapshot().seats[0]!.magic.shield).toBe(true);
     m.seats[0]!.magicCooldown = 0;
     charged(m, 0);
     send(m, 0, { t: 'magic', side: 'light' });
-    expect(m.seats[0]!.shields).toBe(SUPREME.rose.maxShields);
+    expect(m.seats[0]!.shields).toBe(SUPREME.yara.maxShields);
     charged(m, 1);
     send(m, 1, { t: 'magic', side: 'dark', target: 0 });
     expect(m.snapshot().events.map((e) => e.type)).toContain('blocked');
@@ -178,7 +178,7 @@ describe('Rose', () => {
 
   it('Planta Aprovada dark: a proxima peca do alvo vira S', () => {
     const nextKind = (cast: boolean) => {
-      const m = make(['rose', null]);
+      const m = make(['yara', null]);
       m.step();
       if (cast) { charged(m, 0); send(m, 0, { t: 'magic', side: 'dark', target: 1 }); }
       const t = m.seats[1]!;
@@ -188,13 +188,13 @@ describe('Rose', () => {
       m.free();
       return k;
     };
-    expect(nextKind(false)).not.toBe(SUPREME.rose.darkPiece);
-    expect(nextKind(true)).toBe(SUPREME.rose.darkPiece);
+    expect(nextKind(false)).not.toBe(SUPREME.yara.darkPiece);
+    expect(nextKind(true)).toBe(SUPREME.yara.darkPiece);
   });
 });
 
-describe('Rafael: prazo exato em passos de fisica', () => {
-  const g = mods('rafael').lasso!;
+describe('Jonas: prazo exato em passos de fisica', () => {
+  const g = mods('jonas').cableTie!;
   /** Conta os world.step em que `held()` e verdade (lido logo antes do passo). */
   const countHeld = (m: Match, held: () => boolean) => {
     const box = { n: 0 };
@@ -203,8 +203,8 @@ describe('Rafael: prazo exato em passos de fisica', () => {
     return box;
   };
 
-  it('laco: o bloco fica amortecido em exatamente 180 passos', () => {
-    const m = make(['rafael']);
+  it('abracadeira: o bloco fica amortecido em exatamente 180 passos', () => {
+    const m = make(['jonas']);
     const s = m.seats[0]!;
     landTo(m, 0, g.every - 1);
     m.step();
@@ -216,16 +216,16 @@ describe('Rafael: prazo exato em passos de fisica', () => {
     m.free();
   });
 
-  it('rodeio: a torre fica amortecida em exatamente 360 passos', () => {
-    const m = make(['rafael']);
+  it('organizacao: a torre fica amortecida em exatamente 360 passos', () => {
+    const m = make(['jonas']);
     landTo(m, 0, 2);
     m.run(S);
     const b = m.seats[0]!.landed[0]!;
     const box = countHeld(m, () => b.linearDamping() === g.linearDamping);
     charged(m, 0);
     send(m, 0, { t: 'magic', side: 'light' });
-    m.run(SUPREME.rafael.rodeoSeconds * S + 10);
-    expect(Math.round(SUPREME.rafael.rodeoSeconds * S)).toBe(360);
+    m.run(SUPREME.jonas.organizeSeconds * S + 10);
+    expect(Math.round(SUPREME.jonas.organizeSeconds * S)).toBe(360);
     expect(box.n).toBe(360);
     m.free();
   });

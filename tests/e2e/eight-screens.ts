@@ -29,7 +29,7 @@ const HOLD_BACK_M = 6;
 /** Teto de cada espera por estado. Passou disso, e falha (nunca "segue assim mesmo"). */
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 60_000);
 // Partida no CI (log "partida acabou em"), #64: antes, 16 runs verdes de 29,9 a 257,1 s e 1 estouro dos 360 s;
-// com o Copiloto do Emilson e a espera que acorda pelo fim, 45,2 / 48,4 / 60,9 s (3 runs do PR #70).
+// com o Copiloto do Tavio e a espera que acorda pelo fim, 45,2 / 48,4 / 60,9 s (3 runs do PR #70).
 // 360 s ficam como estao (ordem do review do #63), sem estourar os 12 min do job.
 const MATCH_MS = Number(process.env.E2E_MATCH_MS ?? 360_000);
 /** PHYSICS.tickHz (o "." de @septower/shared carrega o Rapier; aqui so tipos). */
@@ -38,14 +38,14 @@ const TICK_HZ = 120;
 const HARD_MIN_MS = 15;
 /** Peca "nova" para a prova do SOLTAR: mais de 3 m acima da torre (nasce a spawnClearance = 6 m). A 30 m/s sao ~12 ticks de queda. */
 const FRESH_M = 3;
-// Quem lanca o que: Rogerio light (linha-guia na propria torre), Nelcael dark (CORS no alvo).
-const LIGHT: CharacterId = 'rogerio';
-const DARK: CharacterId = 'nelcael';
-const TARGET: CharacterId = 'lauma';
-// Emilson joga pela sombra do Copiloto Heuristico (placementHint) depois das magias: a torre dele cresce
+// Quem lanca o que: Dimas light (linha-guia na propria torre), Otto dark (CORS no alvo).
+const LIGHT: CharacterId = 'dimas';
+const DARK: CharacterId = 'otto';
+const TARGET: CharacterId = 'brisa';
+// Tavio joga pela sombra do Copiloto Heuristico (placementHint) depois das magias: a torre dele cresce
 // sem desperdicio e fecha a RACE. Os outros 6 soltam as cegas, o que fazia a partida durar de 24 a 315 s (#64).
-const COPILOT: CharacterId = 'emilson';
-const PICKS: CharacterId[] = [LIGHT, DARK, TARGET, COPILOT, 'frederico', 'pablo', 'aurelio'];
+const COPILOT: CharacterId = 'tavio';
+const PICKS: CharacterId[] = [LIGHT, DARK, TARGET, COPILOT, 'hugo', 'ivo', 'ciro'];
 /** PHYSICS.gridStep: um toque de lado anda 0,5 m. */
 const GRID_STEP = 0.5;
 const shapeKey = (cells: readonly Cell[]) => cells.map((c) => c.join(',')).sort().join(';');
@@ -135,7 +135,7 @@ function activeBody(s: SeatSnapshot | undefined) {
 
 /**
  * Queda mais rapida (m/s) da peca ativa da vaga `seat` na partida, vista nos snapshots da arena.
- * A peca ativa e o ultimo corpo da vaga (a ponte de Pablo, se houver, vem depois dela) e cai em
+ * A peca ativa e o ultimo corpo da vaga (a ponte de Ivo, se houver, vem depois dela) e cai em
  * velocidade fixa (cinematica): so o SOLTAR passa de HARD_MIN_MS. Bloco solto caindo no abismo nao conta.
  */
 function fastestActive(arena: Screen, seat: number): number {
@@ -181,10 +181,10 @@ try {
   await arenaPage.waitForSelector('.lobby .code:not(:empty)');
   const code = (await arenaPage.textContent('.lobby .code')) as string;
   log(`sala ${code}`);
-  // Config pelo lobby da arena (host): tema Vek, RACE, INTERN, 0 bots. Espera o servidor confirmar.
+  // Config pelo lobby da arena (host): tema Datacenter, RACE, INTERN, 0 bots. Espera o servidor confirmar.
   const sel = (i: number) => arenaPage.locator('.lobby select').nth(i);
-  await sel(0).selectOption('vek');
-  await until(arena, 'tema vek', (m) => lastOf(m, 'room')?.state.config.theme === 'vek');
+  await sel(0).selectOption('datacenter');
+  await until(arena, 'tema datacenter', (m) => lastOf(m, 'room')?.state.config.theme === 'datacenter');
   await sel(2).selectOption('RACE');
   await sel(3).selectOption('INTERN');
   await until(arena, 'config RACE/INTERN', (m) => {
@@ -264,7 +264,7 @@ try {
     }).observe(document.querySelector('.hud')!, { subtree: true, childList: true, characterData: true, attributes: true });
     return seen;
   }, TARGET);
-  const hitOnArena = arenaPage.waitForFunction((seen: string[]) => seen.includes('⚡ Nelcael'),
+  const hitOnArena = arenaPage.waitForFunction((seen: string[]) => seen.includes('⚡ Otto'),
     targetHitTexts, { timeout: MATCH_MS, polling: 250 }).then(() => true, () => false);
   const target = phones.find((p) => p.character === TARGET)!;
   const lightPhone = phones.find((p) => p.character === LIGHT)!;
@@ -322,7 +322,7 @@ try {
     return undefined;
   }
   /**
-   * Gira e anda a peca ativa ate o encaixe do Copiloto Heuristico (placementHint, so na vaga do Emilson),
+   * Gira e anda a peca ativa ate o encaixe do Copiloto Heuristico (placementHint, so na vaga do Tavio),
    * pelos mesmos botoes do celular; cada toque espera a arena mostrar o efeito. Sem dica (ou toque
    * recusado 24 vezes), solta onde esta, como o PlacerBot do servidor. false = a partida acabou.
    */
@@ -341,7 +341,7 @@ try {
       const before = `${b.id}|${shapeKey(cells)}|${Math.round(b.pos.x / GRID_STEP)}`;
       if (!(await press(turn ? '#pad-act button[data-action="rotZn"]' : `#pad-move button[data-action="${dx < 0 ? 'left' : 'right'}"]`))) return false;
       // Toque recusado (parede, recarga de 8 ticks) em 1 s: solta onde esta, como o PlacerBot. Esperar mais
-      // deixava a peca cair sozinha fora do encaixe e a torre do Emilson desabava (#64).
+      // deixava a peca cair sozinha fora do encaixe e a torre do Tavio desabava (#64).
       const took = await until(arena, `efeito do toque de ${p.name}`, () => {
         const nb = activeBody(lastOf(arena.msgs, 'snapshot')?.snap.seats.find((x) => x.index === seat));
         const nc = nb && shapeOf(nb.id);
@@ -363,7 +363,7 @@ try {
     ]);
     // Prova do SOLTAR (fastestActive), #33: a primeira soltura de cada celular sai logo na primeira peca,
     // antes de qualquer magia e longe da meta. Depois disso o jogo descarta o SOLTAR de proposito:
-    // sob CORS (Nelcael dark) metade dos ticks ignora input (run local: a Lauma soltou no tick 416, 1 tick
+    // sob CORS (Otto dark) metade dos ticks ignora input (run local: a Brisa soltou no tick 416, 1 tick
     // par dentro do CORS, e a peca 9 seguiu a 1,6 m/s), e na contagem da meta a peca fica parada no alto.
     // Com a meta de 7 m (R37) a partida dura 9 a 19 s e a primeira soltura caia nessas janelas (#64 a #33).
     await until(arena, `peca nova de ${p.name}`, () => {
@@ -420,7 +420,7 @@ try {
       if (!spellsDone && !needsCharge && self.height >= GOAL - HOLD_BACK_M) {
         if (!(await steerOff(p, me))) continue;
       } else if (p.character === COPILOT && spellsDone) {
-        // Emilson segue a sombra do Copiloto e solta sem o ritmo de 2 s: e quem fecha a partida.
+        // Tavio segue a sombra do Copiloto e solta sem o ritmo de 2 s: e quem fecha a partida.
         if (!(await aim(p, me, press))) break;
         log(`${p.name}: copiloto, torre ${self.height.toFixed(1)} m, toques recusados ${aimMiss}`);
       } else {
@@ -467,7 +467,7 @@ try {
   const frames = await arenaPage.evaluate(() => { const m = (window as any).__arena.meter; return { fps: m.fps(600), p95Ms: m.p95(600) }; });
   log(`arena durante a partida: ${frames.fps.toFixed(1)} fps, p95 ${frames.p95Ms.toFixed(0)} ms por quadro`);
   const hudHit = await settle(hitOnArena);
-  check(hudHit, 'HUD da arena mostrou o raio de Nelcael na vaga alvo');
+  check(hudHit, 'HUD da arena mostrou o raio de Otto na vaga alvo');
   if (!hudHit && dark) {
     // Diagnostico: o que mais aconteceu na vaga alvo nos 1,6 s do destaque (um flash de perda troca o do raio).
     const near = evs.filter((e) => (e.from === dark.to || e.to === dark.to) && e.tick >= dark.tick && e.tick <= dark.tick + 192);

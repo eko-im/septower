@@ -16,7 +16,7 @@ const dropIntoAbyss = (m: Match) => {
     m.run(PHYSICS.inputCooldownTicks);
   }
   m.push(0, { t: 'hard' });
-  // Para no bloco perdido, nao na vida: no RACE a vida e infinita e o laco seguia 10 s,
+  // Para no bloco perdido, nao na vida: no RACE a vida e infinita e o loop seguia 10 s,
   // a peca nova pousava e o pouso zerava o hard, escondendo o CA-07 (review #76).
   const lost = m.seats[0]!.lostBlocks;
   for (let i = 0; i < 10 * PHYSICS.tickHz && m.seats[0]!.lostBlocks === lost; i++) m.step();

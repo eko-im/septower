@@ -233,11 +233,11 @@ describe('servidor: limites e ciclo de vida', () => {
     const arena = await client(s);
     arena.send({ t: 'create' });
     const code = (await arena.next('room')).state.code;
-    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'vek', bots: 2 } });
+    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'datacenter', bots: 2 } });
     const p = await client(s);
     p.send({ t: 'join', room: code, name: 'solo' });
     const { seatToken } = await p.next('seat');
-    p.send({ t: 'pick', character: 'suleiman' });
+    p.send({ t: 'pick', character: 'dorval' });
     p.send({ t: 'ready', on: true });
     await arena.next('room', (r) => r.state.seats[0]?.ready === true);
     arena.send({ t: 'start' });
@@ -258,7 +258,7 @@ describe('servidor: limites e ciclo de vida', () => {
     arena.send({ t: 'again' });
     const lobby = await arena.next('room', (r) => r.state.phase === 'lobby', 5000, before);
     expect(lobby.state.seats).toHaveLength(1);
-    expect(lobby.state.seats[0]).toMatchObject({ ready: false, matchIndex: null, character: 'suleiman' });
+    expect(lobby.state.seats[0]).toMatchObject({ ready: false, matchIndex: null, character: 'dorval' });
   }, 20000);
 
   it('Encerrar (auditoria 2 Q1): so a anfitria encerra a partida; sai results com vencedor', async () => {
@@ -269,7 +269,7 @@ describe('servidor: limites e ciclo de vida', () => {
     const p = await client(s);
     p.send({ t: 'join', room: code, name: 'solo' });
     await p.next('seat');
-    p.send({ t: 'pick', character: 'suleiman' });
+    p.send({ t: 'pick', character: 'dorval' });
     p.send({ t: 'ready', on: true });
     await arena.next('room', (r) => r.state.seats[0]?.ready === true);
     arena.send({ t: 'end' });
@@ -294,7 +294,7 @@ describe('servidor: limites e ciclo de vida', () => {
     arena.send({ t: 'config', config: { mode: 'PUZZLE', difficulty: 'STAFF', episode: 2, theme: 'arcane', bots: 1 } });
     phone.send({ t: 'join', room: code, name: 'Copiloto' });
     await phone.next('seat');
-    phone.send({ t: 'pick', character: 'emilson' });
+    phone.send({ t: 'pick', character: 'tavio' });
     phone.send({ t: 'ready', on: true });
     await arena.next('room', ({ state }) => state.seats[0]?.ready === true);
     arena.send({ t: 'start' });
@@ -405,11 +405,11 @@ describe('servidor: limites e ciclo de vida', () => {
     const arena = await client(s);
     arena.send({ t: 'create' });
     const code = (await arena.next('room')).state.code;
-    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'vek', bots: 2 } });
+    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 2, theme: 'datacenter', bots: 2 } });
     const p = await client(s);
     p.send({ t: 'join', room: code, name: 'solo' });
     await p.next('seat');
-    p.send({ t: 'pick', character: 'suleiman' });
+    p.send({ t: 'pick', character: 'dorval' });
     p.send({ t: 'ready', on: true });
     await arena.next('room', (r) => r.state.seats[0]?.ready === true);
     arena.send({ t: 'start' });
@@ -435,7 +435,7 @@ describe('servidor: limites e ciclo de vida', () => {
     const arena = await client(s2);
     arena.send({ t: 'create' });
     await arena.next('room');
-    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 1, theme: 'vek', bots: 3 } });
+    arena.send({ t: 'config', config: { mode: 'RACE', difficulty: 'INTERN', episode: 1, theme: 'datacenter', bots: 3 } });
     arena.send({ t: 'start' });
     await arena.next('room', (r) => r.state.phase === 'playing');
     const t0 = Date.now();

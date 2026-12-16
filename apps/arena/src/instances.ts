@@ -6,7 +6,7 @@ import { nlerpQuat, lerpVec, type Quat, type Vec3 } from './interp.js';
 import { PHYSICS } from './shared.js';
 import { effectVisual, type Tint } from './look.js';
 
-/** Grupos de material por tema: arcane = pedra / madeira / cristal; vek = rack / container / neon. */
+/** Grupos de material por tema: arcane = pedra / madeira / cristal; datacenter = rack / container / neon. */
 export type Group = 0 | 1 | 2;
 export const GROUP_OF: Readonly<Record<PieceKind, Group>> = {
   I: 0, L: 0, J: 0,
@@ -21,7 +21,7 @@ export const KIND_COLOR: Readonly<Record<PieceKind, readonly [number, number, nu
   T: [0.55, 0.35, 0.9], MEGA6: [0.95, 0.75, 0.2], NFR8: [0.9, 0.9, 0.95],
 };
 export const STRESS_COLOR: readonly [number, number, number] = [1.6, 0.05, 0.05];
-/** Lauma light: blocos soldados ganham brilho de solda (ouro quente, o bloom pega). */
+/** Brisa light: blocos soldados ganham brilho de solda (ouro quente, o bloom pega). */
 export const WELD_COLOR: readonly [number, number, number] = [1.5, 1.05, 0.35];
 /** Teleporte (ROLLBACK, realinhar, endireitar, CLS): o corpo acende branco e apaga em FLASH_MS. */
 export const FLASH_COLOR: readonly [number, number, number] = [2.2, 2.2, 2.5];
@@ -53,7 +53,7 @@ export class InstanceBatch {
   }
 }
 
-/** Ids de corpos com a marca de stress do Aurelio (`stress:<id>` em qualquer vaga). */
+/** Ids de corpos com a marca de stress do Ciro (`stress:<id>` em qualquer vaga). */
 export function collectStress(snap: MatchSnapshot, out: Set<number>): Set<number> {
   out.clear();
   for (const seat of snap.seats) {

@@ -1,4 +1,4 @@
-// O teto de 20 msg/s nao e alcancado por nenhum personagem de hoje (o mais rapido, Fernando, da 50 ms
+// O teto de 20 msg/s nao e alcancado por nenhum personagem de hoje (o mais rapido, Zeno, da 50 ms
 // pela espera do jogo). Aqui um modificador falso bem rapido prova que o teto segura.
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +11,6 @@ const { repeatIntervalMs } = await import('../src/input.js');
 
 describe('teto da repeticao do move segurado', () => {
   it('espera de 1 tick (8 ms) sobe para 1000/20 = 50 ms', () => {
-    expect(repeatIntervalMs('fernando')).toBe(1000 / 20);
+    expect(repeatIntervalMs('zeno')).toBe(1000 / 20);
   });
 });

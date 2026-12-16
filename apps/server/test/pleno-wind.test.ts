@@ -10,7 +10,7 @@ const IDS = ROSTER.map((r) => r.id) as CharacterId[];
 function race(k: number) {
   const seed = 5000 + k;
   const cast = Array.from({ length: 7 }, (_, i) => IDS[(k * 7 + i) % IDS.length]!);
-  const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'vek' });
+  const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
   (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 12 };
   const bots: Bot[] = cast.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(seed * 31 + i) }));
   while (m.winner === null && m.tick < 180 * S) {

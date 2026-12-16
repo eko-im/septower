@@ -77,7 +77,7 @@ button:disabled { opacity: 0.35; }
 .rows { font-size: 1.1rem; }
 .rows .win { color: var(--ok); font-weight: 700; }
 
-/* Deficiencia do Samuel ('json-terminal'): o proprio controle vira um terminal JSON cinza. */
+/* Deficiencia do Bento ('json-terminal'): o proprio controle vira um terminal JSON cinza. */
 body.json-terminal { background: var(--bg); color: var(--fg); --bg: #1b1b1b; --fg: #a3a3a3; --dim: #737373; --accent: #a3a3a3; --btn: #262626; --btn-on: #404040; --ok: #a3a3a3; }
 body.json-terminal, body.json-terminal button, body.json-terminal input { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
 body.json-terminal .pad button { font-weight: 400; font-size: 0.95rem; border-radius: 0; }
@@ -103,6 +103,6 @@ body.locked .pad button { opacity: 0.4; }
 .picker-list { display: grid; gap: 0.5rem; }
 .picker-list button { font-size: 1.3rem; padding: 0.9rem; text-align: left; background: #4c0519; }
 
-/* Pablo dark ('low-contrast'): o proprio controle perde o contraste. */
+/* Ivo dark ('low-contrast'): o proprio controle perde o contraste. */
 body.low-contrast { --fg: #5b5670; --dim: #4a4560; --accent: #5b5670; --ok: #5b5670; --warn: #6b6070; }
 body.low-contrast .magic-btn, body.low-contrast .pad button.hard { filter: saturate(0.2) brightness(0.7); }

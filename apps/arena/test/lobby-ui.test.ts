@@ -7,7 +7,7 @@ import { canStart, tagline } from '../src/ui.js';
 import { matchRules } from '../src/shared.js';
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const seat = (bot: boolean, ready = true, name = 'Ana', connected = true): SeatInfo => ({ index: 0, name, character: ready ? 'samuel' : null, ready, connected, bot, matchIndex: null });
+const seat = (bot: boolean, ready = true, name = 'Ana', connected = true): SeatInfo => ({ index: 0, name, character: ready ? 'bento' : null, ready, connected, bot, matchIndex: null });
 const room = (seats: SeatInfo[], bots = 0): RoomState => ({ code: 'ABCD', phase: 'lobby', config: { ...DEFAULT_ROOM_CONFIG, bots }, joinUrl: 'http://x/play/', seats });
 
 describe('lobby da arena (r6)', () => {

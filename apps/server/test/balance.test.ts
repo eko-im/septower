@@ -5,15 +5,15 @@ import { botTurn, type Bot } from '../src/room.js';
 
 const S = PHYSICS.tickHz;
 const CASTS: CharacterId[][] = [
-  ['samuel', 'rogerio', 'nelcael', 'suleiman', 'lauma', 'fernando', 'aurelio'],
-  // Rafael (laco, help desk) e Rose (escudo extra) na mesa com os mais caros do tick.
-  ['samuel', 'rafael', 'nelcael', 'rose', 'lauma', 'fernando', 'aurelio'],
+  ['bento', 'dimas', 'otto', 'dorval', 'brisa', 'zeno', 'ciro'],
+  // Jonas (abracadeira, alerta de manutencao) e Yara (escudo extra) na mesa com os mais caros do tick.
+  ['bento', 'jonas', 'otto', 'yara', 'brisa', 'zeno', 'ciro'],
 ];
 
 describe('7 bots com magia por 120 s', () => {
   it.each(CASTS.map((cast) => ({ cast, names: cast.join(',') })))('p99 do tick < 4 ms; nenhuma vaga > 25% do tempo com input travado; historico limitado ($names)', async ({ cast: CAST }) => {
     await initPhysics();
-    const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'vek' });
+    const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
     // Meta alta: ninguem termina e a partida roda os 120 s inteiros.
     (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
     const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(1000 + i) })); // 90 = botEveryTicks padrao
@@ -44,7 +44,7 @@ describe('7 bots com magia por 120 s', () => {
     expect(casts.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(14); // magia de fato acontece
     expect(p99).toBeLessThan(4);
     for (const x of share) expect(x).toBeLessThanOrEqual(0.25);
-    expect(maxHistory).toBeLessThanOrEqual(SUPREME.samuel.rollbackSeconds * S);
+    expect(maxHistory).toBeLessThanOrEqual(SUPREME.bento.rollbackSeconds * S);
     m.free();
   }, 180_000);
 });

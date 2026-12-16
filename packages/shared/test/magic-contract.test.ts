@@ -11,7 +11,7 @@ const fixture = JSON.parse(
   readFileSync(join(import.meta.dirname, '../fixtures/snapshot-7.json'), 'utf8'),
 ) as MatchSnapshot;
 const cfg = (n: number): MatchConfig => ({
-  seed: 42, seats: Array.from({ length: n }, () => ({ character: null })), mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek',
+  seed: 42, seats: Array.from({ length: n }, () => ({ character: null })), mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter',
 });
 
 describe('protocolo: comando magic', () => {

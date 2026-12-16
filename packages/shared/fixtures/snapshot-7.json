@@ -4,7 +4,7 @@
   "seats": [
     {
       "index": 0,
-      "character": "lauma",
+      "character": "brisa",
       "lives": null,
       "lostBlocks": 0,
       "height": 2.0,
@@ -72,7 +72,7 @@
     },
     {
       "index": 1,
-      "character": "pablo",
+      "character": "ivo",
       "lives": null,
       "lostBlocks": 1,
       "height": 3.0,
@@ -136,7 +136,7 @@
     },
     {
       "index": 2,
-      "character": "frederico",
+      "character": "hugo",
       "lives": null,
       "lostBlocks": 2,
       "height": 4.0,
@@ -201,7 +201,7 @@
     },
     {
       "index": 3,
-      "character": "samuel",
+      "character": "bento",
       "lives": null,
       "lostBlocks": 0,
       "height": 5.0,
@@ -270,7 +270,7 @@
     },
     {
       "index": 4,
-      "character": "aurelio",
+      "character": "ciro",
       "lives": null,
       "lostBlocks": 1,
       "height": 6.0,
@@ -338,7 +338,7 @@
     },
     {
       "index": 5,
-      "character": "nelcael",
+      "character": "otto",
       "lives": null,
       "lostBlocks": 2,
       "height": 7.0,
@@ -417,7 +417,7 @@
     },
     {
       "index": 6,
-      "character": "fernando",
+      "character": "zeno",
       "lives": null,
       "lostBlocks": 0,
       "height": 8.0,
@@ -493,7 +493,7 @@
       "from": 1,
       "to": 3,
       "side": "dark",
-      "character": "pablo"
+      "character": "ivo"
     },
     {
       "tick": 1201,
@@ -501,14 +501,14 @@
       "from": 1,
       "to": 3,
       "side": "dark",
-      "character": "pablo"
+      "character": "ivo"
     },
     {
       "tick": 1202,
       "type": "cast",
       "from": 4,
       "side": "light",
-      "character": "aurelio"
+      "character": "ciro"
     },
     {
       "tick": 1202,
@@ -516,7 +516,7 @@
       "from": 2,
       "to": 5,
       "side": "dark",
-      "character": "frederico"
+      "character": "hugo"
     },
     {
       "tick": 1203,

@@ -6,7 +6,7 @@ import { Match, initPhysics, PHYSICS, ROSTER, type CharacterId, type MatchConfig
 beforeAll(async () => { await initPhysics(); });
 
 const solo = (c: CharacterId | null, over: Partial<MatchConfig> = {}) => new Match({
-  seed: 42, seats: [{ character: c }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek', ...over,
+  seed: 42, seats: [{ character: c }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter', ...over,
 });
 const S = PHYSICS.tickHz;
 const tiltZ = (deg: number) => {
@@ -19,11 +19,11 @@ const mods = (id: CharacterId) => ROSTER.find((c) => c.id === id)!.modifiers;
 /** Pousa a 1a peca e deixa assentar. */
 const settle = (m: Match) => { while (m.seats[0]!.landed.length === 0) m.step(); m.run(S / 2); };
 
-describe('Lauma: Gestao de Crise (torre > 12 graus)', () => {
-  const g = mods('lauma').tiltGuard!;
+describe('Brisa: Gestao de Crise (torre > 12 graus)', () => {
+  const g = mods('brisa').tiltGuard!;
 
   it('inclinacao = media ponderada pela massa do angulo do eixo y de cada corpo pousado', () => {
-    const m = solo('lauma');
+    const m = solo('brisa');
     settle(m);
     m.seats[0]!.landed[0]!.setRotation(tiltZ(20), true);
     expect(m.towerTilt(m.seats[0]!)).toBeCloseTo(20, 4);
@@ -31,7 +31,7 @@ describe('Lauma: Gestao de Crise (torre > 12 graus)', () => {
   });
 
   it('acima de 12 graus: amortecimento real por 2 s, depois volta a 0; recarga de 12 s', () => {
-    const m = solo('lauma');
+    const m = solo('brisa');
     const s = m.seats[0]!;
     settle(m);
     // Corpos podem cair e sumir em 12 s: sempre inclina e le os pousados de agora.
@@ -57,7 +57,7 @@ describe('Lauma: Gestao de Crise (torre > 12 graus)', () => {
     m.free();
   });
 
-  it('amortece de verdade: o mesmo giro perde mais velocidade que sem Lauma', () => {
+  it('amortece de verdade: o mesmo giro perde mais velocidade que sem Brisa', () => {
     const spin = (c: CharacterId | null) => {
       const m = solo(c);
       settle(m);
@@ -70,11 +70,11 @@ describe('Lauma: Gestao de Crise (torre > 12 graus)', () => {
       m.free();
       return w;
     };
-    expect(spin('lauma')).toBeLessThan(spin(null) * 0.8);
+    expect(spin('brisa')).toBeLessThan(spin(null) * 0.8);
   });
 
   it('abaixo de 12 graus nao liga (vizinho 11 graus)', () => {
-    const m = solo('lauma');
+    const m = solo('brisa');
     settle(m);
     const b = m.seats[0]!.landed[0]!;
     b.setRotation(tiltZ(11), true);
@@ -84,8 +84,8 @@ describe('Lauma: Gestao de Crise (torre > 12 graus)', () => {
   });
 });
 
-describe('Pablo: Snap to Grid / Fora da Grade', () => {
-  const g = mods('pablo').gridSnap!;
+describe('Ivo: Snap to Grid / Fora da Grade', () => {
+  const g = mods('ivo').gridSnap!;
 
   it('pouso alinhado (no pedestal) ganha +40% de atrito', () => {
     const fric = (c: CharacterId | null) => {
@@ -95,7 +95,7 @@ describe('Pablo: Snap to Grid / Fora da Grade', () => {
       m.free();
       return f;
     };
-    expect(fric('pablo') / fric(null)).toBeCloseTo(1.4, 6);
+    expect(fric('ivo') / fric(null)).toBeCloseTo(1.4, 6);
   });
 
   /** Desloca a 1a peca pousada em x antes da 2a pousar sobre ela. */
@@ -111,7 +111,7 @@ describe('Pablo: Snap to Grid / Fora da Grade', () => {
   };
 
   it('pouso torto (0,2 fora da grade do apoio): sem bonus e tremor de 2 s', () => {
-    const m = misalign('pablo', 0.2);
+    const m = misalign('ivo', 0.2);
     const top = m.seats[0]!.landed[1]!;
     expect(top.collider(0).friction()).toBeCloseTo(PHYSICS.baseFriction, 6);
     // O 1o pulso sai no proprio tick do pouso.
@@ -122,11 +122,11 @@ describe('Pablo: Snap to Grid / Fora da Grade', () => {
   });
 
   it('vizinhos: 0,04 fora conta alinhado; 0,06 fora conta torto', () => {
-    const a = misalign('pablo', 0.04);
+    const a = misalign('ivo', 0.04);
     expect(flag(a, 0, 'pixel-tremor')).toBeUndefined();
     expect(a.seats[0]!.landed[1]!.collider(0).friction()).toBeCloseTo(PHYSICS.baseFriction * 1.4, 6);
     a.free();
-    const b = misalign('pablo', 0.06);
+    const b = misalign('ivo', 0.06);
     expect(flag(b, 0, 'pixel-tremor')).toBeDefined();
     b.free();
   });
@@ -140,11 +140,11 @@ describe('Pablo: Snap to Grid / Fora da Grade', () => {
       m.free();
       return max;
     };
-    expect(vx('pablo')).toBeGreaterThan(vx(null) + g.tremorImpulse / 2);
+    expect(vx('ivo')).toBeGreaterThan(vx(null) + g.tremorImpulse / 2);
   });
 });
 
-describe('Nelcael: Versatilidade', () => {
+describe('Otto: Versatilidade', () => {
   it('abaixo da metade da meta: +20% de massa', () => {
     const mass = (c: CharacterId | null) => {
       const m = solo(c, { mode: 'RACE' });
@@ -153,11 +153,11 @@ describe('Nelcael: Versatilidade', () => {
       m.free();
       return v;
     };
-    expect(mass('nelcael') / mass(null)).toBeCloseTo(1.2, 3);
+    expect(mass('otto') / mass(null)).toBeCloseTo(1.2, 3);
   });
 
   it('com a torre acima da metade da meta: move/gira 20% mais rapido', () => {
-    const m = solo('nelcael', { mode: 'RACE' });
+    const m = solo('otto', { mode: 'RACE' });
     const s = m.seats[0]!;
     const low = m.cooldownTicks(s);
     expect(low).toBe(PHYSICS.inputCooldownTicks);
@@ -170,7 +170,7 @@ describe('Nelcael: Versatilidade', () => {
     m.free();
   });
 
-  it('sem Nelcael a torre alta nao muda a espera', () => {
+  it('sem Otto a torre alta nao muda a espera', () => {
     const m = solo(null, { mode: 'RACE' });
     const s = m.seats[0]!;
     while (m.towerHeight(s) < m.mode.goalHeight / 2) { m.push(0, { t: 'hard' }); m.step(); }
@@ -179,8 +179,8 @@ describe('Nelcael: Versatilidade', () => {
   });
 });
 
-describe('Frederico: Revisao de ADR', () => {
-  const g = mods('frederico').hardDropLock!;
+describe('Hugo: Revisao de ADR', () => {
+  const g = mods('hugo').hardDropLock!;
   /** Hard drop em cada peca ate a N-esima nascer. */
   const reach = (m: Match, n: number) => {
     const s = m.seats[0]!;
@@ -188,7 +188,7 @@ describe('Frederico: Revisao de ADR', () => {
   };
 
   it('a peca hardDropLock.every segura o hard drop nos primeiros segundos de queda', () => {
-    const m = solo('frederico');
+    const m = solo('hugo');
     const s = m.seats[0]!;
     reach(m, g.every);
     const body = s.active!.body;
@@ -208,7 +208,7 @@ describe('Frederico: Revisao de ADR', () => {
 
   it('vizinhos: as pecas antes e depois aceitam hard drop na hora', () => {
     for (const n of [g.every - 1, g.every + 1]) {
-      const m = solo('frederico');
+      const m = solo('hugo');
       reach(m, n);
       m.push(0, { t: 'hard' });
       m.step();
@@ -219,9 +219,9 @@ describe('Frederico: Revisao de ADR', () => {
 });
 
 describe('flags so do sim (desenho no round 3)', () => {
-  it('Samuel: json-terminal sempre ligado (ticksLeft -1 = permanente), so na vaga dele', () => {
+  it('Bento: json-terminal sempre ligado (ticksLeft -1 = permanente), so na vaga dele', () => {
     const m = new Match({
-      seed: 42, seats: [{ character: 'samuel' }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek',
+      seed: 42, seats: [{ character: 'bento' }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter',
     });
     m.run(S);
     expect(flag(m, 0, 'json-terminal')).toEqual({ id: 'json-terminal', ticksLeft: -1 });
@@ -229,10 +229,10 @@ describe('flags so do sim (desenho no round 3)', () => {
     m.free();
   });
 
-  it('Aurelio: marca corpos de todas as torres com giro acima do limiar, por 0,5 s', () => {
-    const g = mods('aurelio').stressVision!;
+  it('Ciro: marca corpos de todas as torres com giro acima do limiar, por 0,5 s', () => {
+    const g = mods('ciro').stressVision!;
     const m = new Match({
-      seed: 42, seats: [{ character: 'aurelio' }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'vek',
+      seed: 42, seats: [{ character: 'ciro' }, { character: null }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter',
     });
     while (m.seats[1]!.landed.length === 0) m.step();
     m.run(S / 2);
@@ -254,7 +254,7 @@ describe('flags so do sim (desenho no round 3)', () => {
     expect(stress()?.ticksLeft).toBe(1);
     m.step();
     expect(stress()).toBeUndefined();
-    // A vaga sem Aurelio nao ve nada.
+    // A vaga sem Ciro nao ve nada.
     expect(m.snapshot().seats[1]!.effects).toEqual([]);
     m.free();
   });
@@ -262,10 +262,10 @@ describe('flags so do sim (desenho no round 3)', () => {
 
 describe('determinismo com o elenco inteiro', () => {
   it('7 vagas, 7 personagens com efeitos novos, mesmos inputs = mesmo estado', () => {
-    const cast: CharacterId[] = ['lauma', 'pablo', 'nelcael', 'frederico', 'samuel', 'aurelio', 'emilson'];
+    const cast: CharacterId[] = ['brisa', 'ivo', 'otto', 'hugo', 'bento', 'ciro', 'tavio'];
     const play = () => {
       const m = new Match({
-        seed: 7, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty: 'FRIDAY_18H', episode: 1, theme: 'vek',
+        seed: 7, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty: 'FRIDAY_18H', episode: 1, theme: 'datacenter',
       });
       for (let i = 0; i < 900; i++) {
         m.seats.forEach((_, k) => {

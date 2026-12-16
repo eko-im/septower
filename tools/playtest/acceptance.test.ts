@@ -23,7 +23,7 @@ describe('aceite da matriz de playtest (sem rede)', () => {
     expect(full.every(({ humans }) => humans[0] !== humans[1])).toBe(true);
     expect(races).toEqual(full.filter((o) => o.mode === 'RACE' && o.devGoalHeight === undefined));
     expect(races.map((o) => [o.theme, o.difficulty, o.seed, o.maxSeconds])).toEqual([
-      ['arcane', 'INTERN', 1004, 33], ['arcane', 'STAFF', 1005, 33], ['vek', 'INTERN', 1006, 33], ['vek', 'STAFF', 1007, 33],
+      ['arcane', 'INTERN', 1004, 33], ['arcane', 'STAFF', 1005, 33], ['datacenter', 'INTERN', 1006, 33], ['datacenter', 'STAFF', 1007, 33],
     ]);
   });
 

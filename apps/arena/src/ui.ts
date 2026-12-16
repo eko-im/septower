@@ -99,7 +99,7 @@ export class Lobby {
       return s;
     };
     this.selects = {
-      theme: opts([['arcane', 'Arcano'], ['vek', 'Vek']]),
+      theme: opts([['arcane', 'Arcano'], ['datacenter', 'Datacenter']]),
       episode: opts([...Object.values(EPISODES).map((e): [string, string] => [String(e.id), `${e.id}. ${e.names.arcane}`]), [SERIES_OPTION, SERIES_LABEL]]),
       mode: opts(Object.keys(MODES).map((m) => [m, m])),
       difficulty: opts(Object.keys(DIFFICULTIES).map((d) => [d, d])),
@@ -222,7 +222,7 @@ export class Hud {
       this.boxes.push(b);
     }
     const now = performance.now();
-    // Mesmas regras do sim para os modificadores da vaga (RACE INTERN: Aurelio sem o extra na chegada).
+    // Mesmas regras do sim para os modificadores da vaga (RACE INTERN: Ciro sem o extra na chegada).
     const rules = room ? { mode: room.config.mode, difficulty: room.config.difficulty } : null;
     this.boxes.forEach((b, i) => {
       const s = snap?.seats[i];
@@ -236,7 +236,7 @@ export class Hud {
       else this.reachedAt.delete(i);
       // Cena congelada: o relogio da contagem para no instante da meta (o screenshot nao depende da lentidao do quadro).
       const since = this.reachedAt.get(i) ?? null;
-      // Aurelio (Suite de Regressao): a espera da vaga soma o extra do elenco, entao a contagem comeca mais alta.
+      // Ciro (Suite de Regressao): a espera da vaga soma o extra do elenco, entao a contagem comeca mais alta.
       const count = finishCountdown(since, this.holdMs !== null && since !== null ? since : now, finishHoldFor(s.character, holdSeconds, rules, n));
       const badges = s.effects.map((e) => effectVisual(effectBase(e.id)).badge).filter((x) => x !== '');
       if (s.magic.shield) badges.push('escudo');

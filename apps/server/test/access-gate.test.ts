@@ -11,7 +11,7 @@ const KEY = 'chave-de-teste-123';
 const dist = mkdtempSync(join(tmpdir(), 'septower-gate-'));
 const site = mkdtempSync(join(tmpdir(), 'septower-site-'));
 mkdirSync(join(site, 'site-assets'));
-writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Emilson Fernando</title>');
+writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Tavio Zeno</title>');
 writeFileSync(join(site, 'index.html'), '<!doctype html><title>septower</title><main>landing pública</main>');
 writeFileSync(join(site, 'site-assets', 'site.css'), 'body{}');
 const opts = (extra: Partial<ServerOptions> = {}): ServerOptions => ({ port: 0, host: '127.0.0.1', publicUrl: 'https://sala.example', staticDirs: { arena: dist, play: dist, site }, matchSeed: 42, ...extra });
@@ -52,7 +52,7 @@ describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
     for (const p of ['/arena/', '/play/', '/play/?room=ABCD', '/arena/index.html', '/nada']) {
       const r = await get(s.port, p);
       expect(r.status, p).toBe(401);
-      expect(r.body).not.toMatch(/Emilson|Fernando/);
+      expect(r.body).not.toMatch(/Tavio|Zeno/);
       // Quem chega sem chave precisa ler que o site responde, nao que caiu.
       expect(r.body, p).toMatch(/está no ar/);
       expect(r.headers['x-robots-tag']).toBe('noindex, nofollow');
@@ -71,7 +71,7 @@ describe('chave de acesso (SEPTOWER_ACCESS_KEY)', () => {
       expect(r.headers['x-frame-options'], p).toBe('DENY');
       expect(r.headers['x-robots-tag'], p).toBe('noindex, nofollow');
     }
-    expect((await get(s.port, '/')).body).not.toMatch(/Emilson|Fernando/);
+    expect((await get(s.port, '/')).body).not.toMatch(/Tavio|Zeno/);
     for (const p of ['/site-assets/../arena/', '/site-assets/%2e%2e/arena/index.html', '/index.html/../arena/']) {
       expect((await get(s.port, p)).status, p).not.toBe(200);
     }

@@ -25,8 +25,8 @@ export const buildCmd = (cmd: Command): ClientMsg => ({ t: 'cmd', cmd });
 export const buildMagic = (side: 'light' | 'dark', target?: number): ClientMsg =>
   buildCmd(side === 'dark' ? { t: 'magic', side, target: target! } : { t: 'magic', side });
 
-/** docs/0002 secao 4: Suleiman so tem a metade dark. */
-const NO_LIGHT: ReadonlySet<CharacterId> = new Set(['suleiman']);
+/** docs/0002 secao 4: Dorval so tem a metade dark. */
+const NO_LIGHT: ReadonlySet<CharacterId> = new Set(['dorval']);
 
 export interface MagicView {
   charge: number;
@@ -97,7 +97,7 @@ export interface StatusView {
   lost: number;
   effects: EffectId[];
   jsonTerminal: boolean;
-  /** Emilson dark: a fila mostrada e falsa; o controle esconde as pecas. */
+  /** Tavio dark: a fila mostrada e falsa; o controle esconde as pecas. */
   fakePreview: boolean;
   lowContrast: boolean;
   finished: boolean;

@@ -91,10 +91,10 @@ describe('bonequinhos', () => {
   });
 
   test('as cores sao pintadas no vertice (o 3D usa a cor do spec)', () => {
-    const a = built.get('samuel')!;
-    const torso = a.meshes.find((m) => m.name === 'samuel:body:matte')!;
+    const a = built.get('bento')!;
+    const torso = a.meshes.find((m) => m.name === 'bento:body:matte')!;
     const col = torso.getVerticesData('color')!;
-    const want = rgb(AVATARS.samuel.top);
+    const want = rgb(AVATARS.bento.top);
     let found = false;
     for (let i = 0; i < col.length; i += 4) if (Math.abs(col[i]! - want[0]) < 1e-3 && Math.abs(col[i + 1]! - want[1]) < 1e-3) found = true;
     expect(found).toBe(true);
@@ -102,14 +102,14 @@ describe('bonequinhos', () => {
 
   test('detalhe baixo (8 lados) monta com menos vertices', () => {
     const s2 = world();
-    const lo = buildAvatar(s2, 'emilson', avatarMaterials(s2), 8);
-    const hi = built.get('emilson')!;
+    const lo = buildAvatar(s2, 'tavio', avatarMaterials(s2), 8);
+    const hi = built.get('tavio')!;
     const n = (a: BuiltAvatar) => a.meshes.reduce((t, m) => t + m.getTotalVertices(), 0);
     expect(n(lo)).toBeLessThan(n(hi) * 0.6);
   });
 });
 
-describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)', () => {
+describe('tracos do elenco ficticio', () => {
   const scene = world();
   const mats = avatarMaterials(scene);
   const lum = (hex: string) => { const [r, g, b] = rgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -119,18 +119,12 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
     return a.meshes.some((m) => m.name.startsWith(`${id}:prop:${p}:`) && m.getTotalVertices() > 0);
   };
 
-  test('pele: todos dentro da faixa de vinil; quem tem traco real tem tom proprio, o resto o tom unico', () => {
+  test('pele: todos com o tom unico de vinil, dentro da faixa; 3D e retrato usam a pele do spec', () => {
     for (const id of ids) {
       const l = lum(AVATARS[id].skin);
       expect(l, id).toBeGreaterThanOrEqual(SKIN_RANGE.min);
       expect(l, id).toBeLessThanOrEqual(SKIN_RANGE.max);
-    }
-    for (const id of ['emilson', 'frederico', 'suleiman'] as const) expect(AVATARS[id].skin, id).not.toBe(TOY_SKIN);
-    expect(lum(AVATARS.suleiman.skin)).toBeLessThan(lum(AVATARS.frederico.skin));
-    for (const id of ids.filter((x) => !['emilson', 'frederico', 'suleiman'].includes(x))) expect(AVATARS[id].skin, id).toBe(TOY_SKIN);
-    // A cabeca 3D e o retrato usam a pele do spec, em todos (o pixel-diff da arena nao ve o rosto: e pequeno
-    // demais para o limite de 0,02%, e Emilson e Suleiman nem estao na fixture).
-    for (const id of ids) {
+      expect(AVATARS[id].skin, id).toBe(TOY_SKIN);
       const head = buildAvatar(scene, id, mats).meshes.find((m) => m.name === `${id}:head:matte`)!;
       const col = head.getVerticesData('color')!;
       const want = rgb(AVATARS[id].skin);
@@ -150,79 +144,62 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
   const hairMesh = (id: (typeof ids)[number]) => buildAvatar(scene, id, mats).meshes.some((m) => m.name === `${id}:head:matte`
     && (m.getVerticesData('color') ?? []).some((_, i, a) => i % 4 === 0 && Math.abs(a[i]! - rgb(AVATARS[id].hair)[0]) < 1e-3 && Math.abs(a[i + 1]! - rgb(AVATARS[id].hair)[1]) < 1e-3));
 
-  test('Emilson: oculos finos, barba curta com fios grisalhos, cabelo escuro curto, camisa clara; olhos a mostra', () => {
-    for (const p of ['thin-glasses', 'short-beard', 'grey-flecks', 'shirt-collar']) both('emilson', p);
-    expect(lum(AVATARS.emilson.top), 'camisa clara').toBeGreaterThan(0.75);
-    expect(AVATARS.emilson.hairStyle).toBe('buzz');
-    expect(lum(AVATARS.emilson.hair), 'cabelo escuro').toBeLessThan(0.2);
-    expect(AVATARS.emilson.props).not.toContain('hoodie');
-    expect(AVATARS.emilson.props).not.toContain('goatee');
-    expect(portraitSvg('emilson')).toContain('fill="#1a1420"');
+  test('Dorval: cabelo grisalho penteado, oculos redondos, barba por fazer, terno', () => {
+    for (const p of ['round-glasses', 'stubble']) both('dorval', p);
+    expect(has('dorval', 'suit')).toBe(true);
+    expect(AVATARS.dorval.hairStyle).toBe('slick');
+    expect(hairMesh('dorval')).toBe(true);
   });
 
-  test('Frederico: entradas, barba curta escura, camiseta laranja, corpo robusto, fone com fio, sem oculos', () => {
-    for (const p of ['short-beard', 'wired-earbuds']) both('frederico', p);
-    expect(AVATARS.frederico.hairStyle).toBe('receding');
-    // Entrada no retrato: pele por cima da touca de cabelo.
-    expect(portraitSvg('frederico').match(new RegExp(`<ellipse[^>]*fill="${AVATARS.frederico.skin}"`, 'g'))).toHaveLength(2);
-    expect(AVATARS.frederico.props.some((p) => p.includes('glasses'))).toBe(false);
-    expect(lum(AVATARS.frederico.beard!), 'barba escura').toBeLessThan(0.2);
-    const [r, g, b] = rgb(AVATARS.frederico.top);
-    expect(r > 0.8 && g > 0.3 && g < 0.6 && b < 0.3, 'laranja').toBe(true);
-    expect(AVATARS.frederico.build.width, 'robusto').toBeGreaterThanOrEqual(1.15);
-    expect(AVATARS.frederico.props).not.toContain('plaid-shirt');
+  test('Tavio: topete castanho, moletom, barba por fazer e 3 drones', () => {
+    for (const p of ['hoodie', 'stubble']) both('tavio', p);
+    for (const p of ['drone-scout', 'drone-builder', 'drone-critic']) expect(has('tavio', p), p).toBe(true);
+    expect(AVATARS.tavio.hairStyle).toBe('swoop');
   });
 
-  test('Suleiman: careca, oculos pretos grossos, cavanhaque grisalho, PC bege antigo do lado (era Cobol)', () => {
-    for (const p of ['thick-glasses', 'goatee', 'retro-pc']) both('suleiman', p);
-    expect(AVATARS.suleiman.hairStyle).toBe('bald');
-    hairIn('suleiman', 'bald');
-    expect(hairMesh('suleiman'), 'careca sem malha de cabelo').toBe(false);
-    expect(lum(AVATARS.suleiman.beard!), 'cavanhaque branco/grisalho').toBeGreaterThan(0.75);
-    expect(portraitSvg('suleiman')).toContain(`<g data-prop="goatee" fill="${AVATARS.suleiman.beard}"`);
+  test('Hugo: raspado claro, oculos finos, camiseta azul, corpo robusto', () => {
+    both('hugo', 'thin-glasses');
+    expect(AVATARS.hugo.hairStyle).toBe('buzz');
+    const [r, g, b] = rgb(AVATARS.hugo.top);
+    expect(b > r && b > g, 'azul').toBe(true);
+    expect(AVATARS.hugo.build.width, 'robusto').toBeGreaterThanOrEqual(1.15);
   });
 
-  test('Fernando: cabelo cacheado volumoso, oculos, barba cheia preta, camiseta preta', () => {
-    for (const p of ['rgb-glasses', 'full-beard']) both('fernando', p);
-    expect(AVATARS.fernando.hairStyle).toBe('afro');
-    hairIn('fernando', 'afro');
-    expect(hairMesh('fernando')).toBe(true);
-    expect(lum(AVATARS.fernando.beard!), 'barba preta').toBeLessThan(0.1);
-    expect(lum(AVATARS.fernando.top), 'camiseta preta').toBeLessThan(0.1);
+  test('Zeno: cachos ruivos, cavanhaque, camiseta mostarda, oculos RGB', () => {
+    for (const p of ['rgb-glasses', 'goatee']) both('zeno', p);
+    expect(AVATARS.zeno.hairStyle).toBe('curly');
+    expect(portraitSvg('zeno')).toContain(`<g data-prop="goatee" fill="${AVATARS.zeno.beard}"`);
+    expect(lum(AVATARS.zeno.top), 'camiseta clara').toBeGreaterThan(0.4);
   });
 
-  test('Samuel: dreads longos, oculos, barba, baixo e muito musculoso', () => {
-    for (const p of ['round-glasses', 'full-beard', 'muscles']) both('samuel', p);
-    expect(AVATARS.samuel.hairStyle).toBe('dreads');
-    hairIn('samuel', 'dreads');
-    expect(AVATARS.samuel.build.height, 'baixo').toBeLessThan(0.9);
-    expect(AVATARS.samuel.build.width, 'largo').toBeGreaterThanOrEqual(1.4);
+  test('Bento: careca, barba curta ruiva, muito musculoso', () => {
+    for (const p of ['short-beard', 'muscles']) both('bento', p);
+    expect(has('bento', 'db-shield')).toBe(true);
+    hairIn('bento', 'bald');
+    expect(hairMesh('bento'), 'careca sem malha de cabelo').toBe(false);
+    expect(AVATARS.bento.build.width, 'largo').toBeGreaterThanOrEqual(1.4);
     // Musculoso: bracos mais grossos que os de quem nao e.
-    const arm = (id: 'samuel' | 'lauma') => {
+    const arm = (id: 'bento' | 'brisa') => {
       const m = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:armR:matte`)!;
       m.refreshBoundingInfo();
       return m.getBoundingInfo().boundingBox.extendSize.x;
     };
-    expect(arm('samuel')).toBeGreaterThan(arm('lauma') * 1.4);
+    expect(arm('bento')).toBeGreaterThan(arm('brisa') * 1.4);
   });
 
-  test('Pablo: cachos castanho-claros, bigode, brinco pequeno', () => {
-    for (const p of ['mustache', 'earring']) both('pablo', p);
-    expect(AVATARS.pablo.hairStyle).toBe('curly');
-    const l = lum(AVATARS.pablo.hair);
-    expect(l > 0.3 && l < 0.6, 'castanho claro').toBe(true);
+  test('Ivo: espetado preto, barba por fazer, todo de preto', () => {
+    both('ivo', 'stubble');
+    expect(AVATARS.ivo.hairStyle).toBe('spiky');
+    expect(lum(AVATARS.ivo.hair), 'cabelo preto').toBeLessThan(0.1);
+    expect(lum(AVATARS.ivo.top), 'preto').toBeLessThan(0.1);
   });
 
-  test('Lauma: cachos escuros nos ombros, óculos finos, malha em V e mãos na cintura', () => {
-    both('lauma', 'thin-glasses');
-    expect(AVATARS.lauma.hairStyle).toBe('curly-bob');
-    hairIn('lauma', 'curly-bob');
-    expect(portraitSvg('lauma').match(/data-hair="curly-bob"/g), 'cachos no alto e dos lados').toHaveLength(14);
-    expect(lum(AVATARS.lauma.hair), 'cabelo escuro').toBeLessThan(0.2);
-    const figure = buildAvatar(scene, 'lauma', mats);
+  test('Brisa: coque ruivo, malha em V e mãos na cintura', () => {
+    expect(AVATARS.brisa.hairStyle).toBe('bun');
+    const figure = buildAvatar(scene, 'brisa', mats);
     try {
       const band = figure.props.get('chevron-knit')?.[0];
-      assert.isDefined(band, 'Lauma: a malha 3D precisa conter as faixas em V');
+      assert.isDefined(band, 'Brisa: a malha 3D precisa conter as faixas em V');
       const xyz = band.getVerticesData('position')!, colors = band.getVerticesData('color')!;
       for (const stripe of Object.values(KNIT_STRIPES)) {
         const [r, g, b] = rgb(stripe), middle: number[] = [], sides: number[] = [];
@@ -236,62 +213,41 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
         expect(middle.length).toBeGreaterThan(0);
         expect(sides.length).toBeGreaterThan(0);
         expect(Math.min(...sides) - Math.min(...middle)).toBeGreaterThan(0.1);
-        expect(portraitSvg('lauma')).toContain(`fill="${stripe}"`);
+        expect(portraitSvg('brisa')).toContain(`fill="${stripe}"`);
       }
     } finally { figure.root.dispose(false, false); }
-    // Cachos descem ate o queixo no 3D: vertices ao lado do rosto (|x| > 0,6) abaixo da boca; cachos curtos nao tem.
-    const side = (id: 'lauma' | 'nelcael') => {
-      const pos = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:head:matte`)!.getVerticesData('position')!;
-      let n = 0;
-      for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.6 && pos[i + 1]! < -0.3) n++;
-      return n;
-    };
-    expect(side('lauma')).toBeGreaterThan(20);
-    expect(side('nelcael')).toBe(0);
-    expect(AVATARS.lauma.idle).toBe('hands-on-hips');
+    expect(AVATARS.brisa.idle).toBe('hands-on-hips');
     const s2 = world();
     const crew = new AvatarCrew(s2);
-    crew.setCharacters(['lauma', 'nelcael']);
+    crew.setCharacters(['brisa', 'otto']);
     crew.update([{ x: 0, z: 0, yaw: 0 }, { x: 14, z: 0, yaw: 0 }], 0, true);
     const arm = (id: string) => s2.getTransformNodeByName(`${id}:armR`)!.rotation.z;
-    expect(arm('lauma') - arm('nelcael')).toBeGreaterThan(HIPS - 0.15); // a respiracao muda um pouco por vaga
+    expect(arm('brisa') - arm('otto')).toBeGreaterThan(HIPS - 0.15); // a respiracao muda um pouco por vaga
     crew.setWinner(0);
     crew.update([{ x: 0, z: 0, yaw: 0 }, { x: 14, z: 0, yaw: 0 }], 10, true);
-    expect(arm('lauma')).toBeGreaterThan(2);
+    expect(arm('brisa')).toBeGreaterThan(2);
   });
 
-  test('Rafael: bone escuro, barba escura com fios grisalhos, camiseta oliva, pingente fino, laco de vaqueiro', () => {
-    for (const p of ['cap', 'short-beard', 'grey-flecks', 'pendant', 'lasso']) both('rafael', p);
-    expect(lum(AVATARS.rafael.beard!), 'barba escura').toBeLessThan(0.2);
-    const [r, g, b] = rgb(AVATARS.rafael.top);
-    expect(g > r && r > b && g < 0.6, 'oliva').toBe(true);
-    // O bone fica no alto da cabeca e a aba sai para a frente do rosto.
-    const cap = buildAvatar(scene, 'rafael', mats).props.get('cap')![0]!;
-    cap.refreshBoundingInfo();
-    const bb = cap.getBoundingInfo().boundingBox;
-    expect(bb.maximum.y, 'copa acima da cabeca').toBeGreaterThan(RIG.headR);
-    expect(bb.maximum.z, 'aba na frente').toBeGreaterThan(RIG.headR + 0.2);
+  test('Jonas: cachos escuros, bigode, camiseta telha, rolo de cabo de rede', () => {
+    for (const p of ['mustache', 'cable-reel']) both('jonas', p);
+    expect(AVATARS.jonas.hairStyle).toBe('curly');
+    const [r, g, b] = rgb(AVATARS.jonas.top);
+    expect(r > g && g > b, 'telha').toBe(true);
   });
 
-  test('Rose: cachos loiros longos, oculos escuros, batom vermelho, colares e aneis dourados', () => {
-    for (const p of ['sunglasses', 'red-lipstick', 'gold-necklaces', 'gold-rings']) both('rose', p);
-    expect(AVATARS.rose.hairStyle).toBe('long-curls');
-    hairIn('rose', 'long-curls');
-    expect(lum(AVATARS.rose.hair), 'cabelo loiro').toBeGreaterThan(0.6);
-    expect(portraitSvg('rose'), 'batom vermelho').toMatch(/data-prop="red-lipstick"><path[^>]*stroke="#d0182a"/);
-    // Cachos longos descem abaixo do ombro no 3D (y < -0,8 ao lado do rosto); os cachos da Lauma param antes.
-    const low = (id: 'rose' | 'lauma') => {
+  test('Yara: cachos longos escuros, oculos finos, colares e aneis dourados', () => {
+    for (const p of ['thin-glasses', 'gold-necklaces', 'gold-rings']) both('yara', p);
+    hairIn('yara', 'long-curls');
+    expect(lum(AVATARS.yara.hair), 'cabelo escuro').toBeLessThan(0.2);
+    // Cachos longos descem abaixo do ombro no 3D (y < -0,8 ao lado do rosto); o coque da Brisa nao.
+    const low = (id: 'yara' | 'brisa') => {
       const pos = buildAvatar(scene, id, mats).meshes.find((x) => x.name === `${id}:head:matte`)!.getVerticesData('position')!;
       let n = 0;
       for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.4 && pos[i + 1]! < -0.8) n++;
       return n;
     };
-    expect(low('rose')).toBeGreaterThan(20);
-    expect(low('lauma')).toBe(0);
-    // Lentes escuras cobrem os olhos (os olhos ficam atras da lente).
-    const sun = buildAvatar(scene, 'rose', mats).props.get('sunglasses')![0]!;
-    const col = sun.getVerticesData('color')!;
-    expect(Math.max(col[0]!, col[1]!, col[2]!), 'lente escura').toBeLessThan(0.1);
+    expect(low('yara')).toBeGreaterThan(20);
+    expect(low('brisa')).toBe(0);
   });
 
   test('so o elenco tem boneco: ninguem fora dos 12', () => {
@@ -299,19 +255,9 @@ describe('tracos reais (Suleiman, Emilson, Frederico, Fernando, Samuel, Pablo)',
     expect(ids).toHaveLength(12);
   });
 
-  test('Suleiman: o PC existe em 3D e não encobre a xícara nem o pires no retrato', () => {
-    expect(has('suleiman', 'retro-pc')).toBe(true);
-    const svg = portraitSvg('suleiman');
-    const drawing = (prop: string) => svg.match(new RegExp(`<g data-prop="${prop}">(.*?)</g>`, 's'))?.[1] ?? '';
-    const pc = [...drawing('retro-pc').matchAll(/<rect x="([\d.]+)"[^>]*?width="([\d.]+)"/g)];
-    const cup = drawing('espresso');
-    const body = cup.match(/<rect x="([\d.]+)"/);
-    const saucer = cup.match(/<ellipse cx="([\d.]+)"[^>]*?rx="([\d.]+)"/);
-    expect(pc).toHaveLength(3); // gabinete, tela e teclado
-    expect(body).not.toBeNull();
-    expect(saucer).not.toBeNull();
-    const rightEdge = Math.max(...pc.map(([, x, w]) => Number(x) + Number(w)));
-    expect(rightEdge).toBeLessThan(Math.min(Number(body![1]), Number(saucer![1]) - Number(saucer![2])));
+  test('sem marca de tecnologia: escudo, selo e prancheta sao genericos', () => {
+    expect(portraitSvg('bento')).not.toMatch(/>PG</);
+    for (const id of ids) expect(AVATARS[id].look, id).not.toMatch(/postgres|angular|aws/i);
   });
 });
 
@@ -339,10 +285,10 @@ describe('tropa na arena', () => {
   test('1 boneco por vaga com personagem, ao lado do pedestal; vitoria comemora; magia assusta', () => {
     const scene = world();
     const crew = new AvatarCrew(scene);
-    crew.setCharacters(['suleiman', 'lauma', null, 'samuel', 'pablo', 'aurelio', 'emilson']);
+    crew.setCharacters(['dorval', 'brisa', null, 'bento', 'ivo', 'ciro', 'tavio']);
     expect(crew.count).toBe(6);
     crew.update(places, 0, false);
-    const root = scene.getTransformNodeByName('avatar:samuel')!;
+    const root = scene.getTransformNodeByName('avatar:bento')!;
     expect(root.position.x).toBeCloseTo(places[3]!.x + 3.7);
     expect(root.position.y).toBe(-1);
     crew.setWinner(3);
@@ -353,35 +299,35 @@ describe('tropa na arena', () => {
     for (let ms = 150; ms <= 1050; ms += 100) crew.update(places, ms, false);
     expect(crew.moods()[1]).toBe('idle');
     const before = scene.meshes.length;
-    crew.setCharacters(['suleiman', 'fernando', null, 'samuel', 'pablo', 'aurelio', 'emilson']);
-    expect(scene.getTransformNodeByName('avatar:lauma')).toBeNull();
-    expect(scene.getTransformNodeByName('avatar:fernando')).not.toBeNull();
+    crew.setCharacters(['dorval', 'zeno', null, 'bento', 'ivo', 'ciro', 'tavio']);
+    expect(scene.getTransformNodeByName('avatar:brisa')).toBeNull();
+    expect(scene.getTransformNodeByName('avatar:zeno')).not.toBeNull();
     expect(scene.meshes.length).toBeGreaterThan(before * 0.8);
     // Menos vagas: boneco a mais some.
-    crew.setCharacters(['suleiman']);
+    crew.setCharacters(['dorval']);
     expect(crew.count).toBe(1);
-    expect(scene.meshes.filter((m) => m.name.startsWith('samuel:'))).toHaveLength(0);
+    expect(scene.meshes.filter((m) => m.name.startsWith('bento:'))).toHaveLength(0);
   });
 
   test('cena congelada: pose fixa (mesmo quadro em 2 instantes) e susto no pico', () => {
     const scene = world();
     const crew = new AvatarCrew(scene);
-    crew.setCharacters(['rogerio', 'nelcael']);
+    crew.setCharacters(['dimas', 'otto']);
     crew.flinch(0);
     crew.update(places, 0, true);
-    const body = scene.getTransformNodeByName('rogerio:body')!;
+    const body = scene.getTransformNodeByName('dimas:body')!;
     const lean = body.rotation.x;
     crew.update(places, 5000, true);
     expect(body.rotation.x).toBe(lean);
     expect(lean).toBeLessThan(-0.3);
-    const m = scene.meshes.find((x) => x.name === 'rogerio:body:matte') as Mesh;
+    const m = scene.meshes.find((x) => x.name === 'dimas:body:matte') as Mesh;
     expect(m.renderOverlay).toBe(true);
   });
 
   test('qualidade baixa refaz a tropa com menos vertices', () => {
     const scene = world();
     const crew = new AvatarCrew(scene);
-    crew.setCharacters(['frederico', 'fernando']);
+    crew.setCharacters(['hugo', 'zeno']);
     const n = () => scene.meshes.reduce((t, m) => t + m.getTotalVertices(), 0);
     const hi = n();
     crew.setQuality('low');
@@ -408,7 +354,7 @@ describe('retrato do celular', () => {
       expect(portraitUrl(id).startsWith('data:image/svg+xml')).toBe(true);
     }
     expect(seen.size).toBe(ids.length);
-    expect(portraitSvg('aurelio')).toContain('REOPENED');
-    expect(portraitSvg('samuel')).toContain('>PG<');
+    expect(portraitSvg('ciro')).toContain('REOPENED');
+    expect(portraitSvg('bento')).toContain('>DB<');
   });
 });

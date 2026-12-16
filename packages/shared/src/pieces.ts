@@ -12,9 +12,9 @@ export const PIECE_CELLS: Readonly<Record<PieceKind, readonly Cell[]>> = {
   Z: [[-1, 1, 0], [0, 1, 0], [0, 0, 0], [1, 0, 0]],
   L: [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [1, 1, 0]],
   J: [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [-1, 1, 0]],
-  /** "Aproveita que ja ta mexendo ai": dois tetraminos soldados (deficiencia do Nelcael). */
+  /** "Aproveita que ja ta mexendo ai": dois tetraminos soldados (deficiencia do Otto). */
   MEGA6: [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [2, 0, 0], [-1, 1, 0], [2, 1, 0]],
-  /** "NFR" (Frederico, supremo dark): cubo 2x2x2. */
+  /** "NFR" (Hugo, supremo dark): cubo 2x2x2. */
   NFR8: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]],
 };
 

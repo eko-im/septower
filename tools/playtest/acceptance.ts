@@ -4,7 +4,7 @@ import type { PlaytestOptions, PlaytestResult, SeatReport } from './playtest.js'
 export const STAFF_TICK_BUDGET_MS = 1000 / 120;
 
 export function makePlan(raceSeconds: number, raceOnly: boolean): PlaytestOptions[] {
-  const themes = ['arcane', 'vek'] as const;
+  const themes = ['arcane', 'datacenter'] as const;
   const difficulties = ['INTERN', 'STAFF'] as const;
   const plan: PlaytestOptions[] = [];
   const add = (mode: ModeId, difficulty: DifficultyId, theme: ThemeId, devGoalHeight?: number) => {

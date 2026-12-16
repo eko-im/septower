@@ -4,9 +4,9 @@ import type { ThemeId } from './shared.js';
 
 /** Cor de cada personagem (HUD, raio da magia). Record sem fallback: personagem novo quebra o tsc. */
 export const CHARACTER_COLOR: Readonly<Record<CharacterId, string>> = {
-  suleiman: '#f5b82e', lauma: '#3fb6ff', emilson: '#7cf29a', frederico: '#ff7a45', pablo: '#c58bff',
-  fernando: '#ff4f8b', samuel: '#9aa7b8', nelcael: '#4fe0d2', rogerio: '#e8e14a', aurelio: '#ff3b3b',
-  rafael: '#c8873a', rose: '#f7a8d0',
+  dorval: '#f5b82e', brisa: '#3fb6ff', tavio: '#7cf29a', hugo: '#ff7a45', ivo: '#c58bff',
+  zeno: '#ff4f8b', bento: '#9aa7b8', otto: '#4fe0d2', dimas: '#e8e14a', ciro: '#ff3b3b',
+  jonas: '#c8873a', yara: '#f7a8d0',
 };
 
 export interface ThemeLook {
@@ -44,7 +44,7 @@ export const THEMES: Readonly<Record<ThemeId, ThemeLook>> = {
     ],
     groupNames: ['pedra', 'madeira', 'cristal'],
   },
-  vek: {
+  datacenter: {
     skyTop: [0.02, 0.03, 0.1], skyHorizon: [0.2, 0.35, 0.7], ground: [0.06, 0.07, 0.09],
     pedestal: [0.2, 0.22, 0.26], goal: [0.2, 1.8, 1.6], sun: [0.75, 0.85, 1.0],
     groups: [

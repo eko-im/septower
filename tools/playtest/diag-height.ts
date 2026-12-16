@@ -2,9 +2,9 @@
 import { Match, Rng, initPhysics, type CharacterId } from '@septower/shared';
 import { botTurn, type Bot } from '../../apps/server/src/room.js';
 await initPhysics();
-const CAST: CharacterId[] = ['aurelio', 'pablo', 'nelcael', 'lauma', 'fernando', 'emilson', 'frederico'];
+const CAST: CharacterId[] = ['ciro', 'ivo', 'otto', 'brisa', 'zeno', 'tavio', 'hugo'];
 const magic = process.argv[2] !== 'nomagic';
-const m = new Match({ seed: 11, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 2, theme: 'vek' });
+const m = new Match({ seed: 11, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 2, theme: 'datacenter' });
 (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
 const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(500 + i) }));
 const maxH = CAST.map(() => 0); const firstBig: (string | null)[] = CAST.map(() => null);

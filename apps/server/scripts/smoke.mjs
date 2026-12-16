@@ -35,6 +35,6 @@ arena.on('message', (d) => {
 });
 phone.on('message', (d) => {
   const m = JSON.parse(d.toString());
-  if (m.t === 'seat') { send(phone, { t: 'pick', character: 'suleiman' }); send(phone, { t: 'ready', on: true }); }
+  if (m.t === 'seat') { send(phone, { t: 'pick', character: 'dorval' }); send(phone, { t: 'ready', on: true }); }
 });
 send(arena, { t: 'create' });

@@ -95,7 +95,7 @@ function applyRoom(next: RoomState): void {
     : null;
   room = next;
   const c = next.config;
-  // Textos de evento seguem as regras da sala (ex.: na SURVIVAL Sexta 6 vagas o laço do Rafael não puxa).
+  // Textos de evento seguem as regras da sala (ex.: na SURVIVAL Sexta 6 vagas o cabo do Jonas não puxa).
   arena.cues.setRules(c.mode, c.difficulty);
   if (arena.theme !== c.theme) arena.setTheme(c.theme);
   const goal = matchRules(c.mode, c.difficulty).goalHeight;
@@ -163,7 +163,7 @@ function connect(): void {
 }
 
 function runDemo(which: string): void {
-  // ?cast=b: segunda escalacao (Suleiman, Emilson e Rogerio sentados), para o screenshot desenhar os 10.
+  // ?cast=b: segunda escalacao (Dorval, Tavio e Dimas sentados), para o screenshot desenhar os 10.
   const fx = q.get('cast') === 'b' ? recast(FIXTURE, CAST_B) : FIXTURE;
   const freeze = q.get('freeze') === '1';
   if (freeze) stageStill = true;
@@ -172,7 +172,7 @@ function runDemo(which: string): void {
   if (which === 'lobby') { applyRoom(demoRoom('lobby', fx)); return; }
   const sample = which === 'copiloto' ? copilotoSample(q.get('hint') !== '0') : fx;
   applyRoom(demoRoom('playing', sample));
-  if (q.get('theme') === 'vek') arena.setTheme('vek');
+  if (q.get('theme') === 'datacenter') arena.setTheme('datacenter');
   if (which === 'copiloto') {
     arena.addShapes(shapesOf(sample));
     arena.push(sample, performance.now());

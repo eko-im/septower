@@ -154,7 +154,7 @@ export function parseRoomConfig(raw: unknown): RoomConfig | null {
   if (typeof mode !== 'string' || !has(MODES, mode)) return null;
   if (typeof difficulty !== 'string' || !has(DIFFICULTIES, difficulty)) return null;
   if (typeof episode !== 'number' || !has(EPISODES, String(episode))) return null;
-  if (theme !== 'arcane' && theme !== 'vek') return null;
+  if (theme !== 'arcane' && theme !== 'datacenter') return null;
   if (!Number.isInteger(bots) || (bots as number) < 0 || (bots as number) > MAX_SEATS) return null;
   if (series !== undefined && typeof series !== 'boolean') return null;
   const config: RoomConfig = { mode: mode as ModeId, difficulty: difficulty as DifficultyId, episode: episode as EpisodeId, theme, bots: bots as number };

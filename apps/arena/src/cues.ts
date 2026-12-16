@@ -26,9 +26,9 @@ export function seatModifiers(character: CharacterId | null, rules: CueRules | n
  * nada aconteceu, em vez do efeito do elenco. `mods` = do lancador.
  */
 export function spellText(who: CharacterId, side: 'light' | 'dark', mods: Mods, rules: CueRules | null): string | null {
-  if (side === 'dark') return who === 'rafael' && !mods.rivalLasso ? 'Laço: peça do rival não se mexe' : SPELL_CUE[who].dark;
-  if (who === 'rose' && !mods.selfShield) return 'Planta Aprovada: sem escudo nesta partida';
-  if (who === 'emilson' && rules) {
+  if (side === 'dark') return who === 'jonas' && !mods.rivalPull ? 'Cabo: peça do rival não se mexe' : SPELL_CUE[who].dark;
+  if (who === 'yara' && !mods.selfShield) return 'Planta Aprovada: sem escudo nesta partida';
+  if (who === 'tavio' && rules) {
     const d = DIFFICULTIES[rules.difficulty];
     const fix = rules.mode === 'PUZZLE' ? d.puzzleSwarmFix : rules.mode === 'SURVIVAL' ? d.survivalSwarmFix : undefined;
     if (fix === false) return 'Swarm: nenhum bloco endireitado';
@@ -44,18 +44,18 @@ export const secs = (s: number): string => `${String(s).replace('.', ',')}\u00a0
  * liga flag, ou nao existe. Light aparece em quem lancou; dark em quem levou (so `hit`, nao `blocked`).
  */
 export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dark: string | null }>> = {
-  suleiman: { light: null, dark: 'Pivot: vem MEGA6' },
-  lauma: { light: `Daily: ${SUPREME.lauma.weldCount} blocos soldados`, dark: null },
-  emilson: { light: 'Swarm: bloco endireitado', dark: null },
-  frederico: { light: 'Repriorizou: vem viga I', dark: 'NFR: vem 2x2x2' },
-  pablo: { light: `Auto-Layout: ${SUPREME.pablo.realignCount} realinhados`, dark: null },
-  fernando: { light: null, dark: 'z-index: topo empurrado' },
-  samuel: { light: `ROLLBACK: -${secs(SUPREME.samuel.rollbackSeconds)}`, dark: 'GC: congelado' },
-  nelcael: { light: null, dark: null },
-  rogerio: { light: null, dark: null },
-  aurelio: { light: null, dark: null },
-  rafael: { light: `Rodeio: torre domada ${secs(SUPREME.rafael.rodeoSeconds)}`, dark: 'Laço: peça puxada pro meio' },
-  rose: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.rose.darkPiece}` },
+  dorval: { light: null, dark: 'Pivot: vem MEGA6' },
+  brisa: { light: `Daily: ${SUPREME.brisa.weldCount} blocos soldados`, dark: null },
+  tavio: { light: 'Swarm: bloco endireitado', dark: null },
+  hugo: { light: 'Repriorizou: vem viga I', dark: 'NFR: vem 2x2x2' },
+  ivo: { light: `Auto-Layout: ${SUPREME.ivo.realignCount} realinhados`, dark: null },
+  zeno: { light: null, dark: 'z-index: topo empurrado' },
+  bento: { light: `ROLLBACK: -${secs(SUPREME.bento.rollbackSeconds)}`, dark: 'GC: congelado' },
+  otto: { light: null, dark: null },
+  dimas: { light: null, dark: null },
+  ciro: { light: null, dark: null },
+  jonas: { light: `Organização: torre arrumada ${secs(SUPREME.jonas.organizeSeconds)}`, dark: 'Cabo: peça puxada pro meio' },
+  yara: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.yara.darkPiece}` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
@@ -68,22 +68,22 @@ export const FLASH_MS = 600;
 interface SeatTrack {
   seen: Set<number>;
   activeId: number | null;
-  /** Rogerio: pecas que ainda vao nascer com queda mais rapida. */
+  /** Dimas: pecas que ainda vao nascer com queda mais rapida. */
   penaltyLeft: number;
   penalizedId: number | null;
   penaltyMul: number;
-  /** Nelcael: peca ativa e a acoplada de 6 cubos. */
+  /** Otto: peca ativa e a acoplada de 6 cubos. */
   coupledId: number | null;
   /** Supremo que troca a proxima peca (sim.ts forcedNext vence megaPieceEvery): essa peca nao e a acoplada. */
   forced: boolean;
-  /** Pousos vistos (eventos `land`): laco e help desk do Rafael contam por aqui, como sim.ts `lands`. */
+  /** Pousos vistos (eventos `land`): abracadeira e alerta de manutencao do Jonas contam por aqui, como sim.ts `lands`. */
   lands: number;
-  /** Ultima pose da peca ativa (y, tick): velocidade de queda para o hard drop da Rose. */
+  /** Ultima pose da peca ativa (y, tick): velocidade de queda para o hard drop da Yara. */
   fall: { id: number; y: number; tick: number } | null;
   texts: { text: string; until: number }[];
 }
 
-/** Ultimo corpo que nao e a ponte do Nelcael: a peca ativa (sim.ts bodiesOf: pousados + ativo + ponte). */
+/** Ultimo corpo que nao e a ponte do Otto: a peca ativa (sim.ts bodiesOf: pousados + ativo + ponte). */
 function activeOf(seat: SeatSnapshot, bridges: ReadonlySet<number>): BodySnapshot | null {
   for (let i = seat.bodies.length - 1; i >= 0; i--) if (!bridges.has(seat.bodies[i]!.id)) return seat.bodies[i]!;
   return null;
@@ -91,7 +91,7 @@ function activeOf(seat: SeatSnapshot, bridges: ReadonlySet<number>): BodySnapsho
 
 export class CueTracker {
   private readonly seats: SeatTrack[] = [];
-  /** Corpos soldados pela Lauma (light). Saem quando o corpo some do snapshot. */
+  /** Corpos soldados pela Brisa (light). Saem quando o corpo some do snapshot. */
   readonly welded = new Set<number>();
   /** Corpo -> fim do brilho de teleporte (ROLLBACK, realinhar, endireitar, CLS). */
   readonly flashUntil = new Map<number, number>();
@@ -124,7 +124,7 @@ export class CueTracker {
 
   push(snap: MatchSnapshot, now: number): void {
     const flashFor = this.holdMs ?? FLASH_MS;
-    // Ponte do Nelcael: o efeito `bridge` vive enquanto o corpo vive, e sim.ts bodiesOf poe a ponte por ultimo.
+    // Ponte do Otto: o efeito `bridge` vive enquanto o corpo vive, e sim.ts bodiesOf poe a ponte por ultimo.
     // Assim a arena que entra no meio (snapshot sem o evento cast) tambem acha a ponte.
     for (const seat of snap.seats) {
       const last = seat.bodies[seat.bodies.length - 1];
@@ -136,18 +136,18 @@ export class CueTracker {
       if (e.type === 'cast' && e.side === 'light' && who) {
         const text = spellText(who, 'light', mods(e.from), this.rules);
         if (text) this.say(e.from, text, now);
-        if (who === 'frederico') this.track(e.from).forced = true;
+        if (who === 'hugo') this.track(e.from).forced = true;
         const seat = snap.seats[e.from];
-        if (who === 'lauma' && seat) {
+        if (who === 'brisa' && seat) {
           // Solda os ultimos pousados (sem a peca ativa), na ordem do sim (landed.slice(-weldCount)).
           // Pecas que pousaram depois do cast, ainda antes deste snapshot, nao estavam na solda: tirar do fim.
           const landed = seat.bodies.filter((b) => !this.bridges.has(b.id));
           landed.pop();
           const after = snap.events.slice(k + 1).filter((x) => x.type === 'land' && x.from === e.from).length;
           landed.length = Math.max(0, landed.length - after);
-          for (const b of landed.slice(-SUPREME.lauma.weldCount)) this.welded.add(b.id);
+          for (const b of landed.slice(-SUPREME.brisa.weldCount)) this.welded.add(b.id);
         }
-        if (who === 'nelcael' && seat) {
+        if (who === 'otto' && seat) {
           // A ponte nasce neste snapshot: e o ultimo corpo e ainda nao foi visto.
           const last = seat.bodies[seat.bodies.length - 1];
           if (last && !this.track(e.from).seen.has(last.id)) this.bridges.add(last.id);
@@ -155,10 +155,10 @@ export class CueTracker {
       } else if (e.type === 'hit' && e.to !== undefined && who) {
         const text = spellText(who, 'dark', mods(e.from), this.rules);
         if (text) this.say(e.to, text, now);
-        if (who === 'suleiman' || who === 'frederico') this.track(e.to).forced = true;
+        if (who === 'dorval' || who === 'hugo') this.track(e.to).forced = true;
         const target = snap.seats[e.to];
-        // Fernando: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).
-        if (target?.character === 'fernando' && mods(e.to).layoutShift > 0) {
+        // Zeno: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).
+        if (target?.character === 'zeno' && mods(e.to).layoutShift > 0) {
           const a = activeOf(target, this.bridges);
           if (a?.snap) this.say(e.to, 'Layout Shift: peça pulou', now);
         }
@@ -169,13 +169,13 @@ export class CueTracker {
         // intervalo de 33 ms, a marca cai na peca seguinte. Mandar `penalized` no snapshot se isso pesar.
         if (n > 0) { const t = this.track(e.from); t.penaltyLeft = n; t.penaltyMul = m.lostBlockPenaltyFallMul; }
       } else if (e.type === 'land') {
-        // shortcut: arena que entra no meio da partida conta do zero e erra a vez do laco; mandar `lands` no
+        // shortcut: arena que entra no meio da partida conta do zero e erra a vez da abracadeira; mandar `lands` no
         // snapshot se isso pesar.
         const m = mods(e.from);
         const t = this.track(e.from);
         t.lands++;
-        if (m.lasso && t.lands % m.lasso.every === 0) this.say(e.from, `Laço: bloco firme ${secs(m.lasso.seconds)}`, now);
-        if (m.helpDesk && t.lands % m.helpDesk.every === 0) this.say(e.from, 'Help desk: telefone tocando', now);
+        if (m.cableTie && t.lands % m.cableTie.every === 0) this.say(e.from, `Abraçadeira: bloco firme ${secs(m.cableTie.seconds)}`, now);
+        if (m.maintAlert && t.lands % m.maintAlert.every === 0) this.say(e.from, 'Manutenção: alerta disparado', now);
         if (m.landFrictionMul !== 1) this.say(e.from, `Cálculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
       }
     }
@@ -194,7 +194,7 @@ export class CueTracker {
         const every = mods(seat.index).megaPieceEvery;
         t.coupledId = !forced && every > 0 && a.kind === 'MEGA6' ? a.id : null;
       } else if (!a || a.id !== t.activeId) t.activeId = a?.id ?? null;
-      // Rose: hard drop mais lento. Queda acima de HARD_FALL m/s so pode ser hard drop (base 2, soft 6).
+      // Yara: hard drop mais lento. Queda acima de HARD_FALL m/s so pode ser hard drop (base 2, soft 6).
       const mul = mods(seat.index).hardDropMul;
       if (a && mul !== 1) {
         const f = t.fall;
@@ -243,8 +243,8 @@ export class CueTracker {
 }
 
 /**
- * Segundos de espera na chegada para a vaga (Aurelio: Suite de Regressao soma ao modo). Le os mesmos modificadores do sim
- * (seatModifiers): na RACE INTERN o raceCharacterMods tira o extra do Aurelio, e a contagem tem que fechar junto com o sim.
+ * Segundos de espera na chegada para a vaga (Ciro: Suite de Regressao soma ao modo). Le os mesmos modificadores do sim
+ * (seatModifiers): na RACE INTERN o raceCharacterMods tira o extra do Ciro, e a contagem tem que fechar junto com o sim.
  */
 export const finishHoldFor = (character: CharacterId | null, modeSeconds: number, rules: CueRules | null = null, seats = 0): number =>
   modeSeconds + seatModifiers(character, rules, seats).finishHoldExtraSeconds;

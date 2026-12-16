@@ -20,7 +20,7 @@ describe('net: parse na fronteira', () => {
       { t: 'config', config: cfg },
       { t: 'join', room: 'WXYZ', name: 'Ana' },
       { t: 'resume', seatToken: 'a'.repeat(24) },
-      { t: 'pick', character: 'lauma' },
+      { t: 'pick', character: 'brisa' },
       { t: 'ready', on: true },
       { t: 'cmd', cmd: { t: 'move', dx: 1, dz: 0 } },
     ];

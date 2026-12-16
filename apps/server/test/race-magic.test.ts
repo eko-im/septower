@@ -18,7 +18,7 @@ async function races(difficulty: DifficultyId, episode: EpisodeId) {
   for (let k = 0; k < SEEDS; k++) {
     const seed = 5000 + k;
     const cast = Array.from({ length: 7 }, (_, i) => ids[(k * 7 + i) % ids.length]!);
-    const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty, episode, theme: 'vek' });
+    const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode: 'RACE', difficulty, episode, theme: 'datacenter' });
     const bots: Bot[] = cast.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(seed * 31 + i) }));
     while (m.winner === null && m.tick < 180 * PHYSICS.tickHz) {
       for (const b of bots) for (const c of botTurn(m, b)) m.push(b.matchIndex, c);

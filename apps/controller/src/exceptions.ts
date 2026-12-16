@@ -28,7 +28,7 @@ export function modPhrase<K extends keyof Mods>(key: K, value: Mods[K], base: Mo
       return v === 0 ? 'chega sem a estabilidade extra' : `precisa de +${secs(v)} de estabilidade na chegada`;
     }
     case 'layoutShift': return (value as number) === 0 ? 'a peça não pula ao levar magia' : 'a peça pula ao levar magia';
-    case 'rivalLasso': return value ? null : 'o laço da suprema não puxa a peça do rival';
+    case 'rivalPull': return value ? null : 'o cabo da suprema não puxa a peça do rival';
     case 'selfShield': return value ? null : 'a Planta Aprovada não dá escudo';
     case 'gridSnap': {
       const v = value as Mods['gridSnap'];
@@ -56,17 +56,17 @@ export function ruleChanges(id: CharacterId): { where: string; phrase: string | 
     const at = LABEL[d.id];
     mods(`RACE ${at}`, d.raceCharacterMods?.[id]);
     mods(`SURVIVAL ${at} com 6 vagas`, d.survivalCharacterMods6p?.[id]);
-    if (id === 'emilson') {
+    if (id === 'tavio') {
       if (d.puzzleSwarmFix === false) out.push({ where: `PUZZLE ${at}`, phrase: 'a Orquestração Swarm não corrige bloco' });
       if (d.survivalSwarmFix === false) out.push({ where: `SURVIVAL ${at}`, phrase: 'a Orquestração Swarm não corrige bloco' });
     }
-    if (id === 'aurelio') {
+    if (id === 'ciro') {
       for (const [mode, n] of [['PUZZLE', d.puzzleQualityGateBlocks], ['SURVIVAL', d.survivalQualityGateBlocks]] as const) {
-        if (n === undefined || n === SUPREME.aurelio.qualityGateBlocks) continue;
-        out.push({ where: `${mode} ${at}`, phrase: `o Quality Gate perdoa ${n} ${n === 1 ? 'perda' : 'perdas'}, não ${SUPREME.aurelio.qualityGateBlocks}` });
+        if (n === undefined || n === SUPREME.ciro.qualityGateBlocks) continue;
+        out.push({ where: `${mode} ${at}`, phrase: `o Quality Gate perdoa ${n} ${n === 1 ? 'perda' : 'perdas'}, não ${SUPREME.ciro.qualityGateBlocks}` });
       }
     }
-    if (id === 'nelcael') {
+    if (id === 'otto') {
       if (d.puzzleBridgeSeconds === 0) out.push({ where: `PUZZLE ${at}`, phrase: 'o Conserto Relâmpago não faz ponte' });
       if (d.survivalBridgeSeconds === 0) out.push({ where: `SURVIVAL ${at}`, phrase: 'o Conserto Relâmpago não faz ponte' });
     }

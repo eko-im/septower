@@ -327,12 +327,12 @@ export class Arena {
 
     const gm = this.ground.material as PBRMaterial;
     gm.albedoColor = c3(look.ground);
-    gm.metallic = id === 'vek' ? 0.6 : 0;
-    gm.roughness = id === 'vek' ? 0.35 : 0.95;
+    gm.metallic = id === 'datacenter' ? 0.6 : 0;
+    gm.roughness = id === 'datacenter' ? 0.35 : 0.95;
     const pm = this.pedestals.material as PBRMaterial;
     pm.albedoColor = c3(look.pedestal);
-    pm.metallic = id === 'vek' ? 0.8 : 0;
-    pm.roughness = id === 'vek' ? 0.4 : 0.8;
+    pm.metallic = id === 'datacenter' ? 0.8 : 0;
+    pm.roughness = id === 'datacenter' ? 0.4 : 0.8;
     const goalMat = this.goals.material as PBRMaterial;
     goalMat.albedoColor = c3(look.goal);
     goalMat.emissiveColor = c3(look.goal);

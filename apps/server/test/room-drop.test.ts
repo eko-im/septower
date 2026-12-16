@@ -14,7 +14,7 @@ it('socket do celular cai com soft drop apertado: a vaga solta o soft', () => {
   room.addArena(arena);
   const seat = room.join(phone, 'p0', 'T'.repeat(24));
   expect(typeof seat).toBe('object');
-  expect(room.handle(phone, { t: 'pick', character: 'rogerio' })).toBeNull();
+  expect(room.handle(phone, { t: 'pick', character: 'dimas' })).toBeNull();
   expect(room.handle(phone, { t: 'ready', on: true })).toBeNull();
   room.config = { ...room.config, bots: 0 };
   expect(room.handle(arena, { t: 'start' })).toBeNull();

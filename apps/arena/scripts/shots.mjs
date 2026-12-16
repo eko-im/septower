@@ -159,12 +159,12 @@ if (match.names !== 7) failures.push(`match-7: ${match.names} nomes no HUD, espe
 if (match.cubePx < 24) failures.push(`match-7: cubo com ${match.cubePx.toFixed(1)} px na tela (< 24)`);
 if (match.nameFontPx < 28) failures.push(`match-7: nome com ${match.nameFontPx} px (< 28)`);
 const magic = await scene('magic-hit', 'demo=magic');
-// Fixture: 2 cast (pablo -> samuel, aurelio light) + 2 de demo.ts cueEvents (lauma, samuel light) = 4; o pool tem 3 raios.
+// Fixture: 2 cast (ivo -> bento, ciro light) + 2 de demo.ts cueEvents (brisa, bento light) = 4; o pool tem 3 raios.
 if (magic.beam < 3) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is), esperado 3`);
 await scene('results', 'demo=results');
-// Segunda escalacao: a fixture nao senta Suleiman, Emilson e Rogerio; aqui eles entram, para os 10 bonecos
+// Segunda escalacao: a fixture nao senta Dorval, Tavio e Dimas; aqui eles entram, para os 10 bonecos
 // passarem pelo pixel-diff (match-7 tem os outros 7).
-await scene('match-7-vek', 'demo=match&theme=vek&cast=b');
+await scene('match-7-datacenter', 'demo=match&theme=datacenter&cast=b');
 
 // TV HD 1280x720, sem golden novo: so medidas. Cubo >= 16 px, 7 nomes >= 28 px e o Iniciar do lobby alcancavel (#19).
 await page.setViewportSize({ width: 1280, height: 720 });
@@ -224,8 +224,8 @@ if (!(phone.logoPx > phone.codePx)) failures.push(`lobby 390x844: titulo ${phone
 // Checa o quadro inteiro e as quatro celulas do T girado (coordenadas da fixture, nao do renderer).
 await page.setViewportSize({ width: 800, height: 500 });
 report.copiloto = {};
-for (const theme of ['arcane', 'vek']) {
-  const watch = theme === 'vek' ? '&room=KXTR' : ''; // Segundo par: mesma dica publica na TV espectadora.
+for (const theme of ['arcane', 'datacenter']) {
+  const watch = theme === 'datacenter' ? '&room=KXTR' : ''; // Segundo par: mesma dica publica na TV espectadora.
   let baseline;
   for (const on of [false, true]) {
     await page.goto(`${base}?engine=webgl&quality=high&freeze=1&demo=copiloto&theme=${theme}&hint=${Number(on)}${watch}`);

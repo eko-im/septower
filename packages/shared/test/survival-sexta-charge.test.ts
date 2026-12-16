@@ -1,6 +1,6 @@
-// R24 (issue #33): SURVIVAL Sexta 18h. Sem a light do Emilson e a viga do Nelcael (R22, #113) os bots lancavam
+// R24 (issue #33): SURVIVAL Sexta 18h. Sem a light do Tavio e a viga do Otto (R22, #113) os bots lancavam
 // 3,15 magias/jogador (sim playtest, ep. 1-4, seeds 1-12), acima da meta 2-3. A recarga (R23, #114) baixava a magia
-// mas tirava vitoria do Pablo. Aqui cada pouso soma 1,5 (carga a cada 6 pousos, nao 4), so na SURVIVAL Sexta 18h.
+// mas tirava vitoria do Ivo. Aqui cada pouso soma 1,5 (carga a cada 6 pousos, nao 4), so na SURVIVAL Sexta 18h.
 // Ver reports/septower-r24-survival-charge.md.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DIFFICULTIES, MAGIC, MODES, Match, ROSTER, initPhysics, matchRules, type DifficultyId, type ModeId } from '../src/index.js';
@@ -26,7 +26,7 @@ describe('SURVIVAL Sexta 18h: carga a cada 6 pousos (R24)', () => {
         const want = mode === 'SURVIVAL' && d === 'FRIDAY_18H' ? 1.5 : base(mode, d);
         expect(matchRules(mode, d).chargePerLand, `${mode}/${d}`).toBe(want);
         for (const c of ROSTER) {
-          const m = new Match({ seed: 42, seats: [{ character: c.id }, { character: null }], mode, difficulty: d, episode: 1, theme: 'vek' });
+          const m = new Match({ seed: 42, seats: [{ character: c.id }, { character: null }], mode, difficulty: d, episode: 1, theme: 'datacenter' });
           expect(m.mode.chargePerLand, `${mode}/${d}/${c.id}`).toBe(want);
           m.free();
         }

@@ -17,92 +17,92 @@ const span = (cells: readonly (readonly number[])[], axis: number) =>
 
 /** Numeros de cada texto, na ordem em que aparecem. */
 const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
-  suleiman: {
+  dorval: {
     // "Ve 3 pecas na fila; blocos nos primeiros 3 m pesam +15%."
-    passive: [m('suleiman').previewCount, m('suleiman').lowMassBelowY, up(m('suleiman').lowMassMul)],
+    passive: [m('dorval').previewCount, m('dorval').lowMassBelowY, up(m('dorval').lowMassMul)],
     // "... vira um MEGA6, o monólito.": o 6 do nome sao os cubos da peca.
     supreme: [PIECE_CELLS.MEGA6.length],
     // "Pecas descem 15% mais rapido."
-    deficiency: [up(m('suleiman').fallSpeedMul)],
+    deficiency: [up(m('dorval').fallSpeedMul)],
   },
-  lauma: {
+  brisa: {
     // "Torre inclinada > 12 graus ganha amortecimento por 2 s."
-    passive: [m('lauma').tiltGuard!.maxTiltDeg, m('lauma').tiltGuard!.seconds],
+    passive: [m('brisa').tiltGuard!.maxTiltDeg, m('brisa').tiltGuard!.seconds],
     // Luz: soldas; sombra: um alvo escolhido.
-    supreme: [SUPREME.lauma.weldCount, 1],
+    supreme: [SUPREME.brisa.weldCount, 1],
     // "Duas magias em < 8 s invertem esquerda/direita por 2 s."
-    deficiency: [m('lauma').contextSwitch!.windowSeconds, m('lauma').contextSwitch!.seconds],
+    deficiency: [m('brisa').contextSwitch!.windowSeconds, m('brisa').contextSwitch!.seconds],
   },
-  emilson: {
+  tavio: {
     passive: [],
     // "Corrige 1 bloco torto ...": sim.ts endireita so o bloco mais torto (fixo no codigo).
     supreme: [1],
     // "Mais de 7 giros na mesma peca travam os comandos por 1,2 s."
-    deficiency: [m('emilson').rotationRateLimit, m('emilson').rateLimitLockSeconds],
+    deficiency: [m('tavio').rotationRateLimit, m('tavio').rateLimitLockSeconds],
   },
-  frederico: {
+  hugo: {
     // "2 slots de Hold."
-    passive: [m('frederico').holdSlots],
+    passive: [m('hugo').holdSlots],
     // "... joga um NFR 2x2x2 no alvo."
     supreme: [span(PIECE_CELLS.NFR8, 0), span(PIECE_CELLS.NFR8, 1), span(PIECE_CELLS.NFR8, 2)],
     // "A cada 5 pecas, Hard Drop travado por 2 s."
-    deficiency: [m('frederico').hardDropLock!.every, m('frederico').hardDropLock!.seconds],
+    deficiency: [m('hugo').hardDropLock!.every, m('hugo').hardDropLock!.seconds],
   },
-  pablo: {
+  ivo: {
     // "Encaixe alinhado ganha +40% de atrito."
-    passive: [up(m('pablo').gridSnap!.frictionMul)],
+    passive: [up(m('ivo').gridSnap!.frictionMul)],
     // "Realinha 2 blocos ..."
-    supreme: [SUPREME.pablo.realignCount],
+    supreme: [SUPREME.ivo.realignCount],
     // "Encaixe torto faz a torre tremer por 2 s."
-    deficiency: [m('pablo').gridSnap!.tremorSeconds],
+    deficiency: [m('ivo').gridSnap!.tremorSeconds],
   },
-  fernando: {
+  zeno: {
     passive: [],
     supreme: [],
     // "meio bloco" nao tem algarismo; layoutShift = 0.5 fica fora da extracao.
     deficiency: [],
   },
-  samuel: {
+  bento: {
     // "Blocos na metade de baixo da meta pesam +35%."
-    passive: [up(m('samuel').lowMassMul)],
+    passive: [up(m('bento').lowMassMul)],
     // "Volta a torre 3 s ..."
-    supreme: [SUPREME.samuel.rollbackSeconds],
+    supreme: [SUPREME.bento.rollbackSeconds],
     deficiency: [],
   },
-  nelcael: {
+  otto: {
     passive: [],
     supreme: [],
     // "A cada 6 pecas vem uma peca acoplada de 6 cubos."
-    deficiency: [m('nelcael').megaPieceEvery, PIECE_CELLS.MEGA6.length],
+    deficiency: [m('otto').megaPieceEvery, PIECE_CELLS.MEGA6.length],
   },
-  rogerio: {
+  dimas: {
     // "1 escudo por partida anula a 1a magia dark recebida."
-    passive: [m('rogerio').shields, m('rogerio').shields],
+    passive: [m('dimas').shields, m('dimas').shields],
     supreme: [],
     // "Perdeu bloco: as 2 proximas pecas caem 25% mais rapido."
-    deficiency: [m('rogerio').lostBlockPenaltyPieces, up(m('rogerio').lostBlockPenaltyFallMul)],
+    deficiency: [m('dimas').lostBlockPenaltyPieces, up(m('dimas').lostBlockPenaltyFallMul)],
   },
-  aurelio: {
+  ciro: {
     passive: [],
     supreme: [],
     // "Precisa de +0,25 s de estabilidade na chegada."
-    deficiency: [m('aurelio').finishHoldExtraSeconds],
+    deficiency: [m('ciro').finishHoldExtraSeconds],
   },
-  rafael: {
-    // "A cada 4 pousos, o laco firma o bloco por 1,5 s."
-    passive: [m('rafael').lasso!.every, m('rafael').lasso!.seconds],
+  jonas: {
+    // "A cada 4 pousos, a abracadeira firma o bloco por 1,5 s."
+    passive: [m('jonas').cableTie!.every, m('jonas').cableTie!.seconds],
     // "Doma a propria torre por 3 s ..."
-    supreme: [SUPREME.rafael.rodeoSeconds],
+    supreme: [SUPREME.jonas.organizeSeconds],
     // "A cada 10 pousos, ... comandos travados por 0,8 s."
-    deficiency: [m('rafael').helpDesk!.every, m('rafael').helpDesk!.seconds],
+    deficiency: [m('jonas').maintAlert!.every, m('jonas').maintAlert!.seconds],
   },
-  rose: {
+  yara: {
     // "Blocos pousados ganham +25% de atrito ..."
-    passive: [up(m('rose').landFrictionMul)],
+    passive: [up(m('yara').landFrictionMul)],
     // "Blinda a obra com 1 escudo ..."
-    supreme: [SUPREME.rose.maxShields],
+    supreme: [SUPREME.yara.maxShields],
     // "... hard drop 30% mais lento."
-    deficiency: [down(m('rose').hardDropMul)],
+    deficiency: [down(m('yara').hardDropMul)],
   },
 };
 

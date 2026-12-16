@@ -5,26 +5,26 @@ import { Match, PHYSICS, Rng, SUPREME, initPhysics, type CharacterId, type Diffi
 import { botTurn, type Bot } from '../src/room.js';
 
 const S = PHYSICS.tickHz;
-const CAST: CharacterId[] = ['samuel', 'rogerio', 'nelcael', 'suleiman', 'lauma', 'fernando', 'aurelio'];
+const CAST: CharacterId[] = ['bento', 'dimas', 'otto', 'dorval', 'brisa', 'zeno', 'ciro'];
 
 describe('altura plausivel (r3 race fix)', () => {
   // STAFF so 30 s: com as torres de pe, o 3D custa ~7 ms por tick e o teste ficaria lento.
   // #59: so a seed 99 passava. 6 e 14 achavam corpo de outra vaga apoiando a torre (0,109 m e
   // 4,433 m acima das celulas no main 28925b4).
-  // #82: com a trava do Rogerio em 1,2 s (PR #75), a seed 6 deixava um bloco arremessado no ar
+  // #82: com a trava do Dimas em 1,2 s (PR #75), a seed 6 deixava um bloco arremessado no ar
   // contando altura (42,4 m com 20 celulas). A trava muda so a partida; o caso fica aqui.
-  const rogerio = SUPREME.rogerio as { statusModalSeconds: number };
-  const lock = rogerio.statusModalSeconds;
+  const dimas = SUPREME.dimas as { statusModalSeconds: number };
+  const lock = dimas.statusModalSeconds;
   const cases: [DifficultyId, number, number, number][] = [
     ['INTERN', 60, 6, lock], ['INTERN', 60, 6, 1.2], ['INTERN', 60, 14, lock], ['INTERN', 60, 99, lock], ['STAFF', 30, 99, lock],
   ];
   for (const [difficulty, seconds, seed, lockSeconds] of cases) {
-    const tag = lockSeconds === lock ? '' : `, trava do Rogerio ${lockSeconds} s`;
+    const tag = lockSeconds === lock ? '' : `, trava do Dimas ${lockSeconds} s`;
     it(`${difficulty} seed ${seed}${tag}, 7 bots com magia por ${seconds} s: altura <= celulas pousadas da vaga, todo tick`, async () => {
       await initPhysics();
-      rogerio.statusModalSeconds = lockSeconds;
+      dimas.statusModalSeconds = lockSeconds;
       try {
-        const m = new Match({ seed, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty, episode: 1, theme: 'vek' });
+        const m = new Match({ seed, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty, episode: 1, theme: 'datacenter' });
         // Meta alta: ninguem termina, as torres crescem e tombam (onde um arremesso aparece).
         (m as { mode: Match['mode'] }).mode = { ...m.mode, goalHeight: 1000 };
         const bots: Bot[] = CAST.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(1000 + i) }));
@@ -35,7 +35,7 @@ describe('altura plausivel (r3 race fix)', () => {
           m.step();
           for (const s of m.seats) {
             // Topo fisico maximo: todas as celulas pousadas numa coluna so, 1 m cada
-            // (+ a viga do Nelcael, 1 m, que tambem fica no topo).
+            // (+ a viga do Otto, 1 m, que tambem fica no topo).
             const cells = s.landed.reduce((n, b) => n + m.cellCenters(b).length, 0) + (s.bridge ? 1 : 0);
             const h = m.towerHeight(s);
             // Corpo pousado na faixa de outra vaga apoia a torre dela sem contar la: tem de sair como perdido.
@@ -49,7 +49,7 @@ describe('altura plausivel (r3 race fix)', () => {
         expect(worstDx).toBeLessThanOrEqual(PHYSICS.seatSpacing / 2);
         m.free();
       } finally {
-        rogerio.statusModalSeconds = lock;
+        dimas.statusModalSeconds = lock;
       }
     }, 120_000);
   }

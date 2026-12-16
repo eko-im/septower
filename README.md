@@ -12,11 +12,11 @@ O modo de **salas** abaixo continua disponível via `npm start`: cada sala mostr
 
 ## Folha de personagens, sem abrir o jogo
 
-[Abrir a folha de arte (PNG)](docs/arte/elenco.png) · [índice por personagem](docs/arte/elenco.txt) · [figurinos de Lauma](docs/arte/lauma/README.md). A folha acompanha as opções jogáveis da arena; os dois estudos de convidados aparecem à parte e não ocupam vagas.
+[Abrir a folha de arte (PNG)](docs/arte/elenco.png) · [índice por personagem](docs/arte/elenco.txt). A folha acompanha as opções jogáveis da arena; os dois estudos de convidados aparecem à parte e não ocupam vagas.
 
 Com Node 22.2 ou superior, as dependências instaladas (`npm ci`) e `rsvg-convert` (librsvg) no `PATH`, rode `node --import tsx scripts/folha-elenco.mjs dist/elenco` apontando para um diretório **novo**. O comando grava um PNG e um índice de nomes e acessórios. A primeira seção combina as malhas 3D projetadas em CPU com os retratos do controle de salas; a última reúne estudos fictícios sem vaga jogável. Não requer servidor, navegador, rede ou GPU.
 
-Os dois estudos também têm [modelos GLB, guia de importação e prévia de frente e costas](docs/arte/convidados/README.md). Podem ser girados offline e não ocupam vagas no jogo.
+Os dois estudos também têm [modelos GLB e guia de importação](docs/arte/convidados/README.md). Podem ser girados offline e não ocupam vagas no jogo.
 
 O [caderno de jogabilidade e elenco](docs/0003-jogabilidade-e-elenco.md) reúne as doze micro-histórias exibidas na seleção das salas e distingue as habilidades dos personagens das regras do duelo.
 
@@ -24,7 +24,7 @@ O [caderno de jogabilidade e elenco](docs/0003-jogabilidade-e-elenco.md) reúne 
 
 - `packages/shared`: simulacao autoritativa (Rapier deterministico, 120 Hz), pecas, elenco, regras, protocolo,
   contrato de snapshot (`view.ts`) e mensagens de rede (`net.ts`, exportado como `@septower/shared/net`, sem Rapier).
-- `apps/server`: Node 22 + `ws`. Salas, lobby, vagas, reconnect, bots e o laco de fisica. Unico lugar onde a fisica roda.
+- `apps/server`: Node 22 + `ws`. Salas, lobby, vagas, reconnect, bots e o loop de fisica. Unico lugar onde a fisica roda.
 - `apps/arena` desenha a sala 3D; `apps/controller` mostra a escolha de personagem, os comandos e o placar. Os dois recebem o estado por `/ws`; os bonecos e retratos leem as especificações de `packages/avatars`.
 
 ## Rodar

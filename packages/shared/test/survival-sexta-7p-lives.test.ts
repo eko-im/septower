@@ -30,7 +30,7 @@ describe('SURVIVAL com 7 vagas: vidas (R25, R35, R36)', () => {
           const seat = mode === 'SURVIVAL' && seats === 7 ? SEVEN[d] : mode === 'SURVIVAL' && seats === 6 ? SIX[d] : undefined;
           const want = seat ?? BEFORE[mode][d];
           expect(matchRules(mode, d, seats).lives, `${mode}/${d}/${seats}p`).toBe(want);
-          const m = new Match({ seed: 42, seats: Array.from({ length: seats }, () => ({ character: null })), mode, difficulty: d, episode: 1, theme: 'vek' });
+          const m = new Match({ seed: 42, seats: Array.from({ length: seats }, () => ({ character: null })), mode, difficulty: d, episode: 1, theme: 'datacenter' });
           expect(m.mode.lives, `Match ${mode}/${d}/${seats}p`).toBe(want);
           expect(m.snapshot().seats[0]!.lives ?? Infinity, `vaga ${mode}/${d}/${seats}p`).toBe(want);
           m.free();

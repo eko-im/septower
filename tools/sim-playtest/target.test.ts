@@ -21,7 +21,7 @@ describe('magia dark do playtest simulado', () => {
     const p = { ...PROFILES.strong, darkShare: 1 };
     const clock = new SimClock();
     const person = new Person(client, new Tv(), new Rng(1), p, 'INTERN', 99, false, () => {}, clock);
-    const self = (targets: number[]) => ({ index: 0, character: 'lauma', magic: { charge: 1 }, targets }) as unknown as SelfSnapshot;
+    const self = (targets: number[]) => ({ index: 0, character: 'brisa', magic: { charge: 1 }, targets }) as unknown as SelfSnapshot;
     person.self = self([1, 2]);
     void person.tap({ t: 'move', dx: 1, dz: 0 }); // ocupa o polegar
     person.cast(); // entra na fila com alvos [1, 2]
@@ -36,7 +36,7 @@ describe('magia dark do playtest simulado', () => {
     const client = { send: (m: unknown) => sent.push(m) } as never;
     const clock = new SimClock();
     const person = new Person(client, new Tv(), new Rng(1), { ...PROFILES.strong, darkShare: 1 }, 'INTERN', 99, false, () => {}, clock);
-    person.self = { index: 0, character: 'lauma', magic: { charge: 1 }, targets: [1] } as unknown as SelfSnapshot;
+    person.self = { index: 0, character: 'brisa', magic: { charge: 1 }, targets: [1] } as unknown as SelfSnapshot;
     void person.tap({ t: 'move', dx: 1, dz: 0 });
     person.cast();
     person.self = { ...person.self, targets: [] } as SelfSnapshot;

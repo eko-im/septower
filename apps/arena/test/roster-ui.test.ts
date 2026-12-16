@@ -26,8 +26,8 @@ import { magicView, statusView } from '../../controller/src/messages.js';
 
 type Slot = 'passive' | 'supreme' | 'deficiency';
 /** Desenhos da arena que nao vem de flag: ver src/cues.ts. */
-type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra' | 'lasso' | 'help-desk' | 'firm-hand' | 'slow-hard';
-const CUES: readonly Cue[] = ['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra', 'lasso', 'help-desk', 'firm-hand', 'slow-hard'];
+type Cue = 'weld' | 'teleport' | 'layout-shift' | 'coupled' | 'penalty' | 'finish-extra' | 'cable-tie' | 'maint-alert' | 'firm-hand' | 'slow-hard';
+const CUES: readonly Cue[] = ['weld', 'teleport', 'layout-shift', 'coupled', 'penalty', 'finish-extra', 'cable-tie', 'maint-alert', 'firm-hand', 'slow-hard'];
 /** EffectBase = case no switch do desenho; o resto = campo do snapshot ou regra do elenco que a tela desenha. */
 type Draws = EffectBase | 'queue' | 'holds' | 'shield' | 'locked' | 'placement-hint' | Cue | `trait:${TraitId}` | `spell:${'light' | 'dark'}`;
 interface Proof { on: 'arena' | 'controller'; draws: Draws }
@@ -42,62 +42,62 @@ const both = (b: EffectBase): Proof[] => [A(b), C(b)];
 
 /** Onde cada efeito aparece. Fonte: sim.ts (o que o efeito liga) + look.ts / cues.ts / effects.ts / main.ts (quem desenha). */
 const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
-  suleiman: {
+  dorval: {
     passive: [seen('fila de 3 pecas', C('queue')), felt('+15% massa nos 3 m de baixo', C('trait:lowMassMul'))],
     supreme: [seen('dark: proxima peca do alvo vira MEGA6 (forcedNext)', A('spell:dark'))],
     deficiency: [felt('queda 15% mais rapida', C('trait:fallSpeedMul'))],
   },
-  lauma: {
+  brisa: {
     passive: [seen('amortecimento de crise', ...both('crisis'))],
     supreme: [seen('light: solda os 3 ultimos blocos', A('spell:light'), A('weld')), seen('dark: giro travado', ...both('rotation-lock'))],
     deficiency: [seen('esquerda/direita invertidas', ...both('context-switch'))],
   },
-  emilson: {
+  tavio: {
     passive: [seen('sombra do encaixe recomendado ao receber a peca', A('placement-hint'))],
     supreme: [seen('light: endireita o bloco mais torto (teleporte)', A('spell:light'), A('teleport')), seen('dark: previa falsa', ...both('fake-preview'))],
     deficiency: [seen('HTTP 429: comandos travados', C('locked'))],
   },
-  frederico: {
+  hugo: {
     passive: [seen('2 slots de hold', C('holds'))],
     supreme: [seen('light: proxima peca vira I (forcedNext)', A('spell:light')), seen('dark: NFR 2x2x2 no alvo (forcedNext)', A('spell:dark'))],
     deficiency: [seen('hard drop travado', ...both('adr-review'))],
   },
-  pablo: {
+  ivo: {
     passive: [felt('+40% atrito no encaixe alinhado', C('trait:gridSnap'))],
     supreme: [seen('light: realinha 2 blocos (teleporte)', A('spell:light'), A('teleport')), seen('dark: sem contraste', ...both('low-contrast'))],
     deficiency: [seen('torre tremendo', ...both('pixel-tremor'))],
   },
-  fernando: {
+  zeno: {
     passive: [felt('move e gira 30% mais rapido', C('trait:inputCooldownMul'))],
     supreme: [seen('light: atravessa a lateral', ...both('z-index')), seen('dark: empurra o topo do alvo (impulso)', A('spell:dark'))],
     deficiency: [seen('peca pula meio bloco ao levar magia (teleporte)', A('layout-shift'), A('teleport'))],
   },
-  samuel: {
+  bento: {
     passive: [felt('+35% massa na metade de baixo', C('trait:lowMassMul'))],
     supreme: [seen('light: ROLLBACK de 3 s (teleporte)', A('spell:light'), A('teleport')), seen('dark: congela o alvo', C('locked'), A('spell:dark'))],
     deficiency: [seen('controle em terminal JSON cinza', ...both('json-terminal'))],
   },
-  nelcael: {
+  otto: {
     passive: [felt('base mais pesada', C('trait:lowMassMul')), felt('espera menor no topo', C('trait:highCooldownMul'))],
     supreme: [seen('light: ponte', ...both('bridge')), seen('dark: CORS no alvo', ...both('cors'))],
     deficiency: [seen('a cada 6 pecas vem MEGA6 (fora da fila)', A('coupled'))],
   },
-  rogerio: {
+  dimas: {
     passive: [seen('escudo contra a 1a magia dark', A('shield'), C('shield'))],
     supreme: [seen('light: linha-guia', ...both('laser')), seen('dark: modal de Status Report', ...both('status-modal'))],
     deficiency: [felt('2 pecas caem 25% mais rapido apos perder bloco', A('penalty'), C('trait:lostBlockPenalty'))],
   },
-  aurelio: {
+  ciro: {
     passive: [seen('blocos instaveis marcados em todas as torres', ...both('stress'))],
     supreme: [seen('light: Quality Gate', ...both('quality-gate')), seen('dark: gelatina no alvo', ...both('jelly'))],
     deficiency: [felt('+0,25 s de estabilidade na chegada', A('finish-extra'), C('trait:finishHoldExtra'))],
   },
-  rafael: {
-    passive: [felt('a cada 4 pousos, bloco amortecido 1,5 s', A('lasso'), C('trait:lasso'))],
-    supreme: [felt('light: rodeio amortece a torre 3 s', A('spell:light')), seen('dark: peca do alvo puxada pro meio (teleporte)', A('spell:dark'), A('teleport'))],
-    deficiency: [seen('a cada 10 pousos, comandos travados 0,8 s', A('help-desk'), C('locked'))],
+  jonas: {
+    passive: [felt('a cada 4 pousos, bloco amortecido 1,5 s', A('cable-tie'), C('trait:cableTie'))],
+    supreme: [felt('light: organizacao amortece a torre 3 s', A('spell:light')), seen('dark: peca do alvo puxada pro meio (teleporte)', A('spell:dark'), A('teleport'))],
+    deficiency: [seen('a cada 10 pousos, comandos travados 0,8 s', A('maint-alert'), C('locked'))],
   },
-  rose: {
+  yara: {
     passive: [felt('+25% de atrito no pouso', A('firm-hand'), C('trait:landFrictionMul'))],
     supreme: [seen('light: +1 escudo', A('spell:light'), A('shield'), C('shield')), seen('dark: proxima peca do alvo vira S (forcedNext)', A('spell:dark'))],
     deficiency: [felt('hard drop 30% mais lento', A('slow-hard'), C('trait:hardDropMul'))],
@@ -114,7 +114,7 @@ const body = (id: number, kind: PieceKind = 'O', snap = false): BodySnapshot =>
 const seatOf = (index: number, character: CharacterId | null, bodies: BodySnapshot[]): SeatSnapshot =>
   ({ ...seat0, index, character, effects: [], bodies });
 const snapOf = (tick: number, seats: SeatSnapshot[], events: GameEvent[] = []): MatchSnapshot => ({ tick, winner: null, seats, events });
-const RIVAL = (ids: number[] = [90]) => seatOf(1, 'aurelio', ids.map((i) => body(i)));
+const RIVAL = (ids: number[] = [90]) => seatOf(1, 'ciro', ids.map((i) => body(i)));
 
 const places = [{ x: 0, z: 0, yaw: 0 }, { x: 10, z: -8, yaw: Math.PI / 2 }];
 const hint = { x: 0.5, y: 2.5, z: -0.5, cells: [[0, 0, -1], [0, 0, 0], [0, 0, 1], [0, 1, 1]] as const };
@@ -156,13 +156,13 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
     case 'layout-shift': {
       const t = run(
         snapOf(1, [seatOf(0, who, [body(1), body(2)]), RIVAL()]),
-        snapOf(2, [seatOf(0, who, [body(1), body(2, 'O', true)]), RIVAL()], [{ tick: 2, type: 'hit', from: 1, to: 0, side: 'dark', character: 'lauma' }]),
+        snapOf(2, [seatOf(0, who, [body(1), body(2, 'O', true)]), RIVAL()], [{ tick: 2, type: 'hit', from: 1, to: 0, side: 'dark', character: 'brisa' }]),
       );
       return has(t.texts(0, 66), 'Layout Shift');
     }
     case 'coupled': {
       const t = run(snapOf(1, [seatOf(0, who, [body(1)]), RIVAL()]), snapOf(2, [seatOf(0, who, [body(1), body(2, 'MEGA6')]), RIVAL()]));
-      const other = run(snapOf(1, [seatOf(0, 'lauma', [body(1)]), RIVAL()]), snapOf(2, [seatOf(0, 'lauma', [body(1), body(2, 'MEGA6')]), RIVAL()]));
+      const other = run(snapOf(1, [seatOf(0, 'brisa', [body(1)]), RIVAL()]), snapOf(2, [seatOf(0, 'brisa', [body(1), body(2, 'MEGA6')]), RIVAL()]));
       return has(t.texts(0, 66), 'Acoplada') && !has(other.texts(0, 66), 'Acoplada');
     }
     case 'penalty': {
@@ -182,11 +182,11 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       return n === 2 && seen.join() === 'false,false,true,true,false';
     }
     case 'finish-extra': return finishHoldFor(who, 3) > finishHoldFor(null, 3);
-    case 'lasso': case 'help-desk': case 'firm-hand': {
+    case 'cable-tie': case 'maint-alert': case 'firm-hand': {
       // Texto depois do pouso numero n (eventos `land`), e so para quem tem o efeito.
-      const part = { lasso: 'Laço', 'help-desk': 'Help desk', 'firm-hand': 'Cálculo estrutural' }[cue];
+      const part = { 'cable-tie': 'Abraçadeira', 'maint-alert': 'Manutenção', 'firm-hand': 'Cálculo estrutural' }[cue];
       const m = resolveModifiers(who);
-      const every = cue === 'lasso' ? m.lasso?.every : cue === 'help-desk' ? m.helpDesk?.every : 1;
+      const every = cue === 'cable-tie' ? m.cableTie?.every : cue === 'maint-alert' ? m.maintAlert?.every : 1;
       if (!every) return false;
       // Relogio parado em 0: o texto dito em qualquer pouso fica. Tracker novo por contagem: so o pouso n diz.
       const fresh = (c: CharacterId, n: number) => {
@@ -194,7 +194,7 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
         for (let i = 1; i <= n; i++) t.push(snapOf(i, [seatOf(0, c, [body(i)]), RIVAL()], [{ tick: i, type: 'land', from: 0 }]), 0);
         return has(t.texts(0, 0), part);
       };
-      return fresh(who, every) && (every === 1 || !fresh(who, every - 1)) && !fresh('lauma', every);
+      return fresh(who, every) && (every === 1 || !fresh(who, every - 1)) && !fresh('brisa', every);
     }
     case 'slow-hard': {
       // Peca ativa caindo 30 m/s (hard drop) entre 2 snapshots: texto; 3 m/s (queda normal): nada.
@@ -203,7 +203,7 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
         const t = run(snapOf(4, [seatOf(0, c, [body(1), at(20)]), RIVAL()]), snapOf(8, [seatOf(0, c, [body(1), at(20 - dy)]), RIVAL()]));
         return has(t.texts(0, 33), 'Acabamento impecável');
       };
-      return fall(who, 1) && !fall(who, 0.1) && !fall('lauma', 1);
+      return fall(who, 1) && !fall(who, 0.1) && !fall('brisa', 1);
     }
     default: {
       const never: never = cue;
@@ -284,7 +284,7 @@ describe('implemented.ui so com desenho', () => {
   });
 
   it('Copiloto: troca a orientacao e a origem, reaproveita os recursos e desliga malhas obsoletas', () => withGhost((ghost, scene) => {
-    const seat = hintedSeat('emilson'), snap = snapOf(1, [seat]);
+    const seat = hintedSeat('tavio'), snap = snapOf(1, [seat]);
     const visible = () => scene.meshes.filter((m) => m.isEnabled() && m.isVisible);
     ghost.update(snap, places);
     const cells = visible(), material = cells[0]!.material;
@@ -308,7 +308,7 @@ describe('implemented.ui so com desenho', () => {
     expect(visible()).toHaveLength(4);
     expect(scene.meshes).toHaveLength(8); // As quatro extras continuam no pool, mas nao na tela.
     // Nem uma dica antiga no pacote pode vazar para outra personagem, eliminada, chegada ou resultado.
-    for (const off of [null, snapOf(3, []), snapOf(3, [seatOf(1, 'emilson', [])]), snapOf(3, [hintedSeat('lauma')]),
+    for (const off of [null, snapOf(3, []), snapOf(3, [seatOf(1, 'tavio', [])]), snapOf(3, [hintedSeat('brisa')]),
       snapOf(3, [{ ...seat, eliminated: true }]), snapOf(3, [{ ...seat, finished: true }]), { ...snap, winner: 0 }]) {
       ghost.update(snap, places);
       expect(visible()).toHaveLength(4);

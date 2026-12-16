@@ -272,7 +272,7 @@ describe('entrar com Google', () => {
     expect(r.status).toBe(302);
     expect(r.headers.location).toBe('https://sala.example/auth/google?canon=1&next=%2Fplay%2F%3Froom%3DABCD');
     expect(setCookies(r)).toEqual([]);
-    // Proxy que reescreve o Host: na volta segue para o Google, sem laco.
+    // Proxy que reescreve o Host: na volta segue para o Google, sem loop.
     const again = await get(s.port, '/auth/google?canon=1&next=%2F');
     expect(String(again.headers.location)).toMatch(/^https:\/\/auth\.example\/o\?/);
   });

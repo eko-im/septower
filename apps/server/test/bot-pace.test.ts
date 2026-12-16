@@ -17,7 +17,7 @@ function race(withHuman: boolean) {
   if (withHuman) {
     const phone = peer();
     expect(typeof room.join(phone, 'gente', 'T'.repeat(24))).toBe('object');
-    expect(room.handle(phone, { t: 'pick', character: 'rogerio' })).toBeNull();
+    expect(room.handle(phone, { t: 'pick', character: 'dimas' })).toBeNull();
     expect(room.handle(phone, { t: 'ready', on: true })).toBeNull();
   }
   room.config = { ...room.config, mode: 'RACE', difficulty: 'PLENO', episode: 2, bots: 3 };

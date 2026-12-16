@@ -89,7 +89,7 @@ export interface SeatSnapshot {
   effects: EffectFlag[];
   /** Magia (docs/0002 secao 3). `progress` = pousos contados para a proxima carga (0..MAGIC.piecesPerCharge-1). */
   magic: { charge: number; progress: number; cooldownTicks: number; shield: boolean };
-  /** Somente o Copiloto do Emilson, com peca ativa e encaixe possivel. */
+  /** Somente o Copiloto do Tavio, com peca ativa e encaixe possivel. */
   placementHint?: PlacementHint;
   /** Pousados + peca ativa. Corpo que sumiu da lista foi removido. */
   bodies: BodySnapshot[];

@@ -1,5 +1,5 @@
 SEPTOWER — inventário de arte offline
-Ordem da lista de seleção, não assentos simultâneos. Grafia da folha: Rogerio → Rogério; Aurelio → Áurelio.
+Ordem da lista de seleção, não assentos simultâneos.
 Fonte: arquivos do checkout no instante da exportação; não implica implantação ou publicação.
 LISTA: packages/shared/src/roster.ts [ROSTER]. Controle: apps/controller/src/main.ts seleciona por ROSTER e usa portraitUrl(c.id).
 ARENA: apps/arena/src/main.ts e scene.ts → packages/avatars/src/crew.ts → buildAvatar. Refere-se à arena de salas, não ao duelo LAN independente.
@@ -8,20 +8,20 @@ MÉTODO: projeção em CPU dos índices/cores/posições das malhas reais e incl
 PAPEL e PIADA são ficção do elenco, não biografias, realizações profissionais ou relatos de incidentes reais.
 
 SLOT | ID | NOME | PAPEL NO JOGO | PIADA DO JOGO | MALHAS 3D | PROPS (IDs do jogo) | LEGENDA
-01 | suleiman | Suleiman | CEO | Pivot de Segunda de Manhã | 12 | suit, kpi-aura, espresso, retro-pc, thick-glasses, goatee | careca, oculos pretos grossos, cavanhaque grisalho, terno escuro, aura dourada de KPI, xicara de espresso, PC bege antigo
-02 | lauma | Lauma | Manager | Daily Surpresa | 12 | chevron-knit, headset-left, headset-right, holo-tablet, thin-glasses | cachos escuros nos ombros, óculos finos, malha menta com faixas em V, calça verde, headset duplo e tablet holográfico
-03 | emilson | Emilson | ai-ops | Orquestração Swarm | 15 | shirt-collar, thin-glasses, short-beard, grey-flecks, drone-anima, drone-forge, drone-advisor | camisa clara, oculos finos, barba grisalha, 3 drones em orbita (anima, forge, advisor)
-04 | frederico | Frederico | PO, SA | Repriorização do Backlog | 10 | short-beard, wired-earbuds, half-blazer, architect-helmet | camiseta laranja, barba curta, fone com fio, meio blazer, meio capacete de arquiteto
-05 | pablo | Pablo | UX/UI | Auto-Layout | 10 | turtleneck, neon-ruler, mustache, earring | cachos claros, bigode, brinco, todo de preto minimalista, regua neon dourada
-06 | fernando | Fernando | dev-fe | z-index: 99999 | 9 | rgb-glasses, full-beard, hoverboard | cabelo cacheado volumoso, barba cheia, camiseta preta, oculos RGB, hoverboard
-07 | samuel | Samuel | dev-be | ROLLBACK | 14 | silicon-armor, pg-shield, hammer, round-glasses, full-beard, muscles | dreads longos, oculos, barba, muito musculoso, armadura pesada de silicio, escudo PostgreSQL, martelo
-08 | nelcael | Nelcael | dev-fs | Conserto Relâmpago | 10 | utility-belt, angular-badge, sql-badge | cinto de utilidades, Angular de um lado e SQL do outro
-09 | rogerio | Rogério | PM, SA | Cobrança de Status | 8 | holo-stopwatch, aws-clipboard | cronometro holografico, prancheta com blueprint AWS
-10 | aurelio | Áurelio | BA, QA | Achei o Bug! | 10 | cyber-magnifier, reopened-stamp | lupa cibernetica, carimbo REOPENED
-11 | rafael | Rafael | Laçador da Arena | Rodeio no Rack | 10 | cap, short-beard, grey-flecks, pendant, lasso | bone escuro, barba escura grisalha, camiseta oliva, pingente fino, laco de vaqueiro
-12 | rose | Rose | designer, arquiteta | Planta Aprovada | 9 | sunglasses, red-lipstick, gold-necklaces, gold-rings | cachos loiros longos, oculos escuros, batom vermelho, colares e aneis dourados
+01 | dorval | Dorval | CEO | Pivot de Segunda de Manhã | 10 | suit, kpi-aura, espresso, round-glasses, stubble | cabelo grisalho penteado, oculos redondos, barba por fazer, terno escuro, aura dourada de KPI, xicara de espresso
+02 | brisa | Brisa | gerente | Daily Surpresa | 11 | chevron-knit, headset-left, headset-right, holo-tablet | coque ruivo, malha coral com faixas em V, calça azul-marinho, headset duplo e tablet holográfico
+03 | tavio | Tavio | ops | Orquestração Swarm | 13 | hoodie, stubble, drone-scout, drone-builder, drone-critic | topete castanho, barba por fazer, moletom azul, 3 drones em orbita (batedor, construtor, critico)
+04 | hugo | Hugo | PO | Repriorização do Backlog | 9 | thin-glasses, half-blazer, architect-helmet | cabelo raspado claro, oculos finos, camiseta azul, meio blazer, meio capacete de arquiteto
+05 | ivo | Ivo | UX/UI | Auto-Layout | 9 | turtleneck, neon-ruler, stubble | cabelo espetado preto, barba por fazer, todo de preto minimalista, regua neon dourada
+06 | zeno | Zeno | dev-fe | z-index: 99999 | 9 | rgb-glasses, goatee, hoverboard | cachos curtos ruivos, cavanhaque, camiseta mostarda, oculos RGB, hoverboard
+07 | bento | Bento | dev-be | ROLLBACK | 13 | silicon-armor, db-shield, hammer, short-beard, muscles | careca, barba curta ruiva, muito musculoso, armadura pesada de silicio, escudo de banco de dados, martelo
+08 | otto | Otto | dev-fs | Conserto Relâmpago | 11 | utility-belt, ui-badge, sql-badge, goatee | cabelo penteado para tras, cavanhaque, cinto de utilidades, selo de interface de um lado e de banco do outro
+09 | dimas | Dimas | PM | Cobrança de Status | 9 | holo-stopwatch, blueprint-clipboard, mustache | cabelo espetado castanho, bigode, cronometro holografico, prancheta com planta azul
+10 | ciro | Ciro | QA | Achei o Bug! | 11 | cyber-magnifier, reopened-stamp, round-glasses | topete ruivo, oculos redondos, lupa cibernetica, carimbo REOPENED
+11 | jonas | Jonas | infra | Organização de Cabos | 7 | mustache, cable-reel | cachos escuros, bigode, camiseta telha, rolo de cabo de rede
+12 | yara | Yara | arquiteta | Planta Aprovada | 8 | thin-glasses, gold-necklaces, gold-rings | cachos longos escuros, oculos finos, camisa petroleo, colares e aneis dourados
 
 CONCEITOS FICCIONAIS — sem ID, vaga, retrato de controle, modelo do jogo, habilidades ou biografia.
-A | Marco Aurélio | bússola prismática · capa plissada
-B | Marcos | carretel de luz · mochila modular
-São rótulos de estudos gráficos independentes, não de pessoas identificadas. Não se estabelece equivalência com Áurelio.
+A | Estudo A | bússola prismática · capa plissada
+B | Estudo B | carretel de luz · mochila modular
+São rótulos de estudos gráficos independentes, não de pessoas identificadas.
