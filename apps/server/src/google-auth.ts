@@ -9,11 +9,12 @@
 //  · @impact so liga com client id + secret + segredo de sessao + (dominios ou admins) + PUBLIC_URL; link e QR com chave seguem */
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify, type JsonWebKey, type KeyObject } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { ACCESS_HEADERS, renderAccessPage } from './access-page.js';
 
 export interface GoogleAuthOptions {
   clientId: string;
   clientSecret: string;
-  /** Dominios Google Workspace aceitos (claim hd), ex. ['exemplo.com.br']. */
+  /** Dominios Google Workspace aceitos (claim hd), ex. ['exemplo.com.br']; ['*'] aceita qualquer conta Google com email verificado (gmail incluso). */
   domains: string[];
   /** Emails com papel de admin (podem ser de fora dos dominios, ex. gmail.com). */
   adminEmails?: string[];
@@ -33,6 +34,8 @@ interface Grant extends Session { hd: string }
 export const GOOGLE_START = '/auth/google';
 export const GOOGLE_CALLBACK = '/auth/google/callback';
 export const GOOGLE_LOGOUT = '/auth/logout';
+/** Quem esta conectado (JSON com o email, ou 204): arena e controle usam para mostrar "Sair". */
+export const GOOGLE_ME = '/auth/me';
 /** __Host-: so HTTPS, Path=/, sem Domain; nenhum subdominio consegue plantar ou ler. Em dev (http) fica sem o prefixo. */
 export const SESSION_COOKIE = '__Host-septower_s';
 const SESSION_COOKIE_DEV = 'septower_s';
@@ -97,6 +100,8 @@ export function checkClaims(
   const authoritative = GOOGLE_MAIL.includes(domainOf(email)) || (hd !== '' && domainOf(email) === hd);
   // Admin so quando o Google responde pelo email; senao cai na regra de membro abaixo.
   if (authoritative && (o.admins ?? []).includes(email)) return { ok: true, email, admin: true, hd };
+  // '*': qualquer conta Google com email verificado entra como membro (gmail ou qualquer Workspace).
+  if (o.domains.includes(ANY_GOOGLE)) return { ok: true, email, admin: false, hd };
   // hd e quem decide; o email pode estar num dominio secundario do mesmo Workspace, desde que listado.
   if (!hd || !o.domains.includes(hd)) return { ok: false, why: 'hd' };
   if (!o.domains.includes(domainOf(email))) return { ok: false, why: 'email' };
@@ -149,13 +154,11 @@ function cookieAttrs(path: string, maxAge: number, secure: string): string {
   return `Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
 }
 
-const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const FAIL_HTML = (msg: string, next: string) => '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
-  + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title>'
-  + `<p>${escHtml(msg)}</p><p><a href="${GOOGLE_START}?next=${encodeURIComponent(next)}">Tentar de novo</a> ou abra o link de convite.</p>\n`;
+/** Valor de SEPTOWER_GOOGLE_DOMAINS que aceita qualquer conta Google. */
+export const ANY_GOOGLE = '*';
 
 /** Atende /auth/google, /auth/google/callback e /auth/logout; le e valida a sessao dos outros pedidos. */
-export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: string[] = []) {
+export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: string[] = [], template: string | null = null) {
   const domains = norm(o.domains);
   const admins = norm(o.adminEmails);
   if (domains.length === 0 && admins.length === 0) throw new Error('login Google sem dominio nem admin (SEPTOWER_GOOGLE_DOMAINS / SEPTOWER_ADMIN_EMAILS)');
@@ -171,8 +174,9 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: 
   const authUrl = o.authUrl ?? 'https://accounts.google.com/o/oauth2/v2/auth';
   const tokenUrl = o.tokenUrl ?? 'https://oauth2.googleapis.com/token';
   const keyFor = jwksCache(o.jwksUrl ?? 'https://www.googleapis.com/oauth2/v3/certs');
-  // A dica hd limita o seletor ao dominio; com admin de fora (gmail) ela atrapalharia.
-  const hdHint = domains.length === 1 && admins.every((e) => domainOf(e) === domains[0]) ? domains[0] : undefined;
+  // A dica hd limita o seletor ao dominio; com admin de fora (gmail) ou com '*' ela atrapalharia.
+  const anyGoogle = domains.includes(ANY_GOOGLE);
+  const hdHint = !anyGoogle && domains.length === 1 && admins.every((e) => domainOf(e) === domains[0]) ? domains[0] : undefined;
 
   const sign = (payload: string) => createHmac('sha256', hmacKey).update(payload).digest('base64url');
 
@@ -195,23 +199,46 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: 
     const email = p.e;
     // Admin: entrou como admin e segue na lista (a autoridade do Google foi checada no login).
     if (p.a === 1 && admins.includes(email)) return { email, admin: true };
-    // Membro: dominio do email E o hd do login seguem permitidos; tirar qualquer um corta a sessao.
+    // Membro: dominio do email E o hd do login seguem permitidos ('*' cobre todos); tirar qualquer um corta a sessao.
+    if (anyGoogle) return { email, admin: false };
     const hd = typeof p.d === 'string' ? p.d : '';
     return domains.includes(domainOf(email)) && domains.includes(hd) ? { email, admin: false } : null;
   }
 
   function fail(res: ServerResponse, status: number, msg: string, next = '/'): void {
     res.writeHead(status, {
-      ...PAGE_HEADERS,
+      ...ACCESS_HEADERS,
       'set-cookie': `${STATE_COOKIE}=; ${cookieAttrs(GOOGLE_CALLBACK, 0, secure)}`,
-    }).end(FAIL_HTML(msg, next));
+    }).end(renderAccessPage(template, {
+      title: 'Entrar', heading: 'Não deu para entrar', lead: msg,
+      googleHref: `${GOOGLE_START}?next=${encodeURIComponent(next)}`, googleLabel: 'Tentar de novo com Google',
+      note: 'Tem um link de convite ou o QR da sala? Abra o link: ele entra direto.',
+      back: { href: '/', label: 'Voltar ao início' },
+    }));
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string, params: URLSearchParams): Promise<boolean> {
     if (path !== GOOGLE_START && path !== GOOGLE_CALLBACK && path !== GOOGLE_LOGOUT) return false;
-    // Sair e POST com token anti-CSRF (outro site nao desloga ninguem); o resto e GET (HEAD nao gasta o codigo do callback).
+    // Sair: GET mostra a confirmacao, POST com token anti-CSRF sai (outro site nao desloga ninguem).
+    // O resto e GET (HEAD nao gasta o codigo do callback).
+    if (path === GOOGLE_LOGOUT && req.method === 'GET') {
+      const s = session(req);
+      const logout = { action: GOOGLE_LOGOUT, csrf: csrf(req) };
+      // Cancelar volta para a tela de onde veio (controle com a sala, espectadora), nunca para outro site.
+      const back = safeNext(params.get('back'));
+      res.writeHead(200, ACCESS_HEADERS).end(renderAccessPage(template, s
+        ? { title: 'Sair', heading: 'Sair do septower?', lead: `Conectado como ${s.email}. Sair encerra a sessão neste aparelho.`,
+          logout, back: { href: back, label: 'Voltar sem sair' } }
+        : cookie(req, sessionName)
+          // Sessao vencida: o cookie ainda existe e sair apaga ele (e a chave do link e o convite).
+          ? { title: 'Sair', heading: 'Sua sessão já terminou', lead: 'Você pode limpar o acesso guardado neste aparelho.',
+            logout, back: { href: '/', label: 'Voltar ao início' } }
+          : { title: 'Sair', heading: 'Nenhuma conta conectada', lead: 'Este aparelho não está conectado com Google.',
+            back: { href: '/', label: 'Voltar ao início' } }));
+      return true;
+    }
     const want = path === GOOGLE_LOGOUT ? 'POST' : 'GET';
-    if (req.method !== want) { res.writeHead(405, { allow: want }).end(); return true; }
+    if (req.method !== want) { res.writeHead(405, { allow: path === GOOGLE_LOGOUT ? 'GET, POST' : want }).end(); return true; }
     if (path === GOOGLE_LOGOUT) {
       const form = await readForm(req);
       // Sessao vencida tambem sai: o token anti-CSRF e preso ao cookie, nao a validade dele.

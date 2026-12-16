@@ -26,6 +26,7 @@ Tokens canônicos ficam em `packages/design-tokens/tokens.css` e são consumidos
 | `--st-surface` | cartões e agrupamentos |
 | `--st-border` | bordas de cartões e separadores |
 | `--st-danger` | estados de erro |
+| `--st-google-fill`, `--st-google-hover`, `--st-google-stroke`, `--st-google-text` | só o botão "Entrar com Google" das páginas de acesso, no tema claro das diretrizes de marca do Google |
 | `--st-border-strong` | borda de botão secundário e peças da ilustração |
 | `--st-gold-soft` | hover da ação principal |
 | `--st-veil`, `--st-veil-strong` | véus translúcidos sobre o fundo (botão secundário, teclas do celular) |

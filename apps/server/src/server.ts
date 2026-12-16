@@ -1,6 +1,6 @@
 // HTTP (arena e controle) + WebSocket /ws no mesmo porto. Unico lugar onde a fisica roda.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
@@ -10,8 +10,9 @@ import {
   initPhysics, parseClientMsg, PHYSICS, MAX_MESSAGE_BYTES, ROOM_CODE_LENGTH, ROOM_CODE_LETTERS,
   type ClientMsg, type ServerMsg,
 } from '@septower/shared';
+import { ACCESS_HEADERS, renderAccessPage } from './access-page.js';
 import { adminHtml } from './admin.js';
-import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_START, PAGE_HEADERS, readForm, type GoogleAuthOptions } from './google-auth.js';
+import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_ME, GOOGLE_START, PAGE_HEADERS, readForm, type GoogleAuthOptions } from './google-auth.js';
 import { Room, type Peer } from './room.js';
 
 export interface ServerOptions {
@@ -188,18 +189,26 @@ export const ACCESS_COOKIE = 'septower_k';
 export const JOIN_COOKIE = 'septower_j';
 const ACCESS_MAX_AGE = 30 * 24 * 3600;
 /**
- * Pagina neutra para quem chega sem a chave: nenhum nome, papel ou traco do time.
+ * Pagina para quem chega sem acesso: nenhum nome, papel ou traco do time, com o visual da landing.
  * Diz que o site esta no ar: "Acesso restrito" sozinho foi lido como queda (2026-12-07).
  */
 // /** [decision] texto explica que o servico responde e como entrar · @context relato de "site fora" com /healthz ok e raiz em 401
 //  · @reason a pagina so dizia "Acesso restrito", lida como queda · @impact segue 401, sem nomes; so o texto muda */
-const DENIED_HTML = (googleNext?: string) => '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow">'
-  + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acesso restrito</title>'
-  + '<p>O site está no ar, mas só abre com o link de convite.</p>'
-  + '<p>Abra o link ou escaneie o QR da sala. Se já entrou antes neste aparelho, abra o link original de novo.</p>'
-  // Sem nome de dominio na pagina: ela segue sem traco do time; quem decide quem entra e o servidor.
-  + (googleNext === undefined ? '' : `<p><a href="${GOOGLE_START}?next=${encodeURIComponent(googleNext)}">Entrar com Google</a> (conta do trabalho)</p>`)
-  + '\n';
+const deniedPage = (template: string | null, googleNext?: string) => renderAccessPage(template, googleNext === undefined
+  ? { title: 'Entrar', heading: 'Entre para jogar', lead: 'O septower está no ar, mas só abre com o link de convite.',
+    note: 'Abra o link ou escaneie o QR da sala. Se já entrou antes neste aparelho, abra o link original de novo.',
+    back: { href: '/', label: 'Voltar ao início' } }
+  // Sem nome de dominio na pagina: quem decide quem entra e o servidor.
+  : { title: 'Entrar', heading: 'Entre para jogar', lead: 'O septower está no ar. Entre com sua conta Google para abrir a arena ou o controle.',
+    googleHref: `${GOOGLE_START}?next=${encodeURIComponent(googleNext)}`,
+    note: 'Tem um link de convite ou o QR da sala? Abra o link: ele entra direto.',
+    back: { href: '/', label: 'Voltar ao início' } });
+
+/** Molde das paginas de acesso, do build do site; null sem ele (testes, dev sem build). */
+function accessTemplate(siteDir: string | null): string | null {
+  if (!siteDir) return null;
+  try { return readFileSync(join(siteDir, 'acesso.html'), 'utf8'); } catch { return null; }
+}
 
 const keyHash = (s: string) => createHash('sha256').update(s).digest();
 function sameKey(given: string | null | undefined, want: Buffer): boolean {
@@ -347,7 +356,8 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
   const accessCookie = (secure: string) =>
     `${ACCESS_COOKIE}=${encodeURIComponent(accessKeyRaw!)}; Path=/; Max-Age=${ACCESS_MAX_AGE}; HttpOnly; SameSite=Lax${secure}`;
   if (o.google && (!accessKey || !publicBase)) throw new Error('login Google exige accessKey e publicUrl');
-  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase, [ACCESS_COOKIE, JOIN_COOKIE]) : null;
+  const template = accessTemplate(dirs.site);
+  const google = o.google && publicBase ? createGoogleAuth(o.google, publicBase, [ACCESS_COOKIE, JOIN_COOKIE], template) : null;
   /** Chave do link ou sessao Google valida: os dois abrem as paginas e o /ws. */
   const allowed = (req: IncomingMessage) => !accessKey || sameKey(cookieValue(req, ACCESS_COOKIE), accessKey) || !!google?.session(req);
   // Convite por sala: com login Google ligado o QR leva um token so daquela sala, nunca a chave global.
@@ -388,6 +398,15 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       return;
     }
     if (path === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(ROBOTS_TXT); return; }
+    // Arena e controle perguntam se ha conta Google para mostrar "Sair" (204 sem sessao ou sem login Google).
+    // Fora do gate de proposito: sem acesso a resposta e so 204. Sem CORS, so a propria origem le o email.
+    if (path === GOOGLE_ME) {
+      const s = google?.session(req);
+      const h = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+      if (s) res.writeHead(200, { ...h, 'content-type': 'application/json' }).end(JSON.stringify({ email: s.email }));
+      else res.writeHead(204, h).end();
+      return;
+    }
     if (accessKey) {
       const raw = req.url ?? '/';
       const q = raw.indexOf('?');
@@ -433,7 +452,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
       // Raiz e assets da landing são públicos; as rotas do jogo e o WS seguem atrás do gate.
       const sitePublic = dirs.site !== null && (path === '/' || path === '/index.html' || path === '/site-assets' || path.startsWith('/site-assets/'));
       if (!sitePublic && !allowed(req) && !((path === '/play' || path.startsWith('/play/')) && joinTokensOf(req).length > 0)) {
-        res.writeHead(401, PAGE_HEADERS).end(DENIED_HTML(google ? raw : undefined));
+        res.writeHead(401, ACCESS_HEADERS).end(deniedPage(template, google ? raw : undefined));
         return;
       }
     }
