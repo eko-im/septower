@@ -139,7 +139,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { previewCount: 3, lowMassMul: 1.15, lowMassBelowY: 3, fallSpeedMul: 1.15 },
   },
   {
-    id: 'brisa', name: 'Brisa', role: 'gerente', title: 'A Maestrina do Alinhamento',
+    id: 'brisa', name: 'Brisa', role: 'Manager', title: 'A Maestrina do Alinhamento',
     flavor: 'Quando a torre perde o compasso, a maestrina rege até o balanço.',
     passive: { name: 'Gestão de Crise', text: 'Torre torta além de 12 graus? Ela segura firme por 2 s.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Daily Surpresa', text: 'Solda os 3 últimos blocos ou trava o giro de 1 alvo escolhido.', implemented: { sim: true, ui: true } },
@@ -150,7 +150,7 @@ export const ROSTER: readonly Character[] = [
     },
   },
   {
-    id: 'tavio', name: 'Tavio', role: 'ops', title: 'O Domador de Enxames de Robôs',
+    id: 'tavio', name: 'Tavio', role: 'ai-ops', title: 'O Domador de Enxames de Robôs',
     flavor: 'A sombra ensaia o encaixe. Quem dá a última palavra é você.',
     passive: { name: 'Copiloto Heurístico', text: 'Ao receber uma peça, vê a sombra do encaixe sugerido.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Orquestração Swarm', text: 'Corrige 1 bloco torto ou esconde a fila dos rivais.', implemented: { sim: true, ui: true } },
@@ -158,7 +158,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { rotationRateLimit: 7, rateLimitLockSeconds: 1.2 },
   },
   {
-    id: 'hugo', name: 'Hugo', role: 'PO', title: 'O Senhor do Backlog',
+    id: 'hugo', name: 'Hugo', role: 'PO, SA', title: 'O Senhor do Backlog',
     flavor: 'Cabem duas peças na reserva. Até o plano B trouxe um plano B.',
     passive: { name: 'Backlog Priorizado', text: '2 slots de Hold: guarda duas peças para depois.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Repriorização do Backlog', text: 'Sua próxima peça vira viga reta, ou o alvo ganha um cubo NFR 2x2x2.', implemented: { sim: true, ui: true } },
@@ -200,7 +200,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { megaPieceEvery: 12, lowMassMul: 1.2, lowMassBelowY: -1, highCooldownMul: 1 / 1.2 },
   },
   {
-    id: 'dimas', name: 'Dimas', role: 'PM', title: 'O Guardião do Cronograma',
+    id: 'dimas', name: 'Dimas', role: 'PM, SA', title: 'O Guardião do Cronograma',
     flavor: 'O laser risca uma linha no ar. A gravidade não assina o relatório.',
     passive: { name: 'Mitigação de Risco', text: '1 escudo por partida anula a 1ª magia dark recebida.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Cobrança de Status', text: 'Guia laser, ou um Status Report na tela dos rivais.', implemented: { sim: true, ui: true } },
@@ -208,7 +208,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { lostBlockPenaltyPieces: 2, lostBlockPenaltyFallMul: 1.25, shields: 1 },
   },
   {
-    id: 'ciro', name: 'Ciro', role: 'QA', title: 'O Caçador de Edge Cases',
+    id: 'ciro', name: 'Ciro', role: 'BA, QA', title: 'O Caçador de Edge Cases',
     flavor: 'Um bloco gira depressa. O detetive já tem uma pista.',
     passive: { name: 'Raio-X de Qualidade', text: 'Destaca blocos que giram depressa nas torres.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Achei o Bug!', text: 'Liga o Quality Gate, ou manda uma peça de gelatina ao alvo.', implemented: { sim: true, ui: true } },
@@ -216,7 +216,7 @@ export const ROSTER: readonly Character[] = [
     modifiers: { finishHoldExtraSeconds: 0.25, stressVision: { angularSpeed: 1.5, holdSeconds: 0.5 } },
   },
   {
-    id: 'jonas', name: 'Jonas', role: 'infra', title: 'O Organizador de Cabos',
+    id: 'jonas', name: 'Jonas', role: 'Laçador da Arena', title: 'O Organizador de Cabos',
     flavor: 'No quarto pouso, a abraçadeira firma o bloco da vez. Até o balanço fica alinhado.',
     passive: { name: 'Abraçadeira Certeira', text: 'A cada 4 pousos, a abraçadeira firma o bloco por 1,5 s.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Organização de Cabos', text: 'Arruma a própria torre por 3 s ou puxa pelo cabo a peça do rival pro meio.', implemented: { sim: true, ui: true } },
@@ -227,7 +227,7 @@ export const ROSTER: readonly Character[] = [
     },
   },
   {
-    id: 'yara', name: 'Yara', role: 'arquiteta', title: 'A Arquiteta da Torre Perfeita',
+    id: 'yara', name: 'Yara', role: 'designer, arquiteta', title: 'A Arquiteta da Torre Perfeita',
     flavor: 'A planta é do rival. O S é por conta da Yara.',
     passive: { name: 'Cálculo Estrutural', text: 'Blocos pousados ganham +25% de atrito: a estrutura fica firme.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Planta Aprovada', text: 'Blinda a obra com 1 escudo ou manda ao rival uma peça S fora do projeto.', implemented: { sim: true, ui: true } },
