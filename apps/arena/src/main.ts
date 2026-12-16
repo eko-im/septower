@@ -43,12 +43,17 @@ endBtn.addEventListener('click', () => send({ t: 'end' }));
 hud.root.append(endBtn);
 document.getElementById('ui')!.append(hud.root, lobby.root, resultsUi.root);
 // Sair: so aparece com conta Google conectada (GET /auth/logout pede confirmacao). Fora das cenas ?demo= (capturas do CI).
+// Abre em outra aba: sair desta pagina fecharia o socket e a sala perderia a anfitria antes de confirmar.
 if (!demo) {
+  // Antes da primeira mensagem do servidor so o lobby aparece (o link nao fica sob HUD ou resultados).
+  hud.root.hidden = resultsUi.root.hidden = true;
   void fetch('/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
     if (r.status !== 200) return;
     const out = document.createElement('a');
     out.className = 'logout';
     out.href = '/auth/logout';
+    out.target = '_blank';
+    out.rel = 'noopener';
     out.textContent = 'Sair';
     lobby.root.append(out);
   }, () => {});

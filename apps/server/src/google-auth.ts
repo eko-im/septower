@@ -224,9 +224,11 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: 
     if (path === GOOGLE_LOGOUT && req.method === 'GET') {
       const s = session(req);
       const logout = { action: GOOGLE_LOGOUT, csrf: csrf(req) };
+      // Cancelar volta para a tela de onde veio (controle com a sala, espectadora), nunca para outro site.
+      const back = safeNext(params.get('back'));
       res.writeHead(200, ACCESS_HEADERS).end(renderAccessPage(template, s
         ? { title: 'Sair', heading: 'Sair do septower?', lead: `Conectado como ${s.email}. Sair encerra a sessão neste aparelho.`,
-          logout, back: { href: '/arena/', label: 'Continuar jogando' } }
+          logout, back: { href: back, label: 'Voltar sem sair' } }
         : cookie(req, sessionName)
           // Sessao vencida: o cookie ainda existe e sair apaga ele (e a chave do link e o convite).
           ? { title: 'Sair', heading: 'Sua sessão já terminou', lead: 'Você pode limpar o acesso guardado neste aparelho.',
@@ -236,7 +238,7 @@ export function createGoogleAuth(o: GoogleAuthOptions, base: string, alsoClear: 
       return true;
     }
     const want = path === GOOGLE_LOGOUT ? 'POST' : 'GET';
-    if (req.method !== want) { res.writeHead(405, { allow: want }).end(); return true; }
+    if (req.method !== want) { res.writeHead(405, { allow: path === GOOGLE_LOGOUT ? 'GET, POST' : want }).end(); return true; }
     if (path === GOOGLE_LOGOUT) {
       const form = await readForm(req);
       // Sessao vencida tambem sai: o token anti-CSRF e preso ao cookie, nao a validade dele.

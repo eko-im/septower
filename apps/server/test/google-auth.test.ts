@@ -1,7 +1,7 @@
 // Entrar com Google + /admin/: id_token assinado (JWKS), PKCE, dominio (hd) e admins conferidos no servidor,
 // sessao propria assinada e revogavel pela configuracao.
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -128,6 +128,8 @@ describe('entrar com Google', () => {
     const site = mkdtempSync(join(tmpdir(), 'septower-site-'));
     writeFileSync(join(site, 'index.html'), '<!doctype html><title>landing</title>');
     writeFileSync(join(site, 'acesso.html'), '<!doctype html><title>__SEPTOWER_TITLE__</title><link rel="stylesheet" href="/site-assets/acesso.css"><main>__SEPTOWER_BODY__</main>');
+    mkdirSync(join(site, 'site-assets'));
+    writeFileSync(join(site, 'site-assets', 'acesso.css'), '.gate-card{}');
     const s = await boot({ staticDirs: { arena: dist, play: dist, site } });
     const r = await get(s.port, '/arena/');
     expect(r.status).toBe(401);
@@ -135,7 +137,9 @@ describe('entrar com Google', () => {
     expect(r.body).toContain('<title>Entrar · septower</title>');
     expect(r.body).toContain('/auth/google?next=%2Farena%2F');
     // O CSS da pagina de acesso e publico (mesmo caminho dos assets da landing).
-    expect((await get(s.port, '/site-assets/acesso.css')).status).not.toBe(401);
+    const css = await get(s.port, '/site-assets/acesso.css');
+    expect(css.status).toBe(200);
+    expect(css.headers['content-type']).toMatch(/text\/css/);
     const plain = await get((await boot()).port, '/arena/');
     expect(plain.body).toContain('<main class="gate">');
   });
@@ -479,6 +483,22 @@ describe('/admin/', () => {
     expect(out.status).toBe(302);
     expect(setCookies(out).map((c) => c.split('=')[0])).toEqual([SESSION_COOKIE, ACCESS_COOKIE, JOIN_COOKIE]);
     expect(setCookies(out)[0]).toMatch(/Max-Age=0/);
+  });
+
+  it('membro sai pelo formulario da confirmacao; cancelar volta para a tela de origem', async () => {
+    const s = await boot();
+    const sess = cookieNamed(await login(s.port), SESSION_COOKIE)!;
+    const confirm = await get(s.port, `/auth/logout?back=${encodeURIComponent('/play/?room=ABCD')}`, { cookie: sess });
+    expect(confirm.body).toContain('href="/play/?room=ABCD"');
+    // back fora do site vira '/'.
+    expect((await get(s.port, '/auth/logout?back=//evil.example', { cookie: sess })).body).not.toContain('evil.example');
+    const csrf = /name="csrf" value="([^"]+)"/.exec(confirm.body)![1]!;
+    const out = await http(s.port, '/auth/logout', { cookie: sess, 'content-type': 'application/x-www-form-urlencoded' }, 'POST', `csrf=${csrf}`);
+    expect(out.status).toBe(302);
+    expect(setCookies(out)[0]).toMatch(new RegExp(`^${SESSION_COOKIE}=;.*Max-Age=0`));
+    const head = await http(s.port, '/auth/logout', {}, 'HEAD');
+    expect(head.status).toBe(405);
+    expect(head.headers.allow).toBe('GET, POST');
   });
 
   it('sair sem conta conectada: pagina sem formulario; /auth/me diz quem esta conectado', async () => {
