@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 import { bestPlacement } from './bot.js';
 import { MAX_SEATS, PHYSICS } from './constants.js';
-import { PIECE_CELLS, PieceBag, STANDARD_KINDS, cellBoxes, rotateCells, type Cell, type PieceKind } from './pieces.js';
+import { PIECE_CELLS, PieceBag, STANDARD_KINDS, cellBoxes, cellsConnected, rotateCells, type Cell, type PieceKind } from './pieces.js';
 import type { Command } from './protocol.js';
 import { Rng } from './rng.js';
 import { SUPREME, resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
@@ -360,16 +360,15 @@ export class Match {
     // #82: nascer acima so da torre punha a peca dentro de um bloco arremessado ainda no ar; o
     // pouso sobreposto lancava a pilha (medido: 57 corpos a 70 m, 27 m/s, na vaga do Dimas).
     const y = this.topOfLanded(seat) + PHYSICS.spawnClearance - seat.mods.spawnLowerMeters;
-    const body = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(seat.originX, y, 0),
-    );
+    // Raul (Prospeccao Ativa): nasce `spawnOffset` m fora do centro, um lado a cada peca.
+    const at = { x: seat.originX + seat.mods.spawnOffset * (seat.piecesSpawned % 2 === 0 ? 1 : -1), y, z: 0 };
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, at.z));
     let cells = [...PIECE_CELLS[kind]];
     // Mara (Dinamica de Grupo): a peca n nasce girada n * spawnSpin quartos de volta (z), se couber.
     const spin = (seat.mods.spawnSpin * seat.piecesSpawned) % 4;
     if (spin > 0) {
       let turned = cells;
       for (let i = 0; i < spin; i++) turned = rotateCells(turned, 'z', 1);
-      const at = { x: seat.originX, y, z: 0 };
       if (this.inLane(seat, turned, at) && this.canPlace(turned, at, body)) cells = turned;
     }
     const penalized = seat.penaltyPiecesLeft > 0;
@@ -388,7 +387,7 @@ export class Match {
       seat.active.placementHint = plan && { x: plan.x, y: plan.y, z: plan.z, cells: plan.cells };
     }
     // Zeno light: a peca em queda ja e sensor (buildColliders); so o ponto de volta muda.
-    if (seat.fx.has('z-index')) seat.phaseClear = { x: seat.originX, y, z: 0 };
+    if (seat.fx.has('z-index')) seat.phaseClear = at;
   }
 
   private buildColliders(p: ActivePiece): void {
@@ -754,6 +753,7 @@ export class Match {
     const id = seat.character;
     if (!id || seat.charge < 1) return;
     const ev = { tick: this.tick, from: seat.index, side, character: id };
+    let progress = 0; // Raul (Comissao): o acerto dark no rival ja adianta pousos da proxima carga
     if (side === 'light') {
       if (id === 'dorval') return; // so tem a metade dark
       this.events.push({ ...ev, type: 'cast' });
@@ -773,11 +773,12 @@ export class Match {
         this.darkReceived(t);
         t.hitsTaken++;
         this.events.push({ ...ev, type: 'hit', to: t.index });
+        if (t !== seat) progress = this.mode.chargePerLand * seat.mods.hitCommission;
       }
     }
     seat.charge = Math.max(0, seat.charge - 1); // o corte de verba do Felix devolvido ja tirou esta carga
     seat.casts++;
-    seat.chargeProgress = 0;
+    seat.chargeProgress = progress;
     seat.magicCooldown = this.ticks(this.mode.magicCooldownSeconds * seat.mods.magicCooldownMul);
   }
 
@@ -931,6 +932,19 @@ export class Match {
         return;
       case 'olga': seat.retort = true; return; // Reconvencao: a proxima magia dark recebida volta
       case 'mara': seat.recruitNext = true; return; // Recrutamento: a proxima peca e a que melhor encaixa
+      case 'raul': {
+        // Desconto: a peca da vez perde `discountCells` cubos (o mais alto que nao parte a peca; empate: maior x, depois maior z).
+        const p = seat.active;
+        if (!p) return;
+        for (let i = 0; i < SUPREME.raul.discountCells && p.cells.length > 1; i++) {
+          const order = [...p.cells].sort((a, b) => b[1] - a[1] || b[0] - a[0] || b[2] - a[2]);
+          const cut = order.find((c) => cellsConnected(p.cells.filter((x) => x !== c)));
+          if (!cut) break;
+          p.cells = p.cells.filter((x) => x !== cut);
+        }
+        this.buildColliders(p);
+        return;
+      }
     }
   }
 
@@ -1092,6 +1106,24 @@ export class Match {
         t.gustTicks = Math.max(t.gustTicks, this.darkTicks(t, SUPREME.mara.gustSeconds));
         this.blow(t);
         return;
+      case 'raul': {
+        // Venda Casada: a peca ativa do alvo ganha `bundleCells` cubos colados (1o vizinho livre de cada cubo: em cima, direita, esquerda, embaixo).
+        const p = t.active;
+        if (!p) return;
+        const pos = p.body.translation();
+        const dirs: Cell[] = this.difficulty.lockZ
+          ? [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0]]
+          : [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+        for (let i = 0; i < SUPREME.raul.bundleCells; i++) {
+          const has = new Set(p.cells.map(String));
+          const add = p.cells.flatMap(([x, y, z]) => dirs.map(([dx, dy, dz]): Cell => [x + dx, y + dy, z + dz]))
+            .find((c) => !has.has(String(c)) && this.inLane(t, [c], pos) && this.canPlace([c], pos, p.body));
+          if (!add) break;
+          p.cells = [...p.cells, add];
+        }
+        this.buildColliders(p);
+        return;
+      }
     }
   }
 

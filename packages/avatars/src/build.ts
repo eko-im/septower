@@ -696,6 +696,22 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       ['#43a047', '#fdd835', s.accent].forEach((hex, i) => k.ball(o, 'matte', hex, 0.07, [c[0]! - 0.07, c[1]! + 0.09 - i * 0.1, c[2]! + 0.02], [1, 1, 0.4]));
       return;
     }
+    case 'necktie': {
+      // Gravata na cor dele: no no pescoco, lamina comprida pelo peito e uma listra na cor do brilho.
+      const o = { prop: id, part: 'body' as const };
+      k.box(o, 'matte', s.accent, [0.11, 0.08, 0.05], [0, 1.15, torsoZ + 0.01]);
+      k.box(o, 'matte', s.accent, [0.13, 0.4, 0.04], [0, 0.9, torsoZ + 0.01]);
+      k.box(o, 'matte', s.glow, [0.135, 0.03, 0.045], [0, 0.97, torsoZ + 0.012]);
+      return;
+    }
+    case 'smartphone': {
+      // Celular na mao direita: corpo preto e a tela acesa na cor do brilho dele.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.04, H.z + 0.16];
+      k.box(o, 'matte', '#15171c', [0.14, 0.26, 0.03], c);
+      k.box(o, 'glow', s.glow, [0.12, 0.21, 0.01], [c[0]!, c[1]!, c[2]! + 0.02], undefined, 1.3);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

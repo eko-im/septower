@@ -332,6 +332,12 @@ describe('tracos do elenco ficticio', () => {
     expect(hairMesh('mara')).toBe(true);
   });
 
+  test('Raul: topete castanho escuro, gravata e celular na mao', () => {
+    for (const p of ['necktie', 'smartphone']) both('raul', p);
+    expect(AVATARS.raul.hairStyle).toBe('swoop');
+    expect(hairMesh('raul')).toBe(true);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

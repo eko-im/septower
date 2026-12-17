@@ -802,3 +802,73 @@ describe('Mara (RH)', () => {
     }
   });
 });
+
+describe('Raul (comercial)', () => {
+  const mods = resolveModifiers('raul');
+
+  it('Comissao: magia dark que acerta o rival ja adianta 1 pouso da proxima carga; anulada, devolvida ou sem Raul, nada', () => {
+    const after = (from: CharacterId, target: CharacterId | null) => {
+      const m = make([from, target]);
+      if (target === 'olga') {
+        charged(m, 1);
+        send(m, 1, { t: 'magic', side: 'light' }); // reconvencao armada: a magia volta para quem lancou
+      }
+      charged(m, 0);
+      send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      const out = { progress: m.seats[0]!.chargeProgress, land: m.mode.chargePerLand };
+      m.free();
+      return out;
+    };
+    const hit = after('raul', null);
+    expect(hit.progress).toBeGreaterThan(0);
+    expect(hit.progress).toBe(hit.land * mods.hitCommission);
+    expect(after('pedro', null).progress).toBe(0);
+    expect(after('raul', 'dimas').progress).toBe(0); // o escudo anulou
+    expect(after('raul', 'olga').progress).toBe(0); // voltou para ele
+  });
+
+  it('Desconto (light): a peca da vez perde 1 cubo sem partir (no Z sai o de cima que nao solta o resto) e a arena recebe a forma nova', () => {
+    const m = make(['raul']);
+    const s = m.seats[0]!;
+    s.active!.cells = [...PIECE_CELLS.Z];
+    m.shapes();
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'light' });
+    expect(s.charge).toBe(0);
+    expect(s.active!.cells.map(String).sort()).toEqual(['0,0,0', '0,1,0', '1,0,0']);
+    expect(m.shapes().map((x) => x.cells.length)).toEqual([PIECE_CELLS.Z.length - SUPREME.raul.discountCells]);
+    m.free();
+  });
+
+  it('Venda Casada (dark): a peca ativa do alvo ganha 1 cubo colado, no mesmo lugar, e pousa com ele', () => {
+    const m = make(['raul', null]);
+    const t = m.seats[1]!;
+    const before = t.active!.cells.map(String);
+    const x = t.active!.body.translation().x;
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    const cells = t.active!.cells;
+    const [added, ...more] = cells.filter((c) => !before.includes(String(c)));
+    expect(cells).toHaveLength(before.length + SUPREME.raul.bundleCells);
+    expect(more).toEqual([]);
+    expect(cells.some((c) => Math.abs(c[0] - added![0]) + Math.abs(c[1] - added![1]) + Math.abs(c[2] - added![2]) === 1)).toBe(true);
+    expect(t.active!.body.translation().x).toBe(x);
+    nextPiece(m, 1);
+    expect(m.cellCenters(t.landed.at(-1)!)).toHaveLength(cells.length);
+    m.free();
+  });
+
+  it('Prospeccao Ativa: cada peca nasce 1 m fora do centro, um lado de cada vez; sem Raul, no centro', () => {
+    for (const c of ['raul', null] as const) {
+      const m = make([c]);
+      const s = m.seats[0]!;
+      for (let n = 1; n <= 4; n++) {
+        expect(s.piecesSpawned).toBe(n);
+        const off = c ? mods.spawnOffset * (n % 2 === 0 ? 1 : -1) : 0;
+        expect(s.active!.body.translation().x - s.originX, `${c} peca ${n}`).toBe(off);
+        nextPiece(m, 0);
+      }
+      m.free();
+    }
+  });
+});

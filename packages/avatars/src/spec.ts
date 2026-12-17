@@ -33,7 +33,7 @@ export type PropId =
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
   | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
   | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book' | 'barcode-slip'
-  | 'law-code' | 'scales-pin' | 'id-lanyard' | 'survey-board';
+  | 'law-code' | 'scales-pin' | 'id-lanyard' | 'survey-board' | 'necktie' | 'smartphone';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -181,6 +181,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#f3e5d0', bottom: '#3e4a5c', hair: '#8a4b22', hairStyle: 'long-curls', skin: TOY_SKIN, accent: '#e65100', glow: '#ffab40',
     build: { width: 0.96, height: 1.14 }, props: ['id-lanyard', 'survey-board'],
     look: 'cachos longos acobreados, camisa creme, cracha no cordao laranja, prancheta da pesquisa de clima com carinhas',
+  },
+  // Comercial: topete castanho escuro, camisa azul-clara, gravata azul e o celular sempre na mao.
+  raul: {
+    top: '#d6e4f5', bottom: '#2b3442', hair: '#2a1d14', hairStyle: 'swoop', skin: TOY_SKIN, accent: '#1565c0', glow: '#64b5f6',
+    build: { width: 1.04, height: 1.08 }, props: ['necktie', 'smartphone'],
+    look: 'topete castanho escuro, camisa azul-clara, gravata azul, celular sempre na mao',
   },
 };
 

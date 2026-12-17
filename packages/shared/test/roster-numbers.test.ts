@@ -175,6 +175,14 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     supreme: [SUPREME.mara.gustSeconds],
     deficiency: [],
   },
+  raul: {
+    // "... já adianta 1 pouso da próxima carga."
+    passive: [m('raul').hitCommission],
+    // "... perde 1 cubo ... ganha 1 cubo."
+    supreme: [SUPREME.raul.discountCells, SUPREME.raul.bundleCells],
+    // "... nasce 1 m fora do centro ..."
+    deficiency: [m('raul').spawnOffset],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

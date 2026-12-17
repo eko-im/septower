@@ -152,6 +152,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: a proxima peca e a padrao que melhor encaixa na torre (forcedNext)', A('spell:light')), felt('dark: rajada de vento na torre do alvo por 3 s', A('spell:dark'))],
     deficiency: [seen('cada peca nasce girada 1/4 de volta a mais que a anterior', C('trait:spawnSpin'))],
   },
+  raul: {
+    passive: [felt('magia dark que acerta o rival adianta 1 pouso da carga', C('trait:hitCommission'))],
+    supreme: [seen('light: a peca da vez perde 1 cubo (forma nova)', A('spell:light')), seen('dark: a peca do alvo ganha 1 cubo (forma nova)', A('spell:dark'))],
+    deficiency: [felt('peca nasce 1 m fora do centro, um lado de cada vez', C('trait:spawnOffset'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

@@ -10,7 +10,7 @@ export type CharacterId =
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
   | 'nilo' | 'lia' | 'rita' | 'ari'
   | 'vera' | 'felix' | 'gilda' | 'pedro'
-  | 'olga' | 'mara';
+  | 'olga' | 'mara' | 'raul';
 
 export interface Modifiers {
   previewCount: number;
@@ -96,6 +96,10 @@ export interface Modifiers {
   windMul: number;
   /** Mara: quartos de volta (z) que cada peca nova nasce girada a mais que a anterior. 0 = no giro da tabela. */
   spawnSpin: number;
+  /** Raul: magia dark que acerta o rival (nem anulada nem devolvida) ja soma estes pousos a proxima carga. 0 = nada. */
+  hitCommission: number;
+  /** Raul: a peca nasce estes metros fora do centro, um lado a cada peca. 0 = no centro. */
+  spawnOffset: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -140,6 +144,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   magicCooldownMul: 1,
   windMul: 1,
   spawnSpin: 0,
+  hitCommission: 0,
+  spawnOffset: 0,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -171,6 +177,8 @@ export const SUPREME = {
   olga: { slowInputMul: 2, slowInputSeconds: 4 },
   /** Mara: a light faz a proxima peca ser a padrao que melhor encaixa na torre; a dark soma `gustForce` N de vento por celula na torre do alvo por `gustSeconds`. */
   mara: { gustSeconds: 3, gustForce: 1.5 },
+  /** Raul: a light tira `discountCells` cubos da peca da vez (sem parti-la); a dark cola `bundleCells` cubos na peca ativa do alvo. */
+  raul: { discountCells: 1, bundleCells: 1 },
 } as const;
 
 export interface Ability {
@@ -376,6 +384,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Recrutamento e Seleção', text: 'Recruta a peça certa (a próxima é a que melhor encaixa na torre), ou deixa o clima tenso no alvo: rajada de vento na torre dele por 3 s.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Dinâmica de Grupo', text: 'Cada peça nova chega numa dinâmica diferente: nasce girada um quarto de volta a mais que a anterior.', implemented: { sim: true, ui: true } },
     modifiers: { windMul: 0.4, spawnSpin: 1 },
+  },
+  {
+    id: 'raul', name: 'Raul', role: 'comercial', title: 'O Rei do Fechamento',
+    flavor: 'Fecha negócio até no elevador. E ainda oferece a garantia estendida.',
+    passive: { name: 'Comissão', text: 'Cada magia dark que acerta o rival já adianta 1 pouso da próxima carga.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Proposta Irrecusável', text: 'Dá desconto (a peça da vez perde 1 cubo), ou faz venda casada no alvo: a peça dele ganha 1 cubo.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Prospecção Ativa', text: 'Sempre atrás de cliente novo: cada peça nasce 1 m fora do centro, um lado de cada vez.', implemented: { sim: true, ui: true } },
+    modifiers: { hitCommission: 1, spawnOffset: 1 },
   },
 ];
 

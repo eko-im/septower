@@ -44,7 +44,7 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
   | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters' | 'autoOrient' | 'noHold'
   | 'startHold' | 'noPreview' | 'lostChargeRefund' | 'spawnLock' | 'shieldEvery' | 'moveCooldownMul' | 'darkDurationMul' | 'magicCooldownMul'
-  | 'windMul' | 'spawnSpin';
+  | 'windMul' | 'spawnSpin' | 'hitCommission' | 'spawnOffset';
 
 export interface Trait {
   id: TraitId;
@@ -104,6 +104,8 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.magicCooldownMul !== 1) out.push({ id: 'magicCooldownMul', icon: '§', text: `parecer prévio: recarga da magia +${pct(m.magicCooldownMul)}%` });
   if (m.windMul !== 1) out.push({ id: 'windMul', icon: '☁', text: `pesquisa de clima: vento -${pct(m.windMul)}%` });
   if (m.spawnSpin !== 0) out.push({ id: 'spawnSpin', icon: '↻', text: 'dinâmica de grupo: cada peça nasce ¼ de volta mais girada' });
+  if (m.hitCommission > 0) out.push({ id: 'hitCommission', icon: '$', text: `comissão: acerto dark adianta ${sec(m.hitCommission)} pouso da carga` });
+  if (m.spawnOffset !== 0) out.push({ id: 'spawnOffset', icon: '↔', text: `prospecção ativa: peça nasce ${sec(m.spawnOffset)} m fora do centro` });
   return out;
 }
 

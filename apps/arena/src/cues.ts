@@ -66,6 +66,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   pedro: { light: `Prorrogação: ${SUPREME.pedro.slowNext + 1} peças mais devagar`, dark: `Juros de mora: peça mais rápida por ${secs(SUPREME.pedro.fastSeconds)}` },
   olga: { light: 'Reconvenção: a próxima magia dark volta', dark: `Prazo em dobro: mover e girar mais lentos por ${secs(SUPREME.olga.slowInputSeconds)}` },
   mara: { light: 'Recrutamento: a próxima peça é a que melhor encaixa', dark: `Clima tenso: rajada na torre por ${secs(SUPREME.mara.gustSeconds)}` },
+  raul: { light: `Desconto: a peça da vez perdeu ${SUPREME.raul.discountCells} cubo`, dark: `Venda casada: a peça ganhou ${SUPREME.raul.bundleCells} cubo` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
