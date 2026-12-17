@@ -32,7 +32,7 @@ A rede da partida é WebSocket de verdade entre os três navegadores e o servido
 
 ## Última rodada medida
 
-2026-12-16 (21h45, UTC−3), commit `a02e60a`, servidor local como produção, Playwright 1.65.1 (WebKit 27.2 e Chromium 159), Node 22: **APROVADO**, com 40 checagens, 0 falhas e 1 aviso (a margem do QR). Cada pedido da sonda de produção confere o status esperado. RACE INTERN, 2 celulares emulados, nenhuma pessoa. A rodada 1 durou 6,3 s; o iPhone (tavio) chegou primeiro à meta de 7 m e venceu nas três telas. A produção tinha 0 partidas em curso antes e depois. No log e no JSON, nenhum valor de convite ou de chave; a pasta `OUT`, criada pelo script, tem modo 0700. Os commits seguintes deste PR só mudam docs.
+2026-12-16 (21h45, UTC−3), commit `a02e60a`, servidor local como produção, Playwright 1.65.1 (WebKit 27.2 e Chromium 159), Node 22: **APROVADO**, com 40 checagens, 0 falhas e 1 aviso (a margem do QR). Cada pedido da sonda de produção confere o status esperado. RACE INTERN, 2 celulares emulados, nenhuma pessoa. A rodada 1 durou 6,3 s; o iPhone (tavio) chegou primeiro à meta de 7 m e venceu nas três telas. A produção tinha 0 partidas em curso antes e depois. No log e no JSON, nenhum valor de convite ou de chave; a pasta `OUT`, criada pelo script, tem modo 0700.
 
 ## Rodar
 
