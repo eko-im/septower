@@ -4,7 +4,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import qrcode from 'qrcode-generator';
 import { describe, expect, it } from 'vitest';
 import { decodePng } from './png.js';
-import { checkJoinUrl, readQr, redactUrl } from './qr.js';
+import { checkJoinUrl, readQr, redact } from './qr.js';
 
 const URL_J = 'https://septower.fly.dev/play/?j=AbCdEfGhIjKlMnOpQrStUvWx&room=ABCD';
 const PANEL = [20, 18, 31];
@@ -108,9 +108,14 @@ describe('QR do campo virtual', () => {
     expect(checkJoinUrl('sala ABCD', origin, 'ABCD', true).ok).toBe(false);
   });
 
-  it('tira convite e chave do link antes de logar', () => {
-    const out = redactUrl('https://septower.fly.dev/play/?k=CHAVE&room=ABCD&j=CONVITE');
+  it('tira convite e chave do link e de um erro do Playwright, sem comer o resto do texto', () => {
+    const out = redact('https://septower.fly.dev/play/?k=CHAVE&room=ABCD&j=CONVITE');
     expect(out).not.toMatch(/CHAVE|CONVITE/);
     expect(out).toContain('room=ABCD');
+    expect(redact(out)).toBe(out);
+    const err = redact('page.goto: net::ERR_ABORTED at https://septower.fly.dev/arena/?k=CHAVE\nCall log:\n  - navigating to "https://septower.fly.dev/arena/?k=CHAVE&engine=webgl"');
+    expect(err).not.toContain('CHAVE');
+    expect(err).toContain('\nCall log:\n');
+    expect(err).toContain('&engine=webgl"');
   });
 });

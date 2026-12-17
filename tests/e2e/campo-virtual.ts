@@ -29,7 +29,7 @@ import { matchRules } from '@septower/shared';
 import type { ResultRow } from '@septower/shared/net';
 import type { CharacterId } from '@septower/shared/view';
 import { decodePng } from './png.js';
-import { QUIET_ZONE_MODULES, checkJoinUrl, readQr, redactUrl } from './qr.js';
+import { QUIET_ZONE_MODULES, checkJoinUrl, readQr, redact } from './qr.js';
 import {
   HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, seatOf, selfOf, until, watch, type Screen,
 } from './screens.js';
@@ -58,7 +58,11 @@ const PICKS: [CharacterId, CharacterId] = [COPILOT, 'hugo'];
 
 const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
-const log = (s: string) => console.log(`[${elapsed()}] ${s}`);
+/** A chave do time desta rodada (a de CAMPO_ACCESS_KEY_FILE ou a local), crua e codificada. */
+const secrets: string[] = [];
+/** Todo texto que sai (log, erro, JSON) passa por aqui: o convite `j`, a chave `k` e a propria chave viram <redacted>. */
+const scrub = (s: string) => secrets.reduce((t, x) => t.split(x).join('<redacted>'), redact(s));
+const log = (s: string) => console.log(`[${elapsed()}] ${scrub(s)}`);
 const failures: string[] = [];
 /** Achados que nao reprovam o campo virtual, mas que uma camera ou um aparelho real pode sentir. */
 const warnings: string[] = [];
@@ -96,7 +100,7 @@ async function probeProduction(base: string) {
   const http: HttpProbe[] = [];
   const probe = async (path: string, expected: number) => {
     const r = await fetch(`${base}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(45_000) });
-    http.push({ path: redactUrl(path), status: r.status, expected });
+    http.push({ path, status: r.status, expected });
     return r;
   };
   // Primeiro pedido acorda a maquina parada do Fly (auto_stop); o resto ja chega quente.
@@ -235,6 +239,7 @@ let exitCode = 0;
 try {
   const base = KEY_FILE ? PROD : (local = await startLocal()).base;
   const key = KEY_FILE ? readKeyFile(KEY_FILE) : local!.key;
+  if (key.length >= 8) secrets.push(key, encodeURIComponent(key));
   report.server = { base, gate: KEY_FILE ? 'producao' : { accessKey: true, google: true, domains: '*' } };
   log(`alvo da partida: ${target} (${base})`);
 
@@ -270,7 +275,7 @@ try {
   if (!tvQr) throw new Error('QR ilegivel no screenshot da arena');
   const decoded = tvQr.data;
   const link = checkJoinUrl(decoded, new URL(base).origin, code, true);
-  check(link.ok, `link do QR: ${redactUrl(decoded)}${link.problems.length ? ` (${link.problems.join('; ')})` : ''}`);
+  check(link.ok, `link do QR: ${decoded}${link.problems.length ? ` (${link.problems.join('; ')})` : ''}`);
   check(link.access === 'j', `QR leva o convite da sala (?j=), nao a chave do time (acesso: ${link.access})`);
   check(cropQr?.data === decoded, 'recorte do QR decodifica no mesmo link');
   const joinUrl = roomOf(arena)?.joinUrl;
@@ -281,7 +286,7 @@ try {
   const quiet = Math.min(...Object.values(tvQr.quietZone));
   if (quiet < QUIET_ZONE_MODULES) warnings.push(`margem clara do QR na TV: ${quiet} modulo(s); o padrao pede ${QUIET_ZONE_MODULES} (${JSON.stringify(tvQr.quietZone)})`);
   report.qr = {
-    decodedFrom: '01-arena-lobby-qr.png', decodedUrl: redactUrl(decoded), version: tvQr.version, quietZoneModules: tvQr.quietZone,
+    decodedFrom: '01-arena-lobby-qr.png', decodedUrl: decoded, version: tvQr.version, quietZoneModules: tvQr.quietZone,
     access: link.access, room: link.room, sameAsCrop: cropQr?.data === decoded, sameAsServer: decoded === joinUrl, sameAsPrinted: printed === decoded,
   };
   report.iosSimulator = await iosSimulator(decoded);
@@ -499,10 +504,10 @@ for (const w of warnings) log(`AVISO ${w}`);
 report.checks = checks;
 report.failures = failures;
 report.verdict = failures.length ? 'REPROVADO' : 'APROVADO';
-writeFileSync(join(out, 'campo-virtual.json'), `${JSON.stringify(report, null, 2)}\n`);
+writeFileSync(join(out, 'campo-virtual.json'), `${JSON.stringify(report, (_k, v: unknown) => (typeof v === 'string' ? scrub(v) : v), 2)}\n`);
 log(`veredito ${report.verdict}: ${join(out, 'campo-virtual.json')}`);
 if (failures.length) {
-  console.error(`\ncampo virtual: ${failures.length} falha(s) em ${elapsed()}\n${failures.join('\n')}`);
+  console.error(scrub(`\ncampo virtual: ${failures.length} falha(s) em ${elapsed()}\n${failures.join('\n')}`));
   exitCode = 1;
 } else log('campo virtual: ok');
 process.exit(exitCode);

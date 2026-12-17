@@ -34,23 +34,25 @@ export function readQr(img: Rgba): QrRead | null {
   // Cantos externos do simbolo; um modulo mede o lado dividido por 17 + 4 x versao.
   const modulePx = Math.hypot(tr.x - tl.x, tr.y - tl.y) / (17 + 4 * code.version);
   const modules = (px: number) => Math.round((px / modulePx) * 10) / 10;
-  const midY = (a: { y: number }, b: { y: number }) => Math.round((a.y + b.y) / 2);
-  const midX = (a: { x: number }, b: { x: number }) => Math.round((a.x + b.x) / 2);
   return {
     data: code.data,
     version: code.version,
     quietZone: {
-      left: modules(lightRun(img, Math.floor((tl.x + bl.x) / 2) - 1, midY(tl, bl), -1, 0)),
-      right: modules(lightRun(img, Math.ceil((tr.x + br.x) / 2), midY(tr, br), 1, 0)),
-      top: modules(lightRun(img, midX(tl, tr), Math.floor((tl.y + tr.y) / 2) - 1, 0, -1)),
-      bottom: modules(lightRun(img, midX(bl, br), Math.ceil((bl.y + br.y) / 2), 0, 1)),
+      left: modules(lightRun(img, Math.floor((tl.x + bl.x) / 2) - 1, Math.round((tl.y + bl.y) / 2), -1, 0)),
+      right: modules(lightRun(img, Math.ceil((tr.x + br.x) / 2), Math.round((tr.y + br.y) / 2), 1, 0)),
+      top: modules(lightRun(img, Math.round((tl.x + tr.x) / 2), Math.floor((tl.y + tr.y) / 2) - 1, 0, -1)),
+      bottom: modules(lightRun(img, Math.round((bl.x + br.x) / 2), Math.ceil((bl.y + br.y) / 2), 0, 1)),
     },
   };
 }
 
-/** Tira o valor de convite (`j`) e de chave (`k`) do link antes de logar ou gravar. */
-export function redactUrl(url: string): string {
-  return url.replace(/([?&](?:j|k)=)[^&#]*/g, '$1<redacted>');
+/**
+ * Tira o valor de convite (`j`) e de chave (`k`) de um link ou de um texto qualquer (erro do Playwright, log)
+ * antes de logar ou gravar. O valor acaba no primeiro `&`, `#`, espaco, aspas ou `<>`: o resto do texto fica,
+ * e um texto ja limpo passa igual.
+ */
+export function redact(text: string): string {
+  return text.replace(/([?&](?:j|k)=)[^&#\s"'<>]+/g, '$1<redacted>');
 }
 
 export interface JoinUrlCheck {

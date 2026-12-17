@@ -4,7 +4,7 @@ O #42 pede uma sessão com pessoas: dois celulares físicos leem o QR da arena c
 
 ## Recomendação
 
-1. **Rodar `npm run campo:virtual` antes de cada sessão real** e a cada mudança no caminho QR → convite → controle. É grátis, a última rodada levou 34 s com o build, e não precisa de pessoas nem de aparelhos.
+1. **Rodar `npm run campo:virtual` antes de cada sessão real** e a cada mudança no caminho QR → convite → controle. É grátis, a última rodada levou 30 s com o build, e não precisa de pessoas nem de aparelhos.
 2. **Aumentar a margem clara do QR da arena para 4 módulos antes da sessão real.** Medida nos pixels da TV: 0,2 módulo de cada lado; o padrão pede quatro ([qrcode.com](https://www.qrcode.com/en/howto/code.html)). O leitor por pixels lê assim mesmo; uma câmera pode não ler. A troca é uma linha em `apps/arena/src/ui.ts`: `qr.createDataURL(8, 2)` → `qr.createDataURL(8, 32)` (32 px são 4 módulos de 8 px). Na mesma caixa da TV os módulos ficam cerca de 17% menores (QR versão 5); uma caixa maior compensa. O QR do duelo já usa a margem padrão da biblioteca (`createDataURL(8)`, 4 módulos). A arena ficou fora deste trabalho, então a troca não entrou aqui.
 3. **Para provar Safari e Chrome reais sem pessoas, usar o AWS Device Farm**: iPhone e Android físicos, por Appium, abrindo o link que o campo virtual decodifica. Depois de 1.000 minutos-aparelho grátis (uma vez só), custa US$ 0,17 por minuto-aparelho: 2 celulares × 10 min = US$ 3,40. Pede conta AWS; a decisão é do dono.
 4. **Próximo passo grátis: o Android Emulator.** O SDK e um AVD com Google Play (API 36) já estão na estação de trabalho usada aqui. Com `-camera-back imagefile:<recorte do QR>`, a câmera do emulador vê o QR: é o mais perto de "a câmera leu" sem aparelho. Se o leitor do Android reconhece essa imagem não foi conferido, e o emulador não rodou nesta rodada. O iOS Simulator pede o Xcode completo, que não está instalado.
@@ -25,14 +25,14 @@ Com `CAMPO_ACCESS_KEY_FILE` (veja **Rodar**), o dono roda a partida inteira em p
 | Item do #42 | Provado no campo virtual | Fica para a sessão real |
 | --- | --- | --- |
 | Os dois celulares entraram pelo QR | O QR foi lido dos pixels do screenshot da TV inteira (1280×720) e do recorte. O link é o `joinUrl` que o servidor mandou à arena e o mesmo escrito na TV. WebKit com perfil de iPhone 15 e Chromium com perfil de Pixel 7 abriram esse link, cada um no seu processo, com cookies e armazenamento próprios. A sala veio preenchida, e os dois entraram só com o convite (cookie `septower_j`), sem chave nem conta Google. O convite não abre a arena (401). | A câmera lendo o QR na TV (foco, reflexo, distância, luz, margem do QR); o Safari e o Chrome instalados no celular; quem precisou digitar o endereço ou pedir ajuda. |
-| Cada telefone moveu a peça certa, mesmo vencedor, outra rodada | Os toques do roteiro chegaram ao controle como eventos touch (30 no iPhone, 43 no Android, nenhum de mouse). No iPhone, cada toque de mover ou girar mudou a peça da própria vaga na TV. Nas duas vagas a peça caiu a 30 m/s, velocidade que só o SOLTAR alcança. Mesmo vencedor na TV e nos dois celulares. A TV iniciou a rodada 2 com os dois de volta, e a anfitriã a encerrou. | Toque de dedo numa tela de verdade; a latência do aparelho e da rede da sala. |
+| Cada telefone moveu a peça certa, mesmo vencedor, outra rodada | Os toques do roteiro chegaram ao controle como eventos touch (40 no iPhone, 48 no Android, nenhum de mouse). No iPhone, cada toque de mover ou girar mudou a peça da própria vaga na TV. Nas duas vagas a peça caiu a 30 m/s, velocidade que só o SOLTAR alcança. Mesmo vencedor na TV e nos dois celulares. A TV iniciou a rodada 2 com os dois de volta, e a anfitriã a encerrou. | Toque de dedo numa tela de verdade; a latência do aparelho e da rede da sala. |
 | Entender os controles e querer jogar de novo | Nada: o item é sobre pessoas. | Tudo. |
 
 A rede da partida é WebSocket de verdade entre os três navegadores e o servidor, mas pelo loopback do Mac; a produção só foi alcançada pela internet na sonda. O #42 pede o duelo em rede local (corrida de 12 m); o campo virtual segue o caminho de produção, o modo salas, com RACE INTERN (meta de 7 m). O duelo tem um teste de tela próprio no CI (`apps/duel/test/controles.mjs`, dois Pixel 7 em `/play`), sem QR.
 
 ## Última rodada medida
 
-2026-12-16, commit `4e92822`, servidor local como produção, Playwright 1.65.1 (WebKit 27.2 e Chromium 159), Node 22: **APROVADO**, com 34 checagens, 0 falhas e 1 aviso (a margem do QR). RACE INTERN, 2 celulares emulados, nenhuma pessoa. A rodada 1 durou 9,0 s; o iPhone (tavio) chegou a 7,0 m e venceu nas três telas. A produção tinha 0 partidas em curso antes e depois. Os commits seguintes deste PR só mudam docs.
+2026-12-16, commit `dab024d`, servidor local como produção, Playwright 1.65.1 (WebKit 27.2 e Chromium 159), Node 22: **APROVADO**, com 34 checagens, 0 falhas e 1 aviso (a margem do QR). RACE INTERN, 2 celulares emulados, nenhuma pessoa. A rodada 1 durou 7,7 s; o iPhone (tavio) passou a meta de 7 m com a torre a 8,0 m e venceu nas três telas. A produção tinha 0 partidas em curso antes e depois. Os commits seguintes deste PR só mudam docs.
 
 ## Rodar
 
@@ -51,7 +51,7 @@ PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js OUT=/tmp/campo npm run campo
 | `CAMPO_ACCESS_KEY_FILE` | arquivo com a chave do time, com permissão 0600: a partida inteira roda em produção. A chave nunca vai ao log nem ao JSON. A sala criada lá fecha sozinha 10 min depois do último socket (`roomIdleMs`); fechar na hora pede sessão Google de admin. O script confere que nenhuma partida ficou em curso. |
 | `CAMPO_MATCH_MS` | teto da rodada 1 (padrão 240 s; a RACE tem tempo-limite de 180 s) |
 
-O JSON traz o veredito (`APROVADO` ou `REPROVADO`), cada checagem, as falhas, os avisos, onde rodou cada parte (`where`) e o que não foi provado (`notProven`). Os links saem com os valores de `j` e `k` trocados por `<redacted>`. Com falha, o comando sai com 1 e grava `falha-<tela>.png`. Com o Xcode instalado e um simulador ligado, o script também abre o link no Safari do iOS (`xcrun simctl openurl`) e guarda a tela; sem Xcode na estação de trabalho, esse caminho ainda não rodou.
+O JSON traz o veredito (`APROVADO` ou `REPROVADO`), cada checagem, as falhas, os avisos, onde rodou cada parte (`where`) e o que não foi provado (`notProven`). No log e no JSON, os valores de `j` e `k` e a própria chave saem trocados por `<redacted>`. Os screenshots mostram o QR e o link da sala com o convite: numa rodada em produção, não os publique antes de a sala fechar. Com falha, o comando sai com 1 e grava `falha-<tela>.png`. Com o Xcode instalado e um simulador ligado, o script também abre o link no Safari do iOS (`xcrun simctl openurl`) e guarda a tela; sem Xcode na estação de trabalho, esse caminho ainda não rodou.
 
 ## Opções comparadas
 
