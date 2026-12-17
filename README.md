@@ -73,6 +73,10 @@ ou exponha por um tunel e passe o endereco publico em `PUBLIC_URL`.
 Em dev o servidor roda TypeScript direto com `tsx`. Producao usa o `Dockerfile` (servidor compilado em `dist/main.js`)
 no Fly.io, uma maquina so (`fly.toml`).
 
+### Campo virtual do #42: QR e dois celulares emulados
+
+`npm run campo:virtual` lê o QR nos pixels da tela da arena e abre o link em dois celulares emulados: WebKit com perfil de iPhone e Chromium com perfil de Android, cada um com seus cookies. Os dois entram pelo convite da sala, escolhem personagem, jogam uma rodada e voltam para a segunda. A produção recebe só uma sonda de leitura; a partida roda num servidor local configurado como ela (chave do time e login Google ligados). O Playwright fica fora do repo, como no CI (`PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js`, com Chromium e WebKit instalados). Screenshots e veredito ficam em `$OUT`. O que isso prova e o que só celulares reais provam: [docs/0005](docs/0005-campo-virtual.md).
+
 ## Deploy sem derrubar partida (#77)
 
 - Push na main que muda a imagem publica (`.github/workflows/deploy.yml`); docs, testes, tools e `.github` nao publicam.
