@@ -100,15 +100,22 @@ describe('QR do campo virtual', () => {
     }
   });
 
-  it('recusa link de outra origem, caminho ou sala, e link sem convite atras do portao', () => {
+  it('so aceita o link da sala com um convite (?j=), sem a chave do time (?k=) nem outras partes', () => {
     const origin = 'https://septower.fly.dev';
-    expect(checkJoinUrl(URL_J, origin, 'ABCD', true)).toMatchObject({ ok: true, access: 'j', room: 'ABCD' });
-    expect(checkJoinUrl('https://outro.example/play/?j=x&room=ABCD', origin, 'ABCD', true).problems).toHaveLength(1);
-    expect(checkJoinUrl(`${origin}/arena/?j=x&room=ABCD`, origin, 'ABCD', true).problems).toHaveLength(1);
-    expect(checkJoinUrl(`${origin}/play/?j=x&room=WXYZ`, origin, 'ABCD', true).problems).toHaveLength(1);
-    expect(checkJoinUrl(`${origin}/play/?room=ABCD`, origin, 'ABCD', true)).toMatchObject({ ok: false, access: 'none' });
-    expect(checkJoinUrl(`${origin}/play/?room=ABCD`, origin, 'ABCD', false).ok).toBe(true);
-    expect(checkJoinUrl('sala ABCD', origin, 'ABCD', true).ok).toBe(false);
+    expect(checkJoinUrl(URL_J, origin, 'ABCD')).toMatchObject({ ok: true, access: 'j', room: 'ABCD' });
+    expect(checkJoinUrl('https://outro.example/play/?j=x&room=ABCD', origin, 'ABCD').problems).toHaveLength(1);
+    expect(checkJoinUrl(`${origin}/arena/?j=x&room=ABCD`, origin, 'ABCD').problems).toHaveLength(1);
+    expect(checkJoinUrl(`${origin}/play/?j=x&room=WXYZ`, origin, 'ABCD').problems).toHaveLength(1);
+    expect(checkJoinUrl(`${origin}/play/?room=ABCD`, origin, 'ABCD')).toMatchObject({ ok: false, access: 'none' });
+    expect(checkJoinUrl(`${origin}/play/?j=&room=ABCD`, origin, 'ABCD')).toMatchObject({ ok: false, access: 'none' });
+    // A chave do time reprova, sozinha ou junto com o convite: o celular nunca abre esse link.
+    expect(checkJoinUrl(`${origin}/play/?k=CHAVE&room=ABCD`, origin, 'ABCD')).toMatchObject({ ok: false, access: 'k' });
+    expect(checkJoinUrl(`${origin}/play/?j=x&room=ABCD&k=CHAVE`, origin, 'ABCD')).toMatchObject({ ok: false, access: 'k' });
+    expect(checkJoinUrl(`${origin}/play/?j=x&j=y&room=ABCD`, origin, 'ABCD').ok).toBe(false);
+    expect(checkJoinUrl(`${origin}/play/?j=x&room=ABCD&next=1`, origin, 'ABCD').ok).toBe(false);
+    expect(checkJoinUrl('https://u:p@septower.fly.dev/play/?j=x&room=ABCD', origin, 'ABCD').ok).toBe(false);
+    expect(checkJoinUrl(`${origin}/play/?j=x&room=ABCD#k=CHAVE`, origin, 'ABCD').ok).toBe(false);
+    expect(checkJoinUrl('sala ABCD', origin, 'ABCD').ok).toBe(false);
   });
 
   it('tira convite e chave do link e de um erro do Playwright, sem comer o resto do texto', () => {

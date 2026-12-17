@@ -74,17 +74,23 @@ const check = (ok: boolean, what: string) => {
   log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
 };
 const shots: string[] = [];
-async function shot(page: any, name: string): Promise<Buffer> {
+/** Grava no disco um PNG ja capturado. */
+function save(name: string, png: Buffer): Buffer {
   const path = join(out, name);
-  const png: Buffer = await page.screenshot({ path });
+  writeFileSync(path, png);
   shots.push(path);
   return png;
+}
+async function shot(page: any, name: string): Promise<Buffer> {
+  return save(name, await page.screenshot());
 }
 function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} nao acabou em ${ms} ms`)), ms); });
   return Promise.race([p, late]).finally(() => clearTimeout(timer));
 }
+/** Parada de proposito (QR reprovado, sonda reprovada com a chave): vai ao veredito sem a pilha. */
+class Halt extends Error {}
 
 // ---- producao: sonda so de leitura (nenhuma sala criada) ----
 interface HttpProbe { path: string; status: number; expected: number }
@@ -237,6 +243,8 @@ try {
 let local: Awaited<ReturnType<typeof startLocal>> | null = null;
 const browsers: any[] = [];
 const screens: Screen[] = [];
+/** O QR da TV passou todas as conferencias: so depois disso o link abre e alguma foto vai ao disco. */
+let qrCleared = false;
 let exitCode = 0;
 try {
   const base = KEY_FILE ? PROD : (local = await startLocal()).base;
@@ -268,29 +276,35 @@ try {
   });
   log(`sala ${code}`);
 
-  // 2) QR pelos pixels: a tela inteira da TV (o que a camera ve) e o recorte do QR.
-  const tvQr = readQr(decodePng(await shot(arenaPage, '01-arena-lobby-qr.png')));
-  const cropPath = join(out, '02-qr-recorte.png');
-  const cropQr = readQr(decodePng(await arenaPage.locator('.lobby .qr').screenshot({ path: cropPath })));
-  shots.push(cropPath);
+  // 2) QR pelos pixels: a tela inteira da TV (o que a camera ve) e o recorte do QR. Os PNG ficam na memoria ate o QR
+  // passar: se o link levasse a chave do time, ela nao iria ao disco.
+  const tvPng: Buffer = await arenaPage.screenshot();
+  const cropPng: Buffer = await arenaPage.locator('.lobby .qr').screenshot();
+  const tvQr = readQr(decodePng(tvPng));
+  const cropQr = readQr(decodePng(cropPng));
   check(tvQr !== null, 'QR decodificado dos pixels da tela inteira da arena');
-  if (!tvQr) throw new Error('QR ilegivel no screenshot da arena');
+  if (!tvQr) throw new Halt('QR ilegivel no screenshot da arena: o link nao foi aberto');
   const decoded = tvQr.data;
-  const link = checkJoinUrl(decoded, new URL(base).origin, code, true);
-  check(link.ok, `link do QR: ${decoded}${link.problems.length ? ` (${link.problems.join('; ')})` : ''}`);
-  check(link.access === 'j', `QR leva o convite da sala (?j=), nao a chave do time (acesso: ${link.access})`);
-  check(cropQr?.data === decoded, 'recorte do QR decodifica no mesmo link');
+  const link = checkJoinUrl(decoded, new URL(base).origin, code);
   const joinUrl = roomOf(arena)?.joinUrl;
-  check(decoded === joinUrl, 'link do QR igual ao joinUrl que o servidor mandou a arena');
   const printed = ((await arenaPage.textContent('.lobby .url')) ?? '').trim();
-  check(printed === decoded, 'link escrito na TV igual ao do QR');
+  const same = { crop: cropQr?.data === decoded, server: decoded === joinUrl, printed: printed === decoded };
+  check(link.ok, `link do QR: /play/ da sala ${code}, so com o convite (?j=), sem a chave (?k=): ${decoded}${link.problems.length ? ` (${link.problems.join('; ')})` : ''}`);
+  check(same.crop, 'recorte do QR decodifica no mesmo link');
+  check(same.server, 'link do QR igual ao joinUrl que o servidor mandou a arena');
+  check(same.printed, 'link escrito na TV igual ao do QR');
   // Aviso, nao falha: o leitor por pixels le mesmo sem margem; camera de celular pode nao ler.
   const quiet = Math.min(...Object.values(tvQr.quietZone));
   if (quiet < QUIET_ZONE_MODULES) warnings.push(`margem clara do QR na TV: ${quiet} modulo(s); o padrao pede ${QUIET_ZONE_MODULES} (${JSON.stringify(tvQr.quietZone)})`);
   report.qr = {
-    decodedFrom: '01-arena-lobby-qr.png', decodedUrl: decoded, version: tvQr.version, quietZoneModules: tvQr.quietZone,
-    access: link.access, room: link.room, sameAsCrop: cropQr?.data === decoded, sameAsServer: decoded === joinUrl, sameAsPrinted: printed === decoded,
+    decodedFrom: 'screenshot da tela inteira da arena', decodedUrl: decoded, version: tvQr.version, quietZoneModules: tvQr.quietZone,
+    access: link.access, room: link.room, sameAsCrop: same.crop, sameAsServer: same.server, sameAsPrinted: same.printed,
   };
+  // O link so abre no simulador e nos celulares se todas as conferencias do QR passaram.
+  if (!link.ok || !same.crop || !same.server || !same.printed) throw new Halt('QR reprovado: o link nao foi aberto no simulador nem nos celulares');
+  qrCleared = true;
+  save('01-arena-lobby-qr.png', tvPng);
+  save('02-qr-recorte.png', cropPng);
   report.iosSimulator = await iosSimulator(decoded);
   log(`simulador iOS: ${JSON.stringify(report.iosSimulator)}`);
 
@@ -477,9 +491,11 @@ try {
   for (const s of screens) check(s.errors.length === 0, `${s.name}: sem erro de console/pagina${s.errors.length ? ` (${s.errors.join(' | ')})` : ''}`);
   report.round2 = { started: round2, endedByHost: roomOf(arena)?.phase === 'results' };
 } catch (e) {
-  failures.push(String((e as Error).stack ?? e));
+  failures.push(e instanceof Halt ? e.message : String((e as Error).stack ?? e));
   for (const s of screens) if (s.errors.length) failures.push(`${s.name}: ${s.errors.join(' | ')}`);
-  for (const s of screens) {
+  // Antes de o QR passar, a TV pode mostrar a chave do time no QR: nenhuma foto de falha vai ao disco.
+  if (!qrCleared && screens.length) log('sem fotos de falha: o QR da TV ainda nao tinha passado');
+  for (const s of qrCleared ? screens : []) {
     const path = join(out, `falha-${s.name.toLowerCase()}.png`);
     // Tela que nem fotografa tambem e evidencia: fica registrada, nao engolida.
     await s.page.screenshot({ path, timeout: 15_000 }).then(() => shots.push(path),

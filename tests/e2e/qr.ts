@@ -57,22 +57,32 @@ export function redact(text: string): string {
 
 export interface JoinUrlCheck {
   ok: boolean;
-  /** `j`: convite so desta sala (login Google ligado); `k`: chave do time; `none`: site aberto. */
+  /** `j`: so o convite desta sala; `k`: leva a chave do time (com ou sem convite); `none`: sem credencial. */
   access: 'j' | 'k' | 'none';
   room: string | null;
   problems: string[];
 }
 
-/** Confere o link do QR: mesma origem da arena, caminho /play/, sala igual a mostrada na TV e um jeito de passar o portao. */
-export function checkJoinUrl(decoded: string, arenaOrigin: string, roomCode: string, gated: boolean): JoinUrlCheck {
-  const problems: string[] = [];
+/**
+ * Confere o link do QR antes de um celular abri-lo: mesma origem da arena, caminho /play/, sala igual a mostrada
+ * na TV e um so convite da sala (`?j=`). A chave do time (`?k=`) reprova, sozinha ou junto com o convite, e
+ * qualquer outra parte (parametro, usuario e senha, fragmento) tambem: o link so leva o que o servidor poe nele.
+ */
+export function checkJoinUrl(decoded: string, arenaOrigin: string, roomCode: string): JoinUrlCheck {
   let url: URL;
   try { url = new URL(decoded); } catch { return { ok: false, access: 'none', room: null, problems: ['QR nao contem uma URL'] }; }
+  const problems: string[] = [];
   if (url.origin !== arenaOrigin) problems.push(`origem ${url.origin} diferente da arena ${arenaOrigin}`);
   if (url.pathname !== '/play/') problems.push(`caminho ${url.pathname} (esperado /play/)`);
   const room = url.searchParams.get('room');
   if (room !== roomCode) problems.push(`sala ${room ?? 'ausente'} (a TV mostra ${roomCode})`);
-  const access = url.searchParams.get('j') ? 'j' : url.searchParams.get('k') ? 'k' : 'none';
-  if (gated && access === 'none') problems.push('link sem convite nem chave: o portao barraria o celular');
+  const invites = url.searchParams.getAll('j');
+  const access = url.searchParams.has('k') ? 'k' : invites.some(Boolean) ? 'j' : 'none';
+  if (access === 'k') problems.push('link leva a chave do time (?k=)');
+  else if (access === 'none') problems.push('link sem o convite da sala (?j=)');
+  else if (invites.length > 1) problems.push(`${invites.length} convites no link (esperado 1)`);
+  const extra = [...new Set(url.searchParams.keys())].filter((n) => n !== 'j' && n !== 'k' && n !== 'room');
+  if (extra.length) problems.push(`parametro inesperado no link: ${extra.join(', ')}`);
+  if (url.username || url.password || url.hash) problems.push('link com usuario, senha ou fragmento');
   return { ok: problems.length === 0, access, room, problems };
 }
