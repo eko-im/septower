@@ -62,6 +62,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   ari: { light: `Piloto Automático: ${SUPREME.ari.autopilotPieces} peças no encaixe`, dark: `Prompt injection: esquerda e direita trocadas por ${secs(SUPREME.ari.injectionSeconds)}` },
   vera: { light: 'Despacho: magias dark arquivadas', dark: `Falta assinatura: hard drop travado ${secs(SUPREME.vera.signatureSeconds)}` },
   felix: { light: 'Lastro: blocos pousados pesam o dobro', dark: 'Corte de verba: carga da magia zerada' },
+  gilda: { light: 'Balanço fechado: torre parada', dark: 'Baixa contábil: bloco do topo removido' },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */

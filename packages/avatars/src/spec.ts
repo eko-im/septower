@@ -32,7 +32,7 @@ export type PropId =
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
   | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
-  | 'folder-stack' | 'calculator';
+  | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -156,6 +156,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#f4f6f1', bottom: '#2f3b2a', hair: '#5d4037', hairStyle: 'receding', skin: TOY_SKIN, accent: '#9ccc3d', glow: '#d7f5a0',
     build: { width: 1.02, height: 0.97 }, props: ['shirt-collar', 'calculator'],
     look: 'entradas na testa, colarinho branco, calculadora na mao',
+  },
+  // Contabil: chanel cacheado prateado, lapis atras da orelha e o livro-razao verde na mao.
+  gilda: {
+    top: '#7b3f4f', bottom: '#2b2a33', hair: '#d4d4d8', hairStyle: 'curly-bob', skin: TOY_SKIN, accent: '#2e7d32', glow: '#a5d6a7',
+    build: { width: 1.1, height: 1.06 }, props: ['ear-pencil', 'ledger-book'],
+    look: 'chanel cacheado prateado, lapis atras da orelha, livro-razao verde na mao',
   },
 };
 

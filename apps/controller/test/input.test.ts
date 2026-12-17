@@ -85,6 +85,7 @@ describe('Edges: envia na borda, nunca por quadro', () => {
   it('ritmo segue a espera do personagem, com teto de 20 msg/s', () => {
     expect(repeatIntervalMs(null)).toBeCloseTo(1000 * 8 / 120);
     expect(repeatIntervalMs('zeno')).toBe(50); // 0,7 x 8 = 6 ticks = 50 ms = 20/s
+    expect(repeatIntervalMs('gilda')).toBeCloseTo(1000 * 10 / 120); // 8 x 1,25 = 10 ticks: repete no ritmo da espera de mover
     expect(hold2s('zeno').sent.length).toBeLessThanOrEqual(40);
     for (const c of ['dorval', 'brisa', 'tavio', 'hugo', 'ivo', 'zeno', 'bento', 'otto', 'dimas', 'ciro'] as const) {
       expect(repeatIntervalMs(c), c).toBeGreaterThanOrEqual(50);

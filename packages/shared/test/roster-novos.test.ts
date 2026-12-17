@@ -480,3 +480,78 @@ describe('Félix (financeiro)', () => {
     a.free(); b.free();
   });
 });
+
+describe('Gilda (contabil)', () => {
+  const mods = resolveModifiers('gilda');
+
+  it('Provisao para Contingencias: no 12o pouso ganha 1 escudo e guarda no maximo 1; sem Gilda, nada', () => {
+    const prov = mods.shieldEvery!;
+    const after = (c: CharacterId | null, lands: number, shields = 0) => {
+      const m = make([c]);
+      const s = m.seats[0]!;
+      s.lands = lands;
+      s.shields = shields;
+      nextPiece(m, 0);
+      const out = { lands: s.lands, shields: s.shields };
+      m.free();
+      return out;
+    };
+    expect(prov).toEqual({ every: 12, max: 1 });
+    expect(after('gilda', prov.every - 1)).toEqual({ lands: prov.every, shields: 1 });
+    expect(after('gilda', prov.every - 2)).toEqual({ lands: prov.every - 1, shields: 0 });
+    expect(after('gilda', 2 * prov.every - 1, prov.max)).toEqual({ lands: 2 * prov.every, shields: prov.max });
+    expect(after(null, prov.every - 1)).toEqual({ lands: prov.every, shields: 0 });
+  });
+
+  it('Fechamento do Balanco (light): todo bloco pousado para na hora', () => {
+    const slide = (cast: boolean) => {
+      const m = make(['gilda']);
+      const s = m.seats[0]!;
+      nextPiece(m, 0);
+      const b = s.landed[0]!;
+      b.setLinvel({ x: 3, y: 0, z: 0 }, true);
+      b.setAngvel({ x: 0, y: 0, z: 2 }, true);
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'light' });
+        expect(s.charge).toBe(0);
+      } else m.step();
+      const out = { v: Math.abs(b.linvel().x), w: Math.abs(b.angvel().z) };
+      m.free();
+      return out;
+    };
+    const calm = slide(true), moving = slide(false);
+    expect(calm.v).toBeLessThan(0.1);
+    expect(calm.w).toBeLessThan(0.1);
+    expect(moving.v).toBeGreaterThan(2);
+  });
+
+  it('Baixa Contabil (dark): o bloco mais alto do alvo sai, sem contar como perdido nem custar vida', () => {
+    const writeOff = (cast: boolean) => {
+      const m = make(['gilda', null]);
+      const t = m.seats[1]!;
+      nextPiece(m, 1);
+      nextPiece(m, 1);
+      const tops = t.landed.map((b) => Math.max(...m.cellCenters(b).map((c) => c.y)));
+      const top = t.landed[tops.indexOf(Math.max(...tops))]!;
+      const before = { n: t.landed.length, lost: t.lostBlocks, lives: t.lives };
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      } else m.step();
+      const out = { n: t.landed.length - before.n, lost: t.lostBlocks - before.lost, lives: t.lives - before.lives, gone: !t.landed.includes(top) };
+      m.free();
+      return out;
+    };
+    expect(writeOff(true)).toEqual({ n: -1, lost: 0, lives: 0, gone: true });
+    expect(writeOff(false)).toEqual({ n: 0, lost: 0, lives: 0, gone: false });
+  });
+
+  it('Partida Dobrada: mover espera 25% mais; girar espera igual', () => {
+    expect(moveWait('gilda')).toBe(Math.round(PHYSICS.inputCooldownTicks * mods.moveCooldownMul));
+    expect(moveWait(null)).toBe(PHYSICS.inputCooldownTicks);
+    const a = make(['gilda']), b = make([null]);
+    expect(a.cooldownTicks(a.seats[0]!, true)).toBe(b.cooldownTicks(b.seats[0]!, true));
+    a.free(); b.free();
+  });
+});

@@ -145,6 +145,13 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... cada peça nova fica 0,2 s com os comandos travados."
     deficiency: [m('felix').spawnLockSeconds],
   },
+  gilda: {
+    // "A cada 12 pousos, ... (guarda no máximo 1)."
+    passive: [m('gilda').shieldEvery!.every, m('gilda').shieldEvery!.max],
+    supreme: [],
+    // "... mover espera 25% mais."
+    deficiency: [up(m('gilda').moveCooldownMul)],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

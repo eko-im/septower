@@ -43,7 +43,7 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
   | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters' | 'autoOrient' | 'noHold'
-  | 'startHold' | 'noPreview' | 'lostChargeRefund' | 'spawnLock';
+  | 'startHold' | 'noPreview' | 'lostChargeRefund' | 'spawnLock' | 'shieldEvery' | 'moveCooldownMul';
 
 export interface Trait {
   id: TraitId;
@@ -91,6 +91,8 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.previewCount === 0) out.push({ id: 'noPreview', icon: '✉', text: 'aguardando protocolo: sem fila' });
   if (m.lostChargeRefund > 0) out.push({ id: 'lostChargeRefund', icon: '↺', text: `estorno: bloco perdido soma ${Math.round(m.lostChargeRefund * 100)}% de um pouso à carga` });
   if (m.spawnLockSeconds > 0) out.push({ id: 'spawnLock', icon: '⊘', text: `dupla conferência: peça nova travada ${sec(m.spawnLockSeconds)} s` });
+  if (m.shieldEvery) out.push({ id: 'shieldEvery', icon: '⛉', text: `provisão: a cada ${m.shieldEvery.every} pousos, 1 escudo` });
+  if (m.moveCooldownMul !== 1) out.push({ id: 'moveCooldownMul', icon: '⇄', text: `partida dobrada: mover espera ${m.moveCooldownMul > 1 ? '+' : '-'}${pct(m.moveCooldownMul)}%` });
   return out;
 }
 

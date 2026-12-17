@@ -632,6 +632,24 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       }
       return;
     }
+    case 'ear-pencil': {
+      // Lapis amarelo deitado sobre a orelha direita: borracha rosa atras, ponta de grafite na frente.
+      const o = { prop: id, part: 'head' as const };
+      const x = RIG.headR + 0.03;
+      k.cyl(o, 'matte', '#f2c230', 0.5, 0.06, 0.06, [x, 0.14, 0], [HALF_PI, 0, 0]);
+      k.ball(o, 'matte', '#f48fb1', 0.07, [x, 0.14, -0.27]);
+      k.cyl(o, 'matte', '#3a3a3a', 0.1, 0, 0.06, [x, 0.14, 0.3], [HALF_PI, 0, 0]);
+      return;
+    }
+    case 'ledger-book': {
+      // Livro-razao na mao esquerda: capa na cor dela, miolo creme e a fita vermelha do marcador.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.05, H.z + 0.2];
+      k.box(o, 'matte', s.accent, [0.36, 0.46, 0.12], c);
+      k.box(o, 'matte', '#f6efd8', [0.33, 0.42, 0.09], [c[0]! + 0.02, c[1]!, c[2]!]);
+      k.box(o, 'matte', '#c62828', [0.04, 0.2, 0.02], [c[0]! - 0.06, c[1]! - 0.3, c[2]! + 0.04]);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

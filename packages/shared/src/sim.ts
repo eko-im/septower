@@ -471,10 +471,10 @@ export class Match {
     if (p.deferred.length < INPUT_QUEUE_CAP) p.deferred.push(cmd);
   }
 
-  /** Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. `rotate`: espera de girar (Rita). */
+  /** Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. `rotate`: espera de girar (Rita); senao, de mover (Gilda). */
   cooldownTicks(seat: SeatState, rotate = false): number {
     let mul = seat.mods.inputCooldownMul;
-    if (rotate) mul *= seat.mods.rotateCooldownMul;
+    mul *= rotate ? seat.mods.rotateCooldownMul : seat.mods.moveCooldownMul;
     if (seat.mods.highCooldownMul !== 1 && this.towerHeight(seat) >= this.lowMassLimit(seat)) mul *= seat.mods.highCooldownMul;
     return Math.max(1, Math.round(PHYSICS.inputCooldownTicks * mul));
   }
@@ -532,6 +532,8 @@ export class Match {
     if (tie && seat.lands % tie.every === 0) seat.tied.set(p.body, this.ticks(tie.seconds));
     const desk = seat.mods.maintAlert;
     if (desk && seat.lands % desk.every === 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(desk.seconds));
+    const prov = seat.mods.shieldEvery;
+    if (prov && seat.lands % prov.every === 0 && seat.shields < prov.max) seat.shields++;
     this.addCharge(seat, this.mode.chargePerLand * seat.mods.chargeMul);
     seat.active = null;
     this.spawn(seat);
@@ -836,6 +838,13 @@ export class Match {
         }
         return;
       }
+      case 'gilda':
+        // Fechamento do Balanco: todo bloco pousado da propria torre para na hora.
+        for (const b of seat.landed) {
+          b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        }
+        return;
     }
   }
 
@@ -976,6 +985,19 @@ export class Match {
         t.charge = Math.max(0, t.charge - 1);
         t.chargeProgress = 0;
         return;
+      case 'gilda': {
+        // Baixa Contabil: o bloco mais alto da torre do alvo sai do jogo, sem contar como bloco perdido.
+        let top = -1;
+        let best = -Infinity;
+        t.landed.forEach((b, i) => {
+          for (const c of this.cellCenters(b)) if (c.y > best) { best = c.y; top = i; }
+        });
+        if (top < 0) return;
+        const [b] = t.landed.splice(top, 1);
+        t.tied.delete(b!);
+        this.removeBody(b!);
+        return;
+      }
     }
   }
 

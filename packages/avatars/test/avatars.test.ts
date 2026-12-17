@@ -306,6 +306,13 @@ describe('tracos do elenco ficticio', () => {
     expect(hairMesh('felix')).toBe(true);
   });
 
+  test('Gilda: chanel cacheado prateado, lapis atras da orelha e livro-razao (nada da Lia)', () => {
+    for (const p of ['ear-pencil', 'ledger-book']) both('gilda', p);
+    hairIn('gilda', 'curly-bob');
+    expect(hairMesh('gilda')).toBe(true);
+    for (const p of AVATARS.lia.props) expect(AVATARS.gilda.props).not.toContain(p);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

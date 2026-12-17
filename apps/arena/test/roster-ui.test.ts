@@ -132,6 +132,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [felt('light: blocos pousados pesam o dobro', A('spell:light')), seen('dark: alvo perde a carga da magia', A('spell:dark'))],
     deficiency: [seen('peca nova com comandos travados 0,2 s', C('locked'), C('trait:spawnLock'))],
   },
+  gilda: {
+    passive: [seen('a cada 12 pousos, 1 escudo (no maximo 1)', A('shield'), C('shield'), C('trait:shieldEvery'))],
+    supreme: [seen('light: todo bloco pousado para na hora', A('spell:light')), seen('dark: bloco mais alto do alvo sai, sem custar vida', A('spell:dark'))],
+    deficiency: [felt('mover espera 25% mais', C('trait:moveCooldownMul'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

@@ -9,7 +9,7 @@ export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
   | 'nilo' | 'lia' | 'rita' | 'ari'
-  | 'vera' | 'felix';
+  | 'vera' | 'felix' | 'gilda';
 
 export interface Modifiers {
   previewCount: number;
@@ -83,6 +83,10 @@ export interface Modifiers {
   lostChargeRefund: number;
   /** Felix: comandos travados por estes segundos quando a peca nasce. 0 = nunca. */
   spawnLockSeconds: number;
+  /** Gilda: a cada `every` pousos, +1 escudo contra magia dark (guarda no maximo `max`). */
+  shieldEvery: { every: number; max: number } | null;
+  /** Gilda: multiplicador da espera depois de mover (so mover; girar nao muda). */
+  moveCooldownMul: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -121,6 +125,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   startHold: null,
   lostChargeRefund: 0,
   spawnLockSeconds: 0,
+  shieldEvery: null,
+  moveCooldownMul: 1,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -319,6 +325,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Ajuste Orçamentário', text: 'Põe lastro na torre (os blocos pousados pesam o dobro), ou corta a verba do alvo: ele perde a carga da magia e o que já juntou.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Dupla Conferência', text: 'Confere tudo duas vezes: cada peça nova fica 0,2 s com os comandos travados.', implemented: { sim: true, ui: true } },
     modifiers: { lostChargeRefund: 0.5, spawnLockSeconds: 0.2 },
+  },
+  {
+    id: 'gilda', name: 'Gilda', role: 'contábil', title: 'A Senhora do Livro-Razão',
+    flavor: 'Se não bate no centavo, o balanço não fecha. E ela acha o centavo.',
+    passive: { name: 'Provisão para Contingências', text: 'A cada 12 pousos, provisiona um escudo contra magia dark (guarda no máximo 1).', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Fechamento do Balanço', text: 'Fecha o balanço (todo bloco pousado para na hora), ou dá baixa no bloco mais alto do alvo, sem custar vida.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Partida Dobrada', text: 'Cada movimento tem débito e crédito: mover espera 25% mais.', implemented: { sim: true, ui: true } },
+    modifiers: { shieldEvery: { every: 12, max: 1 }, moveCooldownMul: 1.25 },
   },
 ];
 
