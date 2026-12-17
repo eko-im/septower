@@ -257,6 +257,8 @@ const browsers: any[] = [];
 const screens: Screen[] = [];
 /** O QR da TV passou todas as conferencias: so depois disso o link abre e alguma foto vai ao disco. */
 let qrCleared = false;
+/** A TV da sala testada: a ultima fase que ela viu decide a limpeza. */
+let tested: Screen | null = null;
 let exitCode = 0;
 try {
   // Com a chave de producao, sonda reprovada para tudo antes de ler a chave e de abrir a arena.
@@ -273,6 +275,7 @@ try {
   const arenaPage = await (await tv.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   const arena = watch('arena', arenaPage);
   screens.push(arena);
+  tested = arena;
   await arenaPage.goto(`${base}/arena/?k=${encodeURIComponent(key)}&engine=webgl&quality=low`);
   check(!new URL(arenaPage.url()).searchParams.has('k'), 'arena: a chave saiu da barra de endereco');
   await arenaPage.waitForSelector('.lobby .code:not(:empty)');
@@ -585,9 +588,16 @@ const after: { status: number; body: unknown } = await fetch(`${PROD}/healthz/ma
 report.productionAfter = after;
 const liveAfter = (after.body as { live?: unknown } | null)?.live;
 check(after.status === 200 && typeof liveAfter === 'number', `producao depois: /healthz/matches responde ${after.status} com as partidas em curso (${JSON.stringify(after.body)})`);
-// Com a chave, a sala criada la some sozinha 10 min depois do ultimo socket (roomIdleMs); fechar na hora pede sessao
-// Google de admin. Sem a chave, nada foi criado la.
-if (KEY_FILE && production) check(typeof liveAfter === 'number' && liveAfter <= production.matchesBefore.live, `producao: nenhuma partida deixada em curso (${JSON.stringify(after.body)})`);
+// A contagem global de partidas em curso e so telemetria: outras salas mudam o numero. A limpeza se decide pela sala
+// testada, na ultima fase que a TV viu: sem partida em jogo nem episodio de serie para comecar sozinho (Room.live).
+// Com a chave, a sala de producao some sozinha 10 min depois do ultimo socket (roomIdleMs); fechar na hora pede sessao
+// Google de admin. Sem a chave, a sala morre com o servidor local.
+const testedRoom = tested && roomOf(tested);
+report.testedRoom = testedRoom ? { code: testedRoom.code, phase: testedRoom.phase, series: testedRoom.series ?? null } : null;
+if (testedRoom) {
+  const inPlay = testedRoom.phase === 'playing' || typeof testedRoom.series?.nextInSeconds === 'number';
+  check(!inPlay, `${target}: a sala testada ${testedRoom.code} terminou sem partida em jogo (fase ${testedRoom.phase})`);
+}
 report.notProven = [
   'camera de celular lendo o QR na tela da TV: o QR foi lido dos pixels do screenshot',
   'toque fisico e tela real: os toques sao eventos touch do Playwright',
