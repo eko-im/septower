@@ -77,8 +77,8 @@ function encodePng({ size, channels, px }: Raster): Buffer {
 }
 
 describe('QR do campo virtual', () => {
-  it('le o link de um PNG com os cinco filtros e mede a margem estreita do QR da arena', () => {
-    // Parametros da arena (apps/arena/src/ui.ts): createDataURL(8, 2) = 8 px por modulo, 2 px de margem.
+  it('le o link de um PNG com os cinco filtros e mede uma margem estreita', () => {
+    // A margem da arena antes do PR #160 (createDataURL(8, 2)): 8 px por modulo, 2 px de margem.
     const img = render(URL_J, 8, 2, 24, 3);
     const png = encodePng(img);
     const decoded = decodePng(png);
@@ -91,7 +91,7 @@ describe('QR do campo virtual', () => {
     for (const side of Object.values(read!.quietZone)) expect(side).toBeLessThan(1);
   });
 
-  it('mede quatro modulos de margem quando o QR tem a margem do padrao', () => {
+  it('mede quatro modulos com a margem do padrao, a da arena (createDataURL(8, 32) em apps/arena/src/ui.ts)', () => {
     const read = readQr(decodePng(encodePng(render(URL_J, 8, 32, 24, 4))));
     expect(read?.data).toBe(URL_J);
     for (const side of Object.values(read!.quietZone)) {
