@@ -147,7 +147,7 @@ export class Lobby {
           const qr = qrcode(0, 'M');
           qr.addData(room.joinUrl);
           qr.make();
-          this.qr.src = qr.createDataURL(8, 2);
+          this.qr.src = qr.createDataURL(8, 32);
           this.qr.hidden = false;
         } catch { /* URL longa demais para o QR: o texto do link continua na tela. */ }
       }
