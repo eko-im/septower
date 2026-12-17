@@ -36,7 +36,8 @@ import {
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = resolve(process.env.OUT ?? join(tmpdir(), 'septower-campo-virtual'));
-mkdirSync(out, { recursive: true });
+// 0700: os screenshots mostram o QR com o convite da sala; numa maquina compartilhada, so o dono le a pasta.
+mkdirSync(out, { recursive: true, mode: 0o700 });
 const pwPath = process.env.PLAYWRIGHT;
 const pw = pwPath ? await import(pathToFileURL(pwPath).href) : await import('playwright' as string);
 const { chromium, webkit, devices } = pw.chromium ? pw : pw.default;
@@ -89,7 +90,8 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 interface HttpProbe { path: string; status: number; expected: number }
 function wsStatus(url: string): Promise<number> {
   return new Promise((done) => {
-    const ws = new WebSocket(url);
+    // Sem teto, um proxy que aceita a conexao e nunca responde ao upgrade prenderia o roteiro para sempre.
+    const ws = new WebSocket(url, { handshakeTimeout: 45_000 });
     ws.on('unexpected-response', (_req, res) => { done(res.statusCode ?? 0); ws.terminate(); });
     ws.on('open', () => { done(101); ws.close(); });
     ws.on('error', () => done(0));
@@ -361,7 +363,9 @@ try {
   const playing = await until(arena, 'fase playing', (m) => (lastOf(m, 'room')?.state.phase === 'playing' ? lastOf(m, 'room')!.state : undefined));
   const matchOf = new Map<CharacterId, number>(playing.seats.map((s) => [s.character!, s.matchIndex!]));
   log(`rodada 1 comecou: ${[...matchOf].map(([c, i]) => `${c}=${i}`).join(' ')}`);
-  const over = () => roomOf(arena)?.phase === 'results';
+  /** Fim da espera da rodada 1 (meta, tempo-limite da RACE ou teto do roteiro): os celulares param de tocar. */
+  let stopped = false;
+  const over = () => stopped || roomOf(arena)?.phase === 'results';
   async function press(p: Phone, selector: string): Promise<boolean> {
     if (over()) return false;
     try {
@@ -411,7 +415,8 @@ try {
     await shot(arenaPage, '06-arena-partida.png');
     for (const p of phones) await shot(p.page, `07-${p.label.toLowerCase()}-jogando.png`);
   })().catch((e) => log(`fotos do meio da rodada: ${e}`));
-  const played = await withTimeout(Promise.all(phones.map((p) => play(p))), MATCH_MS, 'rodada 1');
+  // No teto do roteiro, os lacos param antes das fotos de falha e do fechamento dos navegadores.
+  const played = await withTimeout(Promise.all(phones.map((p) => play(p))), MATCH_MS, 'rodada 1').finally(() => { stopped = true; });
   await midShots;
   const matchSeconds = (Date.now() - startAt) / 1000;
   log(`rodada 1 acabou em ${matchSeconds.toFixed(1)} s; solturas: ${played.map((d) => d.drops).join(',')}`);
@@ -443,6 +448,14 @@ try {
     touches[p.label] = counts;
     check((counts.touch ?? 0) > 0 && !counts.mouse, `${p.label}: os toques chegaram ao controle como touch (${JSON.stringify(counts)})`);
   }
+  // Rodada 1 no JSON antes da rodada 2: se a segunda falhar, a primeira continua como evidencia.
+  report.phones = phones.map((p, i) => ({
+    label: p.label, engine: p.engine, browserVersion: p.version, device: p.device, userAgent: devices[p.device].userAgent,
+    viewport: devices[p.device].viewport, isMobile: devices[p.device].isMobile, hasTouch: devices[p.device].hasTouch,
+    character: p.character, matchIndex: matchOf.get(p.character), pointerdown: touches[p.label],
+    drops: played[i]!.drops, copilotMisses: played[i]!.misses,
+  }));
+  report.round1 = { seconds: matchSeconds, winner: winnerRow, endedBy: winnerRow?.finished ? 'meta' : 'tempo-limite', sameWinnerOn, rows: res.rows };
 
   // 7) Rodada 2: a anfitria volta ao lobby, os dois ficam prontos de novo, a TV inicia e encerra.
   await arenaPage.click('.results button.big');
@@ -462,13 +475,6 @@ try {
   check(round2, 'rodada 2: os dois celulares voltaram a jogar na mesma sala, e a TV encerrou');
 
   for (const s of screens) check(s.errors.length === 0, `${s.name}: sem erro de console/pagina${s.errors.length ? ` (${s.errors.join(' | ')})` : ''}`);
-  report.phones = phones.map((p, i) => ({
-    label: p.label, engine: p.engine, browserVersion: p.version, device: p.device, userAgent: devices[p.device].userAgent,
-    viewport: devices[p.device].viewport, isMobile: devices[p.device].isMobile, hasTouch: devices[p.device].hasTouch,
-    character: p.character, matchIndex: matchOf.get(p.character), pointerdown: touches[p.label],
-    drops: played[i]!.drops, copilotMisses: played[i]!.misses,
-  }));
-  report.round1 = { seconds: matchSeconds, winner: winnerRow, endedBy: winnerRow?.finished ? 'meta' : 'tempo-limite', sameWinnerOn, rows: res.rows };
   report.round2 = { started: round2, endedByHost: roomOf(arena)?.phase === 'results' };
 } catch (e) {
   failures.push(String((e as Error).stack ?? e));
@@ -487,7 +493,8 @@ try {
 // Producao depois do teste. Com a chave, a sala criada la some sozinha 10 min depois do ultimo socket
 // (roomIdleMs); fechar na hora pede sessao Google de admin. Sem a chave, nada foi criado la.
 if (production) {
-  const after = await fetch(`${PROD}/healthz/matches`, { signal: AbortSignal.timeout(45_000) }).then((r) => r.json(), (e) => ({ error: String(e) }));
+  // O .catch cobre a rede e um corpo que nao e JSON (pagina de erro do proxy durante um deploy): o veredito sai do mesmo jeito.
+  const after = await fetch(`${PROD}/healthz/matches`, { signal: AbortSignal.timeout(45_000) }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
   report.productionAfter = after;
   if (KEY_FILE) check(typeof after.live === 'number' && after.live <= production.matchesBefore.live, `producao: nenhuma partida deixada em curso (${JSON.stringify(after)})`);
 }

@@ -17,6 +17,8 @@ export function decodePng(png: Uint8Array): Rgba {
   const idat: Buffer[] = [];
   for (let at = 8; at + 8 <= buf.length;) {
     const len = buf.readUInt32BE(at);
+    // Screenshot cortado: erro com nome, nao um RangeError de leitura fora do buffer.
+    if (at + 12 + len > buf.length) throw new Error('PNG truncado');
     const type = buf.toString('latin1', at + 4, at + 8);
     const body = buf.subarray(at + 8, at + 8 + len);
     if (type === 'IHDR') {

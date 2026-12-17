@@ -80,7 +80,10 @@ describe('QR do campo virtual', () => {
   it('le o link de um PNG com os cinco filtros e mede a margem estreita do QR da arena', () => {
     // Parametros da arena (apps/arena/src/ui.ts): createDataURL(8, 2) = 8 px por modulo, 2 px de margem.
     const img = render(URL_J, 8, 2, 24, 3);
-    const decoded = decodePng(encodePng(img));
+    const png = encodePng(img);
+    const decoded = decodePng(png);
+    expect(() => decodePng(png.subarray(0, 20))).toThrow('PNG truncado');
+    expect(() => decodePng(png.subarray(0, png.length >> 1))).toThrow('PNG truncado');
     expect(decoded.width).toBe(img.size);
     expect(decoded.data[(img.size * 10 + 10) * 4 + 3]).toBe(255);
     const read = readQr(decoded);
