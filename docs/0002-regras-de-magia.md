@@ -132,7 +132,7 @@ Numeros em `roster.ts` (`modifiers` de cada personagem; os supremos em `SUPREME`
 | --- | --- | --- |
 | Nilo, Desenho de Solucao | Ve 2 pecas na fila (padrao: 1). | `previewCount` 2 |
 | Nilo, Comite de Arquitetura | Mover e girar esperam mais. | x1,15: 8 -> 9 ticks |
-| Lia, Requisito Bem Escrito | Cada pouso soma mais carga de magia. | x1,25 |
+| Lia, Requisito Bem Escrito | Cada pouso soma mais carga de magia. | x1,5 |
 | Lia, So Mais um Detalhe | Soft drop mais lento. | x0,75 |
 | Rita, Script Pronto | Girar espera menos; mover, igual. | x0,6: 8 -> 5 ticks |
 | Rita, Plantao Lotado | A peca nasce mais perto da torre. | -1 m |

@@ -108,7 +108,7 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     deficiency: [felt('espera 15% maior entre movimentos', C('trait:inputCooldownMul'))],
   },
   lia: {
-    passive: [felt('carga +25% por pouso', C('trait:chargeMul'))],
+    passive: [felt('carga +50% por pouso', C('trait:chargeMul'))],
     supreme: [seen('light: troca a peca da vez pela 1a da fila', A('spell:light')), seen('dark: peca do alvo gira 90 graus', A('spell:dark'))],
     deficiency: [felt('soft drop 25% mais lento', C('trait:softDropMul'))],
   },

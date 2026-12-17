@@ -318,10 +318,10 @@ export const ROSTER: readonly Character[] = [
   {
     id: 'lia', name: 'Lia', role: 'BA', title: 'A Tradutora de Requisitos',
     flavor: 'Ela pergunta «por quê?» cinco vezes. A torre agradece.',
-    passive: { name: 'Requisito Bem Escrito', text: 'Cada pouso conta +25% para a carga da magia.', implemented: { sim: true, ui: true } },
+    passive: { name: 'Requisito Bem Escrito', text: 'Cada pouso conta +50% para a carga da magia.', implemented: { sim: true, ui: true } },
     supreme: { name: 'Mudança de Requisito', text: 'Troca a peça da vez pela próxima da fila, ou faz a peça do alvo girar.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Só Mais um Detalhe', text: 'Ela lê tudo com calma: soft drop 25% mais lento.', implemented: { sim: true, ui: true } },
-    modifiers: { chargeMul: 1.25, softDropMul: 0.75 },
+    modifiers: { chargeMul: 1.5, softDropMul: 0.75 },
   },
   {
     id: 'rita', name: 'Rita', role: 'suporte', title: 'A Voz do Chamado',

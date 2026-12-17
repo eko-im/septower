@@ -85,7 +85,7 @@ describe('Nilo (SA)', () => {
 describe('Lia (BA)', () => {
   const mods = resolveModifiers('lia');
 
-  it('Requisito Bem Escrito: cada pouso conta +25% para a carga', () => {
+  it('Requisito Bem Escrito: cada pouso conta +50% para a carga', () => {
     const progress = (c: CharacterId | null) => {
       const m = make([c]);
       const s = m.seats[0]!;
