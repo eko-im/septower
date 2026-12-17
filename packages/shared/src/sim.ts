@@ -143,6 +143,10 @@ export interface SeatState {
   slowLeft: number;
   /** Pedro dark: ticks restantes de queda rapida (juros de mora). */
   fastTicks: number;
+  /** Olga light: a proxima magia dark recebida volta para quem lancou (reconvencao). */
+  retort: boolean;
+  /** Olga dark: ticks restantes de espera em dobro para mover e girar (prazo em dobro). */
+  slowInputTicks: number;
 }
 
 export interface BodyView {
@@ -224,7 +228,7 @@ export class Match {
       charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
-      lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false, autopilotLeft: 0, slowLeft: 0, fastTicks: 0,
+      lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false, autopilotLeft: 0, slowLeft: 0, fastTicks: 0, retort: false, slowInputTicks: 0,
     };
     if (mods.startHold && seat.holds.length > 0) seat.holds[0] = mods.startHold;
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
@@ -480,10 +484,14 @@ export class Match {
     if (p.deferred.length < INPUT_QUEUE_CAP) p.deferred.push(cmd);
   }
 
-  /** Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. `rotate`: espera de girar (Rita); senao, de mover (Gilda). */
+  /**
+   * Ticks de espera entre mover/girar para a vaga, ja com os efeitos do elenco. `rotate`: espera de girar (Rita); senao, de
+   * mover (Gilda). O prazo em dobro (Olga dark) vale para os dois.
+   */
   cooldownTicks(seat: SeatState, rotate = false): number {
     let mul = seat.mods.inputCooldownMul;
     mul *= rotate ? seat.mods.rotateCooldownMul : seat.mods.moveCooldownMul;
+    if (seat.slowInputTicks > 0) mul *= SUPREME.olga.slowInputMul;
     if (seat.mods.highCooldownMul !== 1 && this.towerHeight(seat) >= this.lowMassLimit(seat)) mul *= seat.mods.highCooldownMul;
     return Math.max(1, Math.round(PHYSICS.inputCooldownTicks * mul));
   }
@@ -665,6 +673,11 @@ export class Match {
     return Math.round(seconds * PHYSICS.tickHz);
   }
 
+  /** Prazo de magia dark recebida pela vaga `t`, em ticks (Olga: o Recurso encurta). */
+  private darkTicks(t: SeatState, seconds: number): number {
+    return this.ticks(seconds * t.mods.darkDurationMul);
+  }
+
   /** Conta os efeitos com prazo para baixo; ao vencer, desfaz o que precisa. */
   private tickFx(seat: SeatState): void {
     for (const [id, left] of seat.fx) {
@@ -701,22 +714,25 @@ export class Match {
       this.light(seat, id);
     } else {
       if (target === undefined || !this.targetsOf(seat.index).includes(target)) return;
-      const t = this.seats[target]!;
+      const aimed = this.seats[target]!;
       this.events.push({ ...ev, type: 'cast', to: target });
+      // Olga (Reconvencao): a magia volta para quem lancou; o escudo dele ainda anula.
+      const t = aimed.retort ? seat : aimed;
+      aimed.retort = false;
       if (t.shields > 0) {
         t.shields--; // Dimas: anula sem contar como magia recebida
-        this.events.push({ ...ev, type: 'blocked', to: target });
+        this.events.push({ ...ev, type: 'blocked', to: t.index });
       } else {
         this.dark(t, id, seat.mods);
         this.darkReceived(t);
         t.hitsTaken++;
-        this.events.push({ ...ev, type: 'hit', to: target });
+        this.events.push({ ...ev, type: 'hit', to: t.index });
       }
     }
-    seat.charge--;
+    seat.charge = Math.max(0, seat.charge - 1); // o corte de verba do Felix devolvido ja tirou esta carga
     seat.casts++;
     seat.chargeProgress = 0;
-    seat.magicCooldown = this.ticks(this.mode.magicCooldownSeconds);
+    seat.magicCooldown = this.ticks(this.mode.magicCooldownSeconds * seat.mods.magicCooldownMul);
   }
 
   private light(seat: SeatState, id: Exclude<CharacterId, 'dorval'>): void {
@@ -830,6 +846,7 @@ export class Match {
         seat.jellyNext = false;
         seat.forcedNext = null;
         seat.fastTicks = 0;
+        seat.slowInputTicks = 0;
         const p = seat.active;
         if (p) {
           p.jelly = false;
@@ -862,6 +879,7 @@ export class Match {
         if (seat.active) seat.active.slow = true;
         seat.slowLeft = SUPREME.pedro.slowNext;
         return;
+      case 'olga': seat.retort = true; return; // Reconvencao: a proxima magia dark recebida volta
     }
   }
 
@@ -921,10 +939,10 @@ export class Match {
   private dark(t: SeatState, id: CharacterId, caster: Modifiers): void {
     switch (id) {
       case 'dorval': t.forcedNext = 'MEGA6'; return;
-      case 'brisa': t.fx.set('rotation-lock', this.ticks(SUPREME.brisa.rotationLockSeconds)); return;
-      case 'tavio': t.fx.set('fake-preview', this.ticks(SUPREME.tavio.fakePreviewSeconds)); return;
+      case 'brisa': t.fx.set('rotation-lock', this.darkTicks(t, SUPREME.brisa.rotationLockSeconds)); return;
+      case 'tavio': t.fx.set('fake-preview', this.darkTicks(t, SUPREME.tavio.fakePreviewSeconds)); return;
       case 'hugo': t.forcedNext = 'NFR8'; return;
-      case 'ivo': t.fx.set('low-contrast', this.ticks(SUPREME.ivo.lowContrastSeconds)); return;
+      case 'ivo': t.fx.set('low-contrast', this.darkTicks(t, SUPREME.ivo.lowContrastSeconds)); return;
       case 'zeno': {
         let top: RAPIER.RigidBody | null = null;
         for (const b of t.landed) if (!top || b.translation().y > top.translation().y) top = b;
@@ -934,11 +952,11 @@ export class Match {
       case 'bento': {
         // N3: no 3D a peca vive ~2,1-2,5 s; 1,5 s de freeze deixava 0,63 s na Sexta 18h.
         const s = this.difficulty.lockZ ? SUPREME.bento.freezeSeconds : SUPREME.bento.freezeSeconds3D;
-        t.lockedTicks = Math.max(t.lockedTicks, this.ticks(s));
+        t.lockedTicks = Math.max(t.lockedTicks, this.darkTicks(t, s));
         return;
       }
-      case 'otto': t.fx.set('cors', this.ticks(SUPREME.otto.corsSeconds)); return;
-      case 'dimas': t.fx.set('status-modal', this.ticks(SUPREME.dimas.statusModalSeconds)); return;
+      case 'otto': t.fx.set('cors', this.darkTicks(t, SUPREME.otto.corsSeconds)); return;
+      case 'dimas': t.fx.set('status-modal', this.darkTicks(t, SUPREME.dimas.statusModalSeconds)); return;
       case 'ciro': t.jellyNext = true; return;
       case 'jonas': {
         // Cabo: a peca ativa do alvo vai para o meio do pedestal (x e z), se couber. Senao, nada.
@@ -985,12 +1003,12 @@ export class Match {
         this.hold(t, 0);
         return;
       }
-      case 'ari': t.fx.set('context-switch', this.ticks(SUPREME.ari.injectionSeconds)); return;
+      case 'ari': t.fx.set('context-switch', this.darkTicks(t, SUPREME.ari.injectionSeconds)); return;
       case 'vera': {
         // Falta Assinatura: a peca ativa do alvo espera a assinatura para o hard drop; a queda rapida em curso para e fica pedida.
         const p = t.active;
         if (!p) return;
-        p.hardLockTicks = Math.max(p.hardLockTicks, this.ticks(SUPREME.vera.signatureSeconds));
+        p.hardLockTicks = Math.max(p.hardLockTicks, this.darkTicks(t, SUPREME.vera.signatureSeconds));
         if (t.hard) {
           t.hard = false;
           p.hardQueued = true;
@@ -1015,7 +1033,9 @@ export class Match {
         this.removeBody(b!);
         return;
       }
-      case 'pedro': t.fastTicks = Math.max(t.fastTicks, this.ticks(SUPREME.pedro.fastSeconds)); return;
+      case 'pedro': t.fastTicks = Math.max(t.fastTicks, this.darkTicks(t, SUPREME.pedro.fastSeconds)); return;
+      // Prazo em Dobro: mover e girar do alvo esperam `slowInputMul` vezes mais por `slowInputSeconds`.
+      case 'olga': t.slowInputTicks = Math.max(t.slowInputTicks, this.darkTicks(t, SUPREME.olga.slowInputSeconds)); return;
     }
   }
 
@@ -1156,6 +1176,7 @@ export class Match {
       }
       if (seat.lockedTicks > 0) seat.lockedTicks--;
       if (seat.fastTicks > 0) seat.fastTicks--;
+      if (seat.slowInputTicks > 0) seat.slowInputTicks--;
       if (seat.magicCooldown > 0) seat.magicCooldown--;
       if (seat.cooldown > 0) seat.cooldown--;
       const queued = seat.active?.deferred.splice(0) ?? [];

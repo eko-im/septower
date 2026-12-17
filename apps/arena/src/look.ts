@@ -9,6 +9,7 @@ export const CHARACTER_COLOR: Readonly<Record<CharacterId, string>> = {
   jonas: '#c8873a', yara: '#f7a8d0',
   nilo: '#7a5cff', lia: '#2bb673', rita: '#3d5afe', ari: '#00e5ff',
   vera: '#fff3c4', felix: '#9ccc3d', gilda: '#2e7d32', pedro: '#c6ff00',
+  olga: '#b5179e',
 };
 
 export interface ThemeLook {

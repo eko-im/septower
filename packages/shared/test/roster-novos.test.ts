@@ -345,7 +345,7 @@ describe('Vera (administrativo)', () => {
     a.free(); b.free();
   });
 
-  it('Despacho (light): arquiva giro travado, previa falsa, contraste, esquerda/direita trocadas, juros, gelatina, peca forcada e assinatura pendente', () => {
+  it('Despacho (light): arquiva giro travado, previa falsa, contraste, esquerda/direita trocadas, juros, prazo em dobro, gelatina, peca forcada e assinatura pendente', () => {
     const dirty = (cast: boolean) => {
       const m = make(['vera']);
       const s = m.seats[0]!;
@@ -353,6 +353,7 @@ describe('Vera (administrativo)', () => {
       for (const id of ['rotation-lock', 'fake-preview', 'low-contrast', 'context-switch'] as const) s.fx.set(id, 5 * S);
       s.jellyNext = true;
       s.fastTicks = 5 * S;
+      s.slowInputTicks = 5 * S;
       s.forcedNext = 'MEGA6';
       s.active!.hardLockTicks = 2 * S;
       if (cast) {
@@ -360,12 +361,12 @@ describe('Vera (administrativo)', () => {
         send(m, 0, { t: 'magic', side: 'light' });
         expect(s.charge).toBe(0);
       } else m.step();
-      const out = { fx: [...s.fx.keys()].sort(), fast: s.fastTicks, jelly: s.jellyNext, forced: s.forcedNext, lock: s.active!.hardLockTicks };
+      const out = { fx: [...s.fx.keys()].sort(), fast: s.fastTicks, slow: s.slowInputTicks, jelly: s.jellyNext, forced: s.forcedNext, lock: s.active!.hardLockTicks };
       m.free();
       return out;
     };
-    expect(dirty(true)).toEqual({ fx: [], fast: 0, jelly: false, forced: null, lock: 0 });
-    expect(dirty(false)).toEqual({ fx: ['context-switch', 'fake-preview', 'low-contrast', 'rotation-lock'], fast: 5 * S - 1, jelly: true, forced: 'MEGA6', lock: 2 * S - 1 });
+    expect(dirty(true)).toEqual({ fx: [], fast: 0, slow: 0, jelly: false, forced: null, lock: 0 });
+    expect(dirty(false)).toEqual({ fx: ['context-switch', 'fake-preview', 'low-contrast', 'rotation-lock'], fast: 5 * S - 1, slow: 5 * S - 1, jelly: true, forced: 'MEGA6', lock: 2 * S - 1 });
   });
 
   it('Falta Assinatura (dark): o alvo nao faz hard drop por 2 s e a queda rapida em curso para', () => {
@@ -615,5 +616,94 @@ describe('Pedro (contas a pagar)', () => {
     };
     expect(progress('pedro')).toBeCloseTo(mods.chargeMul, 6);
     expect(progress(null)).toBeCloseTo(1, 6);
+  });
+});
+
+describe('Olga (juridico)', () => {
+  const mods = resolveModifiers('olga');
+
+  it('Recurso: magia dark com prazo dura 50% menos na Olga (juros, giro travado, congelamento); sem Olga, o prazo cheio', () => {
+    const hit = (from: CharacterId, target: CharacterId | null) => {
+      const m = make([from, target]);
+      const t = m.seats[1]!;
+      charged(m, 0);
+      send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      const out = { fast: t.fastTicks, lock: t.fx.get('rotation-lock') ?? 0, frozen: t.lockedTicks };
+      m.free();
+      return out;
+    };
+    for (const k of [mods.darkDurationMul, 1]) {
+      const target = k === 1 ? null : 'olga';
+      // O alvo desconta 1 tick dos juros e do congelamento no mesmo step; o giro travado so no proximo.
+      expect(hit('pedro', target).fast).toBe(Math.round(SUPREME.pedro.fastSeconds * k * S) - 1);
+      expect(hit('brisa', target).lock).toBe(Math.round(SUPREME.brisa.rotationLockSeconds * k * S));
+      expect(hit('bento', target).frozen).toBe(Math.round(SUPREME.bento.freezeSeconds * k * S) - 1);
+    }
+  });
+
+  it('Reconvencao (light): a proxima magia dark recebida volta para quem lancou, uma vez so', () => {
+    const m = make(['pedro', 'olga']);
+    const [a, o] = [m.seats[0]!, m.seats[1]!];
+    charged(m, 1);
+    send(m, 1, { t: 'magic', side: 'light' });
+    expect(o.charge).toBe(0);
+    m.snapshot();
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(a.fastTicks).toBeGreaterThan(0);
+    expect(o.fastTicks).toBe(0);
+    expect(m.snapshot().events.filter((e) => e.type === 'hit').map((e) => [e.from, e.to])).toEqual([[0, 0]]);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(o.fastTicks).toBeGreaterThan(0);
+    m.free();
+  });
+
+  it('Reconvencao: o escudo de quem lancou ainda anula a magia devolvida', () => {
+    const m = make(['dimas', 'olga']);
+    const d = m.seats[0]!;
+    charged(m, 1);
+    send(m, 1, { t: 'magic', side: 'light' });
+    m.snapshot();
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(d.shields).toBe(0);
+    expect(d.fx.has('status-modal')).toBe(false);
+    expect(m.seats[1]!.fx.has('status-modal')).toBe(false);
+    expect(m.snapshot().events.filter((e) => e.type === 'blocked').map((e) => [e.from, e.to])).toEqual([[0, 0]]);
+    m.free();
+  });
+
+  it('Prazo em Dobro (dark): mover e girar do alvo esperam o dobro por 4 s; depois volta', () => {
+    expect(SUPREME.olga.slowInputMul).toBe(2); // o texto diz "o dobro"
+    const m = make(['olga', null]);
+    const t = m.seats[1]!;
+    const slow = PHYSICS.inputCooldownTicks * SUPREME.olga.slowInputMul;
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    send(m, 1, { t: 'move', dx: 1, dz: 0 });
+    expect(t.cooldown).toBe(slow);
+    until(m, () => t.cooldown === 0);
+    send(m, 1, { t: 'rotate', axis: 'z', dir: 1 });
+    expect(t.cooldown).toBe(slow);
+    m.run(t.slowInputTicks - 1);
+    expect(m.cooldownTicks(t)).toBe(slow);
+    m.step();
+    expect(m.cooldownTicks(t)).toBe(PHYSICS.inputCooldownTicks);
+    expect(m.cooldownTicks(m.seats[0]!)).toBe(PHYSICS.inputCooldownTicks);
+    m.free();
+  });
+
+  it('Parecer Previo: a recarga da magia leva 50% mais tempo', () => {
+    const recharge = (c: CharacterId) => {
+      const m = make([c, null]);
+      charged(m, 0);
+      send(m, 0, { t: 'magic', side: 'light' });
+      const out = m.seats[0]!.magicCooldown;
+      m.free();
+      return out;
+    };
+    expect(recharge('hugo')).toBeGreaterThan(0);
+    expect(recharge('olga')).toBe(Math.round(recharge('hugo') * mods.magicCooldownMul));
   });
 });

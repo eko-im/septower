@@ -64,6 +64,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   felix: { light: 'Lastro: blocos pousados pesam o dobro', dark: 'Corte de verba: carga da magia zerada' },
   gilda: { light: 'Balanço fechado: torre parada', dark: 'Baixa contábil: bloco do topo removido' },
   pedro: { light: `Prorrogação: ${SUPREME.pedro.slowNext + 1} peças mais devagar`, dark: `Juros de mora: peça mais rápida por ${secs(SUPREME.pedro.fastSeconds)}` },
+  olga: { light: 'Reconvenção: a próxima magia dark volta', dark: `Prazo em dobro: mover e girar mais lentos por ${secs(SUPREME.olga.slowInputSeconds)}` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
@@ -161,8 +162,13 @@ export class CueTracker {
           if (last && !this.track(e.from).seen.has(last.id)) this.bridges.add(last.id);
         }
       } else if (e.type === 'hit' && e.to !== undefined && who) {
-        const text = spellText(who, 'dark', mods(e.from), this.rules);
+        let text = spellText(who, 'dark', mods(e.from), this.rules);
+        // Recurso (Olga): os segundos do texto sao os do alvo, como no sim (darkTicks).
+        const k = mods(e.to).darkDurationMul;
+        if (text && k !== 1) text = text.replace(/(\d+(?:,\d+)?)\u00a0s/g, (_, n: string) => secs(Number(n.replace(',', '.')) * k));
         if (text) this.say(e.to, text, now);
+        // Reconvencao (Olga light): a magia dark voltou para quem lancou (o unico acerto com from = to).
+        if (e.to === e.from) this.say(e.to, 'Reconvenção: a magia voltou', now);
         if (who === 'dorval' || who === 'hugo') this.track(e.to).forced = true;
         const target = snap.seats[e.to];
         // Zeno: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).

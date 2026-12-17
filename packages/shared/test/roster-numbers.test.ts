@@ -160,6 +160,14 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... cada pouso conta 20% menos para a carga da magia."
     deficiency: [down(m('pedro').chargeMul)],
   },
+  olga: {
+    // "... magia dark com prazo dura 50% menos."
+    passive: [down(m('olga').darkDurationMul)],
+    // "... mover e girar esperam o dobro por 4 s."
+    supreme: [SUPREME.olga.slowInputSeconds],
+    // "... a recarga leva 50% mais tempo."
+    deficiency: [up(m('olga').magicCooldownMul)],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

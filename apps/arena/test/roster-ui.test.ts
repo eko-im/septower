@@ -142,6 +142,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [felt('light: a peca da vez e as 2 seguintes caem 40% mais devagar', A('spell:light')), felt('dark: peca do alvo cai 50% mais rapido por 4 s', A('spell:dark'))],
     deficiency: [felt('cada pouso conta 20% menos para a carga', C('trait:chargeMul'))],
   },
+  olga: {
+    passive: [felt('magia dark com prazo dura 50% menos', C('trait:darkDurationMul'))],
+    supreme: [seen('light: a proxima magia dark recebida volta para quem lancou', A('spell:light')), felt('dark: mover e girar do alvo esperam o dobro por 4 s', A('spell:dark'))],
+    deficiency: [felt('recarga da magia 50% mais longa', C('trait:magicCooldownMul'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

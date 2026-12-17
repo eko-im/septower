@@ -659,6 +659,24 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (let i = 0; i < 9; i++) k.box(o, 'matte', '#111111', [i % 3 === 0 ? 0.03 : 0.015, 0.12, 0.025], [c[0]! - 0.2 + i * 0.05, c[1]! - 0.04, c[2]! + 0.005]);
       return;
     }
+    case 'law-code': {
+      // Codigo de leis grosso na mao esquerda: capa na cor dela, miolo creme e as faixas douradas da lombada.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.06, H.z + 0.2];
+      k.box(o, 'matte', s.accent, [0.34, 0.46, 0.2], c);
+      k.box(o, 'matte', '#f6efd8', [0.31, 0.42, 0.17], [c[0]! + 0.02, c[1]!, c[2]!]);
+      for (const dy of [-0.14, 0.14]) k.box(o, 'metal', '#e6c35a', [0.35, 0.03, 0.21], [c[0]!, c[1]! + dy, c[2]!]);
+      return;
+    }
+    case 'scales-pin': {
+      // Broche de balanca no peito: haste, travessa e os dois pratos dourados virados para a frente.
+      const o = { prop: id, part: 'body' as const };
+      const x = -0.16, y = 1.0, z = torsoZ + 0.01;
+      k.box(o, 'metal', '#e6c35a', [0.015, 0.12, 0.015], [x, y, z]);
+      k.box(o, 'metal', '#e6c35a', [0.14, 0.012, 0.015], [x, y + 0.05, z]);
+      for (const sg of [-1, 1]) k.cyl(o, 'metal', '#e6c35a', 0.01, 0.05, 0.05, [x + sg * 0.065, y + 0.01, z], [HALF_PI, 0, 0]);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

@@ -9,7 +9,8 @@ export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
   | 'nilo' | 'lia' | 'rita' | 'ari'
-  | 'vera' | 'felix' | 'gilda' | 'pedro';
+  | 'vera' | 'felix' | 'gilda' | 'pedro'
+  | 'olga';
 
 export interface Modifiers {
   previewCount: number;
@@ -87,6 +88,10 @@ export interface Modifiers {
   shieldEvery: { every: number; max: number } | null;
   /** Gilda: multiplicador da espera depois de mover (so mover; girar nao muda). */
   moveCooldownMul: number;
+  /** Olga: multiplicador da duracao das magias dark recebidas (efeito com prazo, trava, queda rapida). */
+  darkDurationMul: number;
+  /** Olga: multiplicador da recarga da magia depois de lancar. */
+  magicCooldownMul: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -127,6 +132,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   spawnLockSeconds: 0,
   shieldEvery: null,
   moveCooldownMul: 1,
+  darkDurationMul: 1,
+  magicCooldownMul: 1,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -154,6 +161,8 @@ export const SUPREME = {
   felix: { ballastMul: 2 },
   /** Pedro: a light faz a peca da vez e as `slowNext` seguintes cairem a `slowMul` da velocidade; a dark faz a peca do alvo cair a `fastMul` por `fastSeconds`. */
   pedro: { slowNext: 2, slowMul: 0.6, fastMul: 1.5, fastSeconds: 4 },
+  /** Olga: a light devolve a proxima magia dark recebida; a dark multiplica por `slowInputMul` (texto: "o dobro") a espera de mover e girar do alvo por `slowInputSeconds`. */
+  olga: { slowInputMul: 2, slowInputSeconds: 4 },
 } as const;
 
 export interface Ability {
@@ -343,6 +352,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Renegociação de Prazo', text: 'Prorroga o vencimento (a peça da vez e as 2 seguintes caem 40% mais devagar), ou cobra juros do alvo: a peça dele cai 50% mais rápido por 4 s.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Fluxo de Aprovação', text: 'Todo pagamento passa por aprovação: cada pouso conta 20% menos para a carga da magia.', implemented: { sim: true, ui: true } },
     modifiers: { softDropMul: 1.5, chargeMul: 0.8 },
+  },
+  {
+    id: 'olga', name: 'Olga', role: 'jurídico', title: 'A Doutora das Cláusulas',
+    flavor: 'Lê o contrato inteiro, inclusive a letra miúda. Principalmente a letra miúda.',
+    passive: { name: 'Recurso', text: 'Recorre de toda decisão: magia dark com prazo dura 50% menos.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Reconvenção', text: 'Prepara a reconvenção (a próxima magia dark que receber volta para quem lançou), ou pede prazo em dobro ao alvo: mover e girar esperam o dobro por 4 s.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Parecer Prévio', text: 'Toda magia passa por parecer: a recarga leva 50% mais tempo.', implemented: { sim: true, ui: true } },
+    modifiers: { darkDurationMul: 0.5, magicCooldownMul: 1.5 },
   },
 ];
 

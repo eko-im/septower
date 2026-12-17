@@ -32,7 +32,8 @@ export type PropId =
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
   | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
-  | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book' | 'barcode-slip';
+  | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book' | 'barcode-slip'
+  | 'law-code' | 'scales-pin';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -168,6 +169,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#37474f', bottom: '#1f2a30', hair: '#3b2a20', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#c6ff00', glow: '#eeff9e',
     build: { width: 1.06, height: 1.02 }, props: ['cap', 'barcode-slip'],
     look: 'cabelo raspado, bone escuro, boleto com codigo de barras na mao',
+  },
+  // Juridico: cabelo preto liso penteado, blazer grafite, broche de balanca no peito e o codigo de leis grosso na mao.
+  olga: {
+    top: '#2f3140', bottom: '#24242e', hair: '#151418', hairStyle: 'slick', skin: TOY_SKIN, accent: '#b5179e', glow: '#f48fe0',
+    build: { width: 0.9, height: 1.1 }, props: ['scales-pin', 'law-code'],
+    look: 'cabelo preto liso penteado, blazer grafite, broche de balanca no peito, codigo de leis grosso na mao',
   },
 };
 
