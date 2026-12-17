@@ -2,9 +2,9 @@
 
 **Decisão de produto:** preservar o prazer de empilhar. Antes de mudar queda, atrito ou dificuldade, descobrir se o erro veio de uma escolha tática, de uma instrução ambígua, de um toque no botão errado ou de uma resposta tardia. Cada causa pede uma intervenção diferente. Um jogador relatou uma experiência positiva após alguns minutos; não sabemos por esse relato o modo, a versão, o número de aparelhos, se o QR funcionou ou se a opinião vale para outras pessoas. Não usar esse retorno como depoimento publicitário.
 
-**Onde aparecem:** no duelo, o convite explica que o segundo celular inicia a corrida. Nas salas, as doze falas abaixo aparecem na seleção de personagens, ao lado das habilidades. A edição muda como as regras são explicadas, não como a simulação as executa.
+**Onde aparecem:** no duelo, o convite explica que o segundo celular inicia a corrida. Nas salas, as vinte e quatro falas abaixo aparecem na seleção de personagens, ao lado das habilidades. A edição muda como as regras são explicadas, não como a simulação as executa.
 
-## Doze micro-histórias para a seleção das salas
+## Vinte e quatro micro-histórias para a seleção das salas
 
 O fato verificável vem do jogo; a imagem poética vem da cena. Não são relatos de emprego, hábitos ou personalidade de pessoas reais. A fala deve caber ao lado da regra literal, não substituí-la. [Elenco](../packages/shared/src/roster.ts) · [efeitos, alvos e exceções](0002-regras-de-magia.md).
 
@@ -22,6 +22,18 @@ O fato verificável vem do jogo; a imagem poética vem da cena. Não são relato
 | Ciro | Um bloco gira depressa. O detetive já tem uma pista. | A marca indica giro acima do limiar, não uma queda certa. A sombra afeta o alvo escolhido, não necessariamente o líder. |
 | Jonas | Infra boa ninguém nota: no quarto pouso, a abraçadeira firma o bloco da vez. | A cada quatro pousos, o **bloco recém-pousado** ganha amortecimento temporário. Papel: infra («O Organizador de Cabos»). |
 | Yara | A planta é do rival. O S é por conta da Yara. | Na sombra, a próxima peça do alvo vira S. Na luz, a proteção é da própria torre. |
+| Nilo | Pergunte qualquer coisa: a resposta começa com «depende» e termina num diagrama. | Vê duas peças na fila. Na sombra, a peça do **alvo** só sobe 3 m se houver espaço; senão, nada muda. |
+| Lia | Ela pergunta «por quê?» cinco vezes. A torre agradece. | A luz troca a peça da vez pela primeira da fila, e a troca não conta como peça nova. A sombra gira a peça do alvo só se ela couber na faixa. |
+| Rita | Já tentou desligar e ligar de novo? Ela já. Duas vezes, com print. | A luz leva a peça da vez ao encaixe sugerido, na altura em que está; a peça segue caindo, sem hard drop. A sombra manda a peça do alvo para o hold dele. |
+| Ari | Responde em 0,2 s, com toda a confiança. Às vezes até acerta. | O giro e o encaixe vêm do mesmo avaliador do bot: é a melhor nota do momento, não um acerto garantido. Ari não tem hold. A sombra troca esquerda e direita do alvo por 3 s. |
+| Vera | Tem formulário para tudo. Inclusive para pedir formulário. | Começa com uma peça O guardada e não vê a fila. A luz arquiva as magias dark que já pegaram a vaga dela; com os comandos travados, CORS ou Status Report ela não lança. A sombra trava o hard drop do alvo por 2 s. |
+| Félix | Toda peça tem centro de custo. Até a que caiu. | Bloco perdido devolve meio pouso de carga. A luz dobra o peso dos blocos já pousados da própria torre. A sombra tira a carga e o progresso do alvo. |
+| Gilda | Se não bate no centavo, o balanço não fecha. E ela acha o centavo. | O escudo vem a cada 12 pousos, no máximo 1 guardado. A luz para os blocos da própria torre naquele instante. A sombra tira o bloco mais alto do alvo sem contar como bloco perdido. |
+| Pedro | Nenhum boleto vence com ele. Alguns ele paga antes de chegar. | Soft drop 50% mais rápido. A luz desacelera a queda da peça da vez e das duas seguintes, não o hard drop. A sombra acelera a queda do alvo por 4 s. |
+| Olga | Lê o contrato inteiro, inclusive a letra miúda. Principalmente a letra miúda. | Magia dark com prazo dura metade nela. A reconvenção devolve só a próxima magia dark, e o escudo de quem lançou ainda vale. A sombra dobra a espera de mover e girar do alvo por 4 s. |
+| Mara | Tem uma dinâmica de quebra-gelo para cada reunião. Inclusive para a reunião sobre dinâmicas. | O vento empurra a torre dela 60% menos, rajada incluída. A luz escolhe a próxima peça pelo avaliador de encaixe, sem gastar a fila. A sombra é uma rajada de 3 s na torre do alvo. |
+| Raul | Fecha negócio até no elevador. E ainda oferece a garantia estendida. | A comissão só vem quando a magia dark acerta o alvo; escudo anula. A luz tira um cubo sem partir a peça. A sombra cola um cubo na peça do alvo, só onde couber. |
+| Caio | Conhece todo posto de estrada do estado, e o café de cada um. | O atalho só desce a peça, até 1 m acima da torre, e só se houver espaço. A sombra dá um solavanco para cima em todos os blocos pousados do alvo. |
 
 ### O que as três revisões mudaram
 

@@ -315,7 +315,7 @@ describe('servidor: limites e ciclo de vida', () => {
         if (lives < 0) lives = s0.lives ?? 0;
         // A4 (#140): fora do pedestal e abaixo da base a peca sai na hora; se cair antes do hard, essa ja e a perda desta descida.
         // Seed 42: o bot e a Rita; a magia dark dela (tick 90) manda a peca para o hold, e na 2a descida a peca para em x 4,5
-        // (limite da faixa) e cai sozinha.
+        // e cai sozinha.
         if ((s0.lives ?? 0) < lives || s0.eliminated) return;
         x = s0.bodies.at(-1)!.pos.x;
         if (x >= 5) break;

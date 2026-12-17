@@ -20,6 +20,18 @@ SLOT | ID | NOME | PAPEL NO JOGO | PIADA DO JOGO | MALHAS 3D | PROPS (IDs do jog
 10 | ciro | Ciro | QA | Achei o Bug! | 11 | cyber-magnifier, reopened-stamp, round-glasses | topete ruivo, oculos redondos, lupa cibernetica, carimbo REOPENED
 11 | jonas | Jonas | infra | Organização de Cabos | 7 | mustache, cable-reel | cachos escuros, bigode, camiseta telha, rolo de cabo de rede
 12 | yara | Yara | arquiteta | Planta Aprovada | 8 | thin-glasses, gold-necklaces, gold-rings | cachos longos escuros, oculos finos, camisa petroleo, colares e aneis dourados
+13 | nilo | Nilo | SA | Prova de Conceito | 8 | half-blazer, round-glasses, solution-diagram | cabelo volumoso escuro, oculos redondos, camisa verde, meio blazer, diagrama de solucao holografico
+14 | lia | Lia | BA | Mudança de Requisito | 7 | round-glasses, req-scroll | chanel cacheado castanho, oculos redondos, blusa ameixa, lista de requisitos desenrolada
+15 | rita | Rita | suporte | Acesso Remoto | 7 | headset, support-ticket | coque escuro, camisa creme, headset com microfone, chamado resolvido na mao
+16 | ari | Ari | IA | Piloto Automático | 10 | chest-panel, typing-bubble | cabeca de robo com antena, painel de LEDs no peito, balao de digitando
+17 | vera | Vera | administrativo | Carimbo e Assinatura | 7 | thick-glasses, folder-stack | coque grisalho, oculos de armacao grossa, pilha de pastas no braco
+18 | felix | Félix | financeiro | Ajuste Orçamentário | 8 | shirt-collar, calculator | entradas na testa, colarinho branco, calculadora na mao
+19 | gilda | Gilda | contábil | Fechamento do Balanço | 7 | ear-pencil, ledger-book | chanel cacheado prateado, lapis atras da orelha, livro-razao verde na mao
+20 | pedro | Pedro | contas a pagar | Renegociação de Prazo | 7 | cap, barcode-slip | cabelo raspado, bone escuro, boleto com codigo de barras na mao
+21 | olga | Olga | jurídico | Reconvenção | 8 | scales-pin, law-code | cabelo preto liso penteado, blazer grafite, broche de balanca no peito, codigo de leis grosso na mao
+22 | mara | Mara | RH | Recrutamento e Seleção | 8 | id-lanyard, survey-board | cachos longos acobreados, camisa creme, cracha no cordao laranja, prancheta da pesquisa de clima com carinhas
+23 | raul | Raul | comercial | Proposta Irrecusável | 8 | necktie, smartphone | topete castanho escuro, camisa azul-clara, gravata azul, celular sempre na mao
+24 | caio | Caio | representante | Rota de Visitas | 8 | sunglasses, sample-case | cabelo curto grisalho, oculos escuros, camisa polo mostarda, mala de amostras de couro na mao
 
 CONCEITOS FICCIONAIS — sem ID, vaga, retrato de controle, modelo do jogo, habilidades ou biografia.
 A | Estudo A | bússola prismática · capa plissada
