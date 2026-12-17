@@ -59,14 +59,13 @@ export interface Placement extends PlacementHint {
   score: number;
 }
 
-/** Melhor encaixe para a peca ativa: menos buracos, topo mais plano e mais baixo. */
-export function bestPlacement(match: Match, seat: SeatState): Placement | null {
-  const p = seat.active;
-  if (!p) return null;
+/** Melhor encaixe para a peca ativa (ou para `cells`, Mara): menos buracos, topo mais plano e mais baixo. */
+export function bestPlacement(match: Match, seat: SeatState, cells: readonly Cell[] | undefined = seat.active?.cells): Placement | null {
+  if (!cells) return null;
   const { xs, zs } = columns(match);
   const top = heightMap(match, seat, xs, zs);
   let best: Placement | null = null;
-  for (const o of orientations(p.cells, match.difficulty.rotationAxes)) {
+  for (const o of orientations(cells, match.difficulty.rotationAxes)) {
     const minX = Math.min(...o.cells.map((c) => c[0]));
     const maxX = Math.max(...o.cells.map((c) => c[0]));
     const minZ = Math.min(...o.cells.map((c) => c[2]));

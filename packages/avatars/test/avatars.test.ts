@@ -326,6 +326,12 @@ describe('tracos do elenco ficticio', () => {
     expect(lum(AVATARS.olga.hair), 'cabelo preto').toBeLessThan(0.1);
   });
 
+  test('Mara: cachos longos acobreados, cracha no cordao e prancheta da pesquisa de clima', () => {
+    for (const p of ['id-lanyard', 'survey-board']) both('mara', p);
+    expect(AVATARS.mara.hairStyle).toBe('long-curls');
+    expect(hairMesh('mara')).toBe(true);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

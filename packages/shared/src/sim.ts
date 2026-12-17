@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 import { bestPlacement } from './bot.js';
 import { MAX_SEATS, PHYSICS } from './constants.js';
-import { PIECE_CELLS, PieceBag, cellBoxes, rotateCells, type Cell, type PieceKind } from './pieces.js';
+import { PIECE_CELLS, PieceBag, STANDARD_KINDS, cellBoxes, rotateCells, type Cell, type PieceKind } from './pieces.js';
 import type { Command } from './protocol.js';
 import { Rng } from './rng.js';
 import { SUPREME, resolveModifiers, type CharacterId, type Modifiers } from './roster.js';
@@ -147,6 +147,10 @@ export interface SeatState {
   retort: boolean;
   /** Olga dark: ticks restantes de espera em dobro para mover e girar (prazo em dobro). */
   slowInputTicks: number;
+  /** Mara light: a proxima peca e a padrao que melhor encaixa na torre (recrutamento). */
+  recruitNext: boolean;
+  /** Mara dark: ticks restantes da rajada de vento na torre (clima tenso). */
+  gustTicks: number;
 }
 
 export interface BodyView {
@@ -229,6 +233,7 @@ export class Match {
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
       lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false, autopilotLeft: 0, slowLeft: 0, fastTicks: 0, retort: false, slowInputTicks: 0,
+      recruitNext: false, gustTicks: 0,
     };
     if (mods.startHold && seat.holds.length > 0) seat.holds[0] = mods.startHold;
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
@@ -320,10 +325,28 @@ export class Match {
       seat.forcedNext = null;
       return k;
     }
+    if (seat.recruitNext) {
+      seat.recruitNext = false;
+      return this.recruit(seat);
+    }
     const every = seat.mods.megaPieceEvery;
     if (every > 0 && (seat.piecesSpawned + 1) % every === 0) return 'MEGA6';
     seat.queue.push(seat.bag.next());
     return seat.queue.shift()!;
+  }
+
+  /** Mara (Recrutamento): a peca padrao que melhor encaixa na torre agora (menor nota do bot de encaixe). Nao gasta a fila. */
+  private recruit(seat: SeatState): PieceKind {
+    let best = STANDARD_KINDS[0]!;
+    let score = Infinity;
+    for (const k of STANDARD_KINDS) {
+      const plan = bestPlacement(this, seat, PIECE_CELLS[k]);
+      if (plan && plan.score < score - 1e-9) {
+        best = k;
+        score = plan.score;
+      }
+    }
+    return best;
   }
 
   private copilotActive(seat: SeatState): boolean {
@@ -340,7 +363,15 @@ export class Match {
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(seat.originX, y, 0),
     );
-    const cells = [...PIECE_CELLS[kind]];
+    let cells = [...PIECE_CELLS[kind]];
+    // Mara (Dinamica de Grupo): a peca n nasce girada n * spawnSpin quartos de volta (z), se couber.
+    const spin = (seat.mods.spawnSpin * seat.piecesSpawned) % 4;
+    if (spin > 0) {
+      let turned = cells;
+      for (let i = 0; i < spin; i++) turned = rotateCells(turned, 'z', 1);
+      const at = { x: seat.originX, y, z: 0 };
+      if (this.inLane(seat, turned, at) && this.canPlace(turned, at, body)) cells = turned;
+    }
     const penalized = seat.penaltyPiecesLeft > 0;
     if (penalized) seat.penaltyPiecesLeft--;
     const lock = seat.mods.hardDropLock;
@@ -541,8 +572,8 @@ export class Match {
     // cada tick com wakeUp acordava todo corpo pousado e nenhum dormia (medido: 330 de 330
     // acordados, STAFF 7 vagas). Corpo dormindo nao sente o vento ate um contato o acordar
     // (medido: um corpo que cai numa pilha dormindo acorda a pilha inteira).
-    const wind = this.episode.windForcePerCell * this.difficulty.windMul;
-    if (wind !== 0) p.body.addForce({ x: wind * p.cells.length, y: 0, z: 0 }, true);
+    const wind = this.windForce(seat, p.cells.length);
+    if (wind !== 0) p.body.addForce({ x: wind, y: 0, z: 0 }, true);
     seat.landed.push(p.body);
     this.events.push({ tick: this.tick, type: 'land', from: seat.index });
     seat.lands++;
@@ -555,6 +586,21 @@ export class Match {
     this.addCharge(seat, this.mode.chargePerLand * seat.mods.chargeMul);
     seat.active = null;
     this.spawn(seat);
+  }
+
+  /** Forca constante (N) num corpo pousado de `cells` celulas: vento do episodio mais a rajada da Mara, vezes a Pesquisa de Clima. */
+  private windForce(seat: SeatState, cells: number): number {
+    const gust = seat.gustTicks > 0 ? SUPREME.mara.gustForce : 0;
+    return (this.episode.windForcePerCell * this.difficulty.windMul + gust) * seat.mods.windMul * cells;
+  }
+
+  /** Mara: regrava a forca constante nos corpos pousados da vaga quando a rajada comeca ou acaba. */
+  private blow(seat: SeatState): void {
+    for (const b of seat.landed) {
+      b.resetForces(true);
+      const f = this.windForce(seat, this.shapeOf(b).cells.length);
+      if (f !== 0) b.addForce({ x: f, y: 0, z: 0 }, true);
+    }
   }
 
   /** Soma progresso a carga da magia (pouso; estorno do Felix). Na recarga ou com a carga cheia, nao conta. */
@@ -847,6 +893,10 @@ export class Match {
         seat.forcedNext = null;
         seat.fastTicks = 0;
         seat.slowInputTicks = 0;
+        if (seat.gustTicks > 0) {
+          seat.gustTicks = 0;
+          this.blow(seat);
+        }
         const p = seat.active;
         if (p) {
           p.jelly = false;
@@ -880,6 +930,7 @@ export class Match {
         seat.slowLeft = SUPREME.pedro.slowNext;
         return;
       case 'olga': seat.retort = true; return; // Reconvencao: a proxima magia dark recebida volta
+      case 'mara': seat.recruitNext = true; return; // Recrutamento: a proxima peca e a que melhor encaixa
     }
   }
 
@@ -1036,6 +1087,11 @@ export class Match {
       case 'pedro': t.fastTicks = Math.max(t.fastTicks, this.darkTicks(t, SUPREME.pedro.fastSeconds)); return;
       // Prazo em Dobro: mover e girar do alvo esperam `slowInputMul` vezes mais por `slowInputSeconds`.
       case 'olga': t.slowInputTicks = Math.max(t.slowInputTicks, this.darkTicks(t, SUPREME.olga.slowInputSeconds)); return;
+      case 'mara':
+        // Clima Tenso: rajada de vento na torre do alvo por `gustSeconds` (soma ao vento do episodio; a Pesquisa de Clima corta).
+        t.gustTicks = Math.max(t.gustTicks, this.darkTicks(t, SUPREME.mara.gustSeconds));
+        this.blow(t);
+        return;
     }
   }
 
@@ -1177,6 +1233,7 @@ export class Match {
       if (seat.lockedTicks > 0) seat.lockedTicks--;
       if (seat.fastTicks > 0) seat.fastTicks--;
       if (seat.slowInputTicks > 0) seat.slowInputTicks--;
+      if (seat.gustTicks > 0 && --seat.gustTicks === 0) this.blow(seat);
       if (seat.magicCooldown > 0) seat.magicCooldown--;
       if (seat.cooldown > 0) seat.cooldown--;
       const queued = seat.active?.deferred.splice(0) ?? [];

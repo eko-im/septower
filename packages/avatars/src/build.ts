@@ -677,6 +677,25 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (const sg of [-1, 1]) k.cyl(o, 'metal', '#e6c35a', 0.01, 0.05, 0.05, [x + sg * 0.065, y + 0.01, z], [HALF_PI, 0, 0]);
       return;
     }
+    case 'id-lanyard': {
+      // Cracha no cordao: cordao na cor dela no pescoco, cartao branco no peito com faixa e foto.
+      const o = { prop: id, part: 'body' as const };
+      k.ring(o, 'matte', s.accent, 0.5, 0.02, [0, 1.16, 0.08], [0.35, 0, 0]);
+      k.box(o, 'matte', '#ffffff', [0.18, 0.24, 0.02], [0, 0.88, torsoZ + 0.01]);
+      k.box(o, 'matte', s.accent, [0.18, 0.05, 0.025], [0, 0.98, torsoZ + 0.012]);
+      k.box(o, 'matte', '#90a4ae', [0.07, 0.08, 0.025], [-0.04, 0.88, torsoZ + 0.012]);
+      return;
+    }
+    case 'survey-board': {
+      // Prancheta da pesquisa de clima na mao direita: papel branco, prendedor e as 3 carinhas (verde, amarela e a cor dela).
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.02, H.z + 0.2];
+      k.box(o, 'matte', '#8d6e4a', [0.32, 0.44, 0.025], c);
+      k.box(o, 'matte', '#ffffff', [0.27, 0.36, 0.03], [c[0]!, c[1]! - 0.02, c[2]!]);
+      k.box(o, 'metal', '#c9ccd2', [0.1, 0.04, 0.035], [c[0]!, c[1]! + 0.2, c[2]!]);
+      ['#43a047', '#fdd835', s.accent].forEach((hex, i) => k.ball(o, 'matte', hex, 0.07, [c[0]! - 0.07, c[1]! + 0.09 - i * 0.1, c[2]! + 0.02], [1, 1, 0.4]));
+      return;
+    }
     default: {
       const never: never = id;
       return never;

@@ -147,6 +147,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: a proxima magia dark recebida volta para quem lancou', A('spell:light')), felt('dark: mover e girar do alvo esperam o dobro por 4 s', A('spell:dark'))],
     deficiency: [felt('recarga da magia 50% mais longa', C('trait:magicCooldownMul'))],
   },
+  mara: {
+    passive: [felt('o vento empurra a torre dela 60% menos', C('trait:windMul'))],
+    supreme: [seen('light: a proxima peca e a padrao que melhor encaixa na torre (forcedNext)', A('spell:light')), felt('dark: rajada de vento na torre do alvo por 3 s', A('spell:dark'))],
+    deficiency: [seen('cada peca nasce girada 1/4 de volta a mais que a anterior', C('trait:spawnSpin'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

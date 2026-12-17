@@ -43,7 +43,8 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
   | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters' | 'autoOrient' | 'noHold'
-  | 'startHold' | 'noPreview' | 'lostChargeRefund' | 'spawnLock' | 'shieldEvery' | 'moveCooldownMul' | 'darkDurationMul' | 'magicCooldownMul';
+  | 'startHold' | 'noPreview' | 'lostChargeRefund' | 'spawnLock' | 'shieldEvery' | 'moveCooldownMul' | 'darkDurationMul' | 'magicCooldownMul'
+  | 'windMul' | 'spawnSpin';
 
 export interface Trait {
   id: TraitId;
@@ -101,6 +102,8 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.moveCooldownMul !== 1) out.push({ id: 'moveCooldownMul', icon: '⇄', text: `partida dobrada: mover espera ${m.moveCooldownMul > 1 ? '+' : '-'}${pct(m.moveCooldownMul)}%` });
   if (m.darkDurationMul !== 1) out.push({ id: 'darkDurationMul', icon: '⚖', text: `recurso: magia dark com prazo -${pct(m.darkDurationMul)}%` });
   if (m.magicCooldownMul !== 1) out.push({ id: 'magicCooldownMul', icon: '§', text: `parecer prévio: recarga da magia +${pct(m.magicCooldownMul)}%` });
+  if (m.windMul !== 1) out.push({ id: 'windMul', icon: '☁', text: `pesquisa de clima: vento -${pct(m.windMul)}%` });
+  if (m.spawnSpin !== 0) out.push({ id: 'spawnSpin', icon: '↻', text: 'dinâmica de grupo: cada peça nasce ¼ de volta mais girada' });
   return out;
 }
 

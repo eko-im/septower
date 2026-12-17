@@ -10,7 +10,7 @@ export type CharacterId =
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
   | 'nilo' | 'lia' | 'rita' | 'ari'
   | 'vera' | 'felix' | 'gilda' | 'pedro'
-  | 'olga';
+  | 'olga' | 'mara';
 
 export interface Modifiers {
   previewCount: number;
@@ -92,6 +92,10 @@ export interface Modifiers {
   darkDurationMul: number;
   /** Olga: multiplicador da recarga da magia depois de lancar. */
   magicCooldownMul: number;
+  /** Mara: multiplicador da forca do vento (e da rajada da dark dela) na torre da vaga. */
+  windMul: number;
+  /** Mara: quartos de volta (z) que cada peca nova nasce girada a mais que a anterior. 0 = no giro da tabela. */
+  spawnSpin: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -134,6 +138,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   moveCooldownMul: 1,
   darkDurationMul: 1,
   magicCooldownMul: 1,
+  windMul: 1,
+  spawnSpin: 0,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -163,6 +169,8 @@ export const SUPREME = {
   pedro: { slowNext: 2, slowMul: 0.6, fastMul: 1.5, fastSeconds: 4 },
   /** Olga: a light devolve a proxima magia dark recebida; a dark multiplica por `slowInputMul` (texto: "o dobro") a espera de mover e girar do alvo por `slowInputSeconds`. */
   olga: { slowInputMul: 2, slowInputSeconds: 4 },
+  /** Mara: a light faz a proxima peca ser a padrao que melhor encaixa na torre; a dark soma `gustForce` N de vento por celula na torre do alvo por `gustSeconds`. */
+  mara: { gustSeconds: 3, gustForce: 1.5 },
 } as const;
 
 export interface Ability {
@@ -360,6 +368,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Reconvenção', text: 'Prepara a reconvenção (a próxima magia dark que receber volta para quem lançou), ou pede prazo em dobro ao alvo: mover e girar esperam o dobro por 4 s.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Parecer Prévio', text: 'Toda magia passa por parecer: a recarga leva 50% mais tempo.', implemented: { sim: true, ui: true } },
     modifiers: { darkDurationMul: 0.5, magicCooldownMul: 1.5 },
+  },
+  {
+    id: 'mara', name: 'Mara', role: 'RH', title: 'A Guardiã do Clima',
+    flavor: 'Tem uma dinâmica de quebra-gelo para cada reunião. Inclusive para a reunião sobre dinâmicas.',
+    passive: { name: 'Pesquisa de Clima', text: 'Mede o clima antes: o vento empurra a torre dela 60% menos.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Recrutamento e Seleção', text: 'Recruta a peça certa (a próxima é a que melhor encaixa na torre), ou deixa o clima tenso no alvo: rajada de vento na torre dele por 3 s.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Dinâmica de Grupo', text: 'Cada peça nova chega numa dinâmica diferente: nasce girada um quarto de volta a mais que a anterior.', implemented: { sim: true, ui: true } },
+    modifiers: { windMul: 0.4, spawnSpin: 1 },
   },
 ];
 

@@ -168,6 +168,13 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... a recarga leva 50% mais tempo."
     deficiency: [up(m('olga').magicCooldownMul)],
   },
+  mara: {
+    // "... o vento empurra a torre dela 60% menos."
+    passive: [down(m('mara').windMul)],
+    // "... rajada de vento na torre dele por 3 s."
+    supreme: [SUPREME.mara.gustSeconds],
+    deficiency: [],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

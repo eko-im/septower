@@ -1,7 +1,7 @@
 // Elenco novo (a partir do Nilo): cada efeito tem teste que falha sem ele (prova de mutacao no PR).
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, PIECE_CELLS, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
+  Match, PIECE_CELLS, STANDARD_KINDS, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
   type CharacterId, type Command, type MatchConfig,
 } from '../src/index.js';
 
@@ -345,7 +345,7 @@ describe('Vera (administrativo)', () => {
     a.free(); b.free();
   });
 
-  it('Despacho (light): arquiva giro travado, previa falsa, contraste, esquerda/direita trocadas, juros, prazo em dobro, gelatina, peca forcada e assinatura pendente', () => {
+  it('Despacho (light): arquiva giro travado, previa falsa, contraste, esquerda/direita trocadas, juros, prazo em dobro, rajada, gelatina, peca forcada e assinatura pendente', () => {
     const dirty = (cast: boolean) => {
       const m = make(['vera']);
       const s = m.seats[0]!;
@@ -354,6 +354,7 @@ describe('Vera (administrativo)', () => {
       s.jellyNext = true;
       s.fastTicks = 5 * S;
       s.slowInputTicks = 5 * S;
+      s.gustTicks = 5 * S;
       s.forcedNext = 'MEGA6';
       s.active!.hardLockTicks = 2 * S;
       if (cast) {
@@ -361,12 +362,12 @@ describe('Vera (administrativo)', () => {
         send(m, 0, { t: 'magic', side: 'light' });
         expect(s.charge).toBe(0);
       } else m.step();
-      const out = { fx: [...s.fx.keys()].sort(), fast: s.fastTicks, slow: s.slowInputTicks, jelly: s.jellyNext, forced: s.forcedNext, lock: s.active!.hardLockTicks };
+      const out = { fx: [...s.fx.keys()].sort(), fast: s.fastTicks, slow: s.slowInputTicks, gust: s.gustTicks, jelly: s.jellyNext, forced: s.forcedNext, lock: s.active!.hardLockTicks };
       m.free();
       return out;
     };
-    expect(dirty(true)).toEqual({ fx: [], fast: 0, slow: 0, jelly: false, forced: null, lock: 0 });
-    expect(dirty(false)).toEqual({ fx: ['context-switch', 'fake-preview', 'low-contrast', 'rotation-lock'], fast: 5 * S - 1, slow: 5 * S - 1, jelly: true, forced: 'MEGA6', lock: 2 * S - 1 });
+    expect(dirty(true)).toEqual({ fx: [], fast: 0, slow: 0, gust: 0, jelly: false, forced: null, lock: 0 });
+    expect(dirty(false)).toEqual({ fx: ['context-switch', 'fake-preview', 'low-contrast', 'rotation-lock'], fast: 5 * S - 1, slow: 5 * S - 1, gust: 5 * S - 1, jelly: true, forced: 'MEGA6', lock: 2 * S - 1 });
   });
 
   it('Falta Assinatura (dark): o alvo nao faz hard drop por 2 s e a queda rapida em curso para', () => {
@@ -718,5 +719,86 @@ describe('Olga (juridico)', () => {
     };
     expect(recharge('hugo')).toBeGreaterThan(0);
     expect(recharge('olga')).toBe(Math.round(recharge('hugo') * mods.magicCooldownMul));
+  });
+});
+
+describe('Mara (RH)', () => {
+  const mods = resolveModifiers('mara');
+
+  it('Pesquisa de Clima: o vento empurra a torre dela 60% menos; sem Mara, o vento cheio', () => {
+    const wind = (c: CharacterId | null) => {
+      const m = make([c], { episode: 1 });
+      nextPiece(m, 0);
+      const f = m.seats[0]!.landed[0]!.userForce().x;
+      m.free();
+      return f;
+    };
+    expect(wind(null)).toBeGreaterThan(0);
+    expect(wind('mara')).toBeCloseTo(wind(null) * mods.windMul, 5);
+  });
+
+  it('Recrutamento (light): a proxima peca e a padrao que melhor encaixa na torre, sem gastar a fila; sem a magia, a da fila', () => {
+    const next = (cast: boolean) => {
+      const m = make(['mara']);
+      const s = m.seats[0]!;
+      nextPiece(m, 0);
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'light' });
+        expect(s.charge).toBe(0);
+      } else m.step();
+      // A fila traz a peca que pior encaixa: sem a magia, e ela que nasce.
+      const fit = STANDARD_KINDS.map((k) => bestPlacement(m, s, PIECE_CELLS[k])!.score);
+      const worst = STANDARD_KINDS[fit.indexOf(Math.max(...fit))]!;
+      s.queue[0] = worst;
+      send(m, 0, { t: 'hold', slot: 0 }); // a peca da vez vai para o hold e a proxima nasce
+      const out = { kind: s.active!.kind, worst, queue: s.queue[0], mine: fit[STANDARD_KINDS.indexOf(s.active!.kind)], min: Math.min(...fit) };
+      m.free();
+      return out;
+    };
+    const a = next(true), b = next(false);
+    expect(b.kind).toBe(b.worst);
+    expect(a.kind).not.toBe(a.worst);
+    expect(a.mine).toBeCloseTo(a.min, 6);
+    expect(a.queue).toBe(a.worst); // a peca da fila so vem depois
+  });
+
+  it('Clima Tenso (dark): rajada de vento na torre do alvo por 3 s (na Mara, 60% menos), tambem no bloco que pousa durante; depois so o vento', () => {
+    for (const target of [null, 'mara'] as const) {
+      const m = make(['mara', target]);
+      const t = m.seats[1]!;
+      nextPiece(m, 1);
+      const b = t.landed[0]!;
+      expect(b.userForce().x).toBeCloseTo(0, 9); // episodio 2: sem vento
+      charged(m, 0);
+      send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      const perCell = SUPREME.mara.gustForce * (target ? mods.windMul : 1);
+      expect(b.userForce().x).toBeCloseTo(perCell * m.cellCenters(b).length, 5);
+      expect(t.gustTicks).toBe(Math.round(SUPREME.mara.gustSeconds * S) - 1);
+      nextPiece(m, 1);
+      const c = t.landed.at(-1)!;
+      expect(c).not.toBe(b);
+      expect(c.userForce().x).toBeCloseTo(perCell * m.cellCenters(c).length, 5);
+      m.run(t.gustTicks);
+      expect(t.gustTicks).toBe(0);
+      for (const x of t.landed) expect(x.userForce().x).toBeCloseTo(0, 9);
+      m.free();
+    }
+  });
+
+  it('Dinamica de Grupo: cada peca nasce girada 1/4 de volta (z) a mais que a anterior; sem Mara, no giro da tabela', () => {
+    for (const c of ['mara', null] as const) {
+      const m = make([c]);
+      const s = m.seats[0]!;
+      for (let n = 1; n <= 5; n++) {
+        const p = s.active!;
+        expect(s.piecesSpawned).toBe(n);
+        let want = [...PIECE_CELLS[p.kind]];
+        for (let i = 0; i < (c ? n % 4 : 0); i++) want = rotateCells(want, 'z', 1);
+        expect(p.cells.map(String).sort(), `${c} peca ${n}`).toEqual(want.map(String).sort());
+        nextPiece(m, 0);
+      }
+      m.free();
+    }
   });
 });

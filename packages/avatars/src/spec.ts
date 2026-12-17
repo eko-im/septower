@@ -33,7 +33,7 @@ export type PropId =
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
   | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
   | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book' | 'barcode-slip'
-  | 'law-code' | 'scales-pin';
+  | 'law-code' | 'scales-pin' | 'id-lanyard' | 'survey-board';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -175,6 +175,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#2f3140', bottom: '#24242e', hair: '#151418', hairStyle: 'slick', skin: TOY_SKIN, accent: '#b5179e', glow: '#f48fe0',
     build: { width: 0.9, height: 1.24 }, props: ['scales-pin', 'law-code'],
     look: 'cabelo preto liso penteado, blazer grafite, broche de balanca no peito, codigo de leis grosso na mao',
+  },
+  // RH: cachos longos acobreados, camisa creme, cracha no cordao laranja e a prancheta da pesquisa de clima com as carinhas.
+  mara: {
+    top: '#f3e5d0', bottom: '#3e4a5c', hair: '#8a4b22', hairStyle: 'long-curls', skin: TOY_SKIN, accent: '#e65100', glow: '#ffab40',
+    build: { width: 0.96, height: 1.14 }, props: ['id-lanyard', 'survey-board'],
+    look: 'cachos longos acobreados, camisa creme, cracha no cordao laranja, prancheta da pesquisa de clima com carinhas',
   },
 };
 

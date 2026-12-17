@@ -65,6 +65,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   gilda: { light: 'Balanço fechado: torre parada', dark: 'Baixa contábil: bloco do topo removido' },
   pedro: { light: `Prorrogação: ${SUPREME.pedro.slowNext + 1} peças mais devagar`, dark: `Juros de mora: peça mais rápida por ${secs(SUPREME.pedro.fastSeconds)}` },
   olga: { light: 'Reconvenção: a próxima magia dark volta', dark: `Prazo em dobro: mover e girar mais lentos por ${secs(SUPREME.olga.slowInputSeconds)}` },
+  mara: { light: 'Recrutamento: a próxima peça é a que melhor encaixa', dark: `Clima tenso: rajada na torre por ${secs(SUPREME.mara.gustSeconds)}` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
@@ -145,7 +146,7 @@ export class CueTracker {
       if (e.type === 'cast' && e.side === 'light' && who) {
         const text = spellText(who, 'light', mods(e.from), this.rules);
         if (text) this.say(e.from, text, now);
-        if (who === 'hugo' || who === 'nilo') this.track(e.from).forced = true;
+        if (who === 'hugo' || who === 'nilo' || who === 'mara') this.track(e.from).forced = true;
         const seat = snap.seats[e.from];
         if (who === 'brisa' && seat) {
           // Solda os ultimos pousados (sem a peca ativa), na ordem do sim (landed.slice(-weldCount)).
