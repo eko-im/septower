@@ -309,11 +309,13 @@ describe('servidor: limites e ciclo de vida', () => {
       const from = arena.mark();
       let tick = 0, x = 0, lives = -1;
       for (let step = 0; step < 64; step++) {
-        const { snap } = await arena.next('snapshot', ({ snap }) => snap.tick >= tick, 5000, from);
+        // A perda que elimina encerra a rodada e os snapshots param: o ultimo (com vencedor) pode ficar antes de `tick`.
+        const { snap } = await arena.next('snapshot', ({ snap }) => snap.tick >= tick || snap.winner !== null, 5000, from);
         const s0 = snap.seats[0]!;
         if (lives < 0) lives = s0.lives ?? 0;
-        // A4 (#140): fora do pedestal e abaixo da base a peca sai na hora. No STAFF o cors do bot (tick ~90, seed 42)
-        // trava a peca em x 3,5 e ela cai antes do hard: essa ja e a perda desta descida.
+        // A4 (#140): fora do pedestal e abaixo da base a peca sai na hora; se cair antes do hard, essa ja e a perda desta descida.
+        // Seed 42: o bot e a Rita; a magia dark dela (tick 90) manda a peca para o hold, e na 2a descida a peca para em x 4,5
+        // (limite da faixa) e cai sozinha.
         if ((s0.lives ?? 0) < lives || s0.eliminated) return;
         x = s0.bodies.at(-1)!.pos.x;
         if (x >= 5) break;
