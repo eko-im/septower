@@ -35,7 +35,8 @@ import type { CharacterId } from '@septower/shared/view';
 import { decodePng } from './png.js';
 import { QUIET_ZONE_MODULES, checkJoinUrl, readQr, redact } from './qr.js';
 import {
-  HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, seatOf, selfOf, until, watch, type Screen,
+  GRID_STEP, HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, seatOf, selfOf, shapeKey, shapeOf, until,
+  watch, type Screen,
 } from './screens.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -54,6 +55,10 @@ const GOAL = matchRules('RACE', 'INTERN').goalHeight;
 const MATCH_MS = Number(process.env.CAMPO_MATCH_MS ?? 240_000);
 /** 30 s, o teto padrao de acao do Playwright (o dos cliques do eight-screens.ts): numa maquina carregada um toque espera a tela voltar a desenhar. */
 const TAP_MS = 30_000;
+/** Teto para a TV mostrar o efeito de um toque de mover ou girar; passou disso, o toque nao prova nada. */
+const EFFECT_MS = 3_000;
+/** Toques por celular para provar mover e girar; toque sem efeito ou peca nova tenta de novo. */
+const PROBE_TRIES = 4;
 /** Os mesmos flags da TV e do eight-screens.ts: GL por software, sem depender da GPU do Mac. */
 const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 /** Tavio joga pela sombra do Copiloto (placementHint); o outro solta espalhando as pecas, como em eight-screens.ts. */
@@ -383,7 +388,8 @@ try {
   await arenaPage.locator('.lobby .pready', { hasText: 'pronto' }).nth(1).waitFor();
   await shot(arenaPage, '05-arena-lobby-prontos.png');
 
-  // 5) Rodada 1: a TV inicia; cada celular move, gira e solta pelos botoes, ate a meta ou o tempo-limite.
+  // 5) Rodada 1: a TV inicia; um celular de cada vez prova mover e girar, depois cada um move, gira e solta pelos
+  // botoes, ate a meta ou o tempo-limite.
   const startAt = Date.now();
   await arenaPage.click('.lobby button.big');
   await Promise.all(phones.map((p) => p.page.waitForSelector('#s-play:not([hidden])')));
@@ -402,6 +408,50 @@ try {
       // A partida pode acabar entre a leitura do estado e o toque: o botao some com a tela de resultado.
       if (over()) return false;
       throw e;
+    }
+  }
+  type Probe = { tries: number; seen: boolean; otherSeatMoved: boolean };
+  /** Prova de cada celular: um toque de girar e um de mover que a TV mostrou na mesma peca ativa da vaga dele. */
+  const proof = new Map(phones.map((p): [Phone, Record<'rotate' | 'move', Probe>] => [p, {
+    rotate: { tries: 0, seen: false, otherSeatMoved: false }, move: { tries: 0, seen: false, otherSeatMoved: false },
+  }]));
+  /** Peca ativa da vaga, como a TV a ve: corpo, x local a faixa e forma. */
+  function pieceOf(seat: number): { id: number; x: number; shape: string } | undefined {
+    const b = activeBody(seatOf(arena, seat));
+    const cells = b && shapeOf(arena, b.id);
+    return b && cells ? { id: b.id, x: b.pos.x, shape: shapeKey(cells) } : undefined;
+  }
+  /**
+   * Um celular de cada vez toca girar e mover (para o centro da faixa) enquanto o outro espera: a mudanca na vaga
+   * de quem tocou so pode vir do toque dele. Vale o mesmo corpo ativo com outra forma, ou andado meio passo para o
+   * lado tocado, em EFFECT_MS; corpo novo, fim da partida ou nada nao provam, e o celular toca de novo. A outra
+   * vaga nao pode mudar no mesmo toque.
+   */
+  async function probes(): Promise<void> {
+    for (const p of phones) {
+      const me = matchOf.get(p.character)!;
+      const other = matchOf.get(phones.find((q) => q !== p)!.character)!;
+      for (const kind of ['rotate', 'move'] as const) {
+        const rec = proof.get(p)![kind];
+        while (!rec.seen && rec.tries < PROBE_TRIES && !over()) {
+          const before = pieceOf(me);
+          if (!before) {
+            await until(arena, `peca ativa de ${p.label}`, () => over() || pieceOf(me));
+            continue;
+          }
+          const theirs = pieceOf(other);
+          const dir = before.x > 0 ? -1 : 1;
+          rec.tries++;
+          if (!(await press(p, kind === 'rotate' ? '#pad-act button[data-action="rotZn"]' : `#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`))) return;
+          rec.seen = await until(arena, `efeito do toque de ${p.label}`, () => {
+            const now = pieceOf(me);
+            if (over() || !now || now.id !== before.id) return 'nao';
+            return (kind === 'move' ? (now.x - before.x) * dir >= GRID_STEP / 2 : now.shape !== before.shape) && 'sim';
+          }, EFFECT_MS).then((r) => r === 'sim', () => false);
+          const after = pieceOf(other);
+          if (theirs && after?.id === theirs.id && (Math.abs(after.x - theirs.x) >= GRID_STEP / 2 || after.shape !== theirs.shape)) rec.otherSeatMoved = true;
+        }
+      }
     }
   }
   async function play(p: Phone): Promise<{ drops: number; misses: number }> {
@@ -443,13 +493,21 @@ try {
     for (const p of phones) await shot(p.page, `07-${p.label.toLowerCase()}-jogando.png`);
   })().catch((e) => log(`fotos do meio da rodada: ${e}`));
   // No teto do roteiro, os lacos param antes das fotos de falha e do fechamento dos navegadores.
-  const played = await withTimeout(Promise.all(phones.map((p) => play(p))), MATCH_MS, 'rodada 1').finally(() => { stopped = true; });
+  // A prova de mover e girar abre a rodada, dentro do mesmo teto; depois os dois jogam ao mesmo tempo.
+  const played = await withTimeout(probes().then(() => Promise.all(phones.map((p) => play(p)))), MATCH_MS, 'rodada 1')
+    .finally(() => { stopped = true; });
   await midShots;
   const matchSeconds = (Date.now() - startAt) / 1000;
   log(`rodada 1 acabou em ${matchSeconds.toFixed(1)} s; solturas: ${played.map((d) => d.drops).join(',')}`);
   for (const p of phones) {
-    const v = fastestActive(arena, matchOf.get(p.character)!);
+    const me = matchOf.get(p.character)!;
+    const v = fastestActive(arena, me);
     check(v > HARD_MIN_MS, `${p.label}: o SOLTAR tocado no celular chegou ao jogo (peca a ${v.toFixed(1)} m/s > ${HARD_MIN_MS})`);
+    for (const [kind, what] of [['rotate', 'girar girou'], ['move', 'mover andou']] as const) {
+      const r = proof.get(p)![kind];
+      check(r.seen && !r.otherSeatMoved,
+        `${p.label}: um toque de ${what} a mesma peca ativa da vaga ${me} na TV, sem mexer na outra vaga (${r.tries} toque(s)${r.otherSeatMoved ? '; a outra vaga mudou junto' : ''})`);
+    }
   }
 
   // 6) Mesmo vencedor nas tres telas.
@@ -480,7 +538,7 @@ try {
     label: p.label, engine: p.engine, browserVersion: p.version, device: p.device, userAgent: devices[p.device].userAgent,
     viewport: devices[p.device].viewport, isMobile: devices[p.device].isMobile, hasTouch: devices[p.device].hasTouch,
     character: p.character, matchIndex: matchOf.get(p.character), pointerdown: touches[p.label],
-    drops: played[i]!.drops, copilotMisses: played[i]!.misses,
+    drops: played[i]!.drops, copilotMisses: played[i]!.misses, proof: proof.get(p),
   }));
   report.round1 = { seconds: matchSeconds, winner: winnerRow, endedBy: winnerRow?.finished ? 'meta' : 'tempo-limite', sameWinnerOn, rows: res.rows };
 
