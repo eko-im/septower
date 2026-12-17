@@ -8,9 +8,13 @@
 // Producao (CAMPO_BASE, padrao https://septower.fly.dev): sempre roda a sonda so de leitura (/healthz, portao
 // da arena, do controle e do /ws, convite falso, build da landing); nenhuma sala e criada. A arena de producao
 // so abre com a chave do time ou com login Google. Com CAMPO_ACCESS_KEY_FILE (arquivo 0600 com a chave; o
-// valor nunca vai ao log nem ao JSON) a partida roda em producao. Sem ele, roda num servidor local configurado
-// como producao: chave do time e login Google ligados, entao o QR leva o convite de sala `?j=`, como no Fly.
+// valor nunca vai ao log nem ao JSON) a partida roda em producao, e so se a sonda passar inteira: senao o
+// roteiro para antes de ler a chave e de abrir a arena. Sem ele, roda num servidor local configurado como
+// producao: chave do time e login Google ligados, entao o QR leva o convite de sala `?j=`, como no Fly.
 // O servidor local ouve so em 127.0.0.1 e morre no fim, com as salas.
+//
+// O link do QR so abre no simulador e nos celulares se todas as conferencias do QR passarem e ele levar so o
+// convite `?j=`, nunca a chave `?k=`. Ate la nenhuma foto vai ao disco: o QR poderia mostrar a chave.
 //
 // Uso:
 //   PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js OUT=/tmp/campo npm run campo:virtual
@@ -239,6 +243,8 @@ try {
   failures.push(`sonda de producao: ${String(e)}`);
   report.production = { error: String(e) };
 }
+/** Algum pedido da sonda falhou, ou ela nem terminou: com a chave de producao, a partida nao roda. */
+const preflightFailed = failures.length > 0;
 
 let local: Awaited<ReturnType<typeof startLocal>> | null = null;
 const browsers: any[] = [];
@@ -247,6 +253,8 @@ const screens: Screen[] = [];
 let qrCleared = false;
 let exitCode = 0;
 try {
+  // Com a chave de producao, sonda reprovada para tudo antes de ler a chave e de abrir a arena.
+  if (KEY_FILE && preflightFailed) throw new Halt('sonda de producao reprovada: a chave nao foi lida e a arena de producao nao abriu');
   const base = KEY_FILE ? PROD : (local = await startLocal()).base;
   const key = KEY_FILE ? readKeyFile(KEY_FILE) : local!.key;
   if (key.length >= 8) secrets.push(key, encodeURIComponent(key));
