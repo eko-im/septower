@@ -1,8 +1,8 @@
 // Elenco novo (a partir do Nilo): cada efeito tem teste que falha sem ele (prova de mutacao no PR).
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  MAGIC, Match, PIECE_CELLS, STANDARD_KINDS, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
-  type CharacterId, type Command, type MatchConfig,
+  MAGIC, Match, PIECE_CELLS, STANDARD_KINDS, bestPlacement, initPhysics, PHYSICS, SUPREME, placerCommand, resolveModifiers, rotateCells,
+  type CharacterId, type Command, type MatchConfig, type PlacerBot,
 } from '../src/index.js';
 
 beforeAll(async () => { await initPhysics(); });
@@ -936,6 +936,24 @@ describe('Raul (comercial)', () => {
     expect(t.active!.cells).toHaveLength(before.cells.length + SUPREME.raul.bundleCells);
     const plan = bestPlacement(m, t)!;
     expect(m.snapshot().seats[1]!.placementHint).toStrictEqual({ x: plan.x, y: plan.y, z: plan.z, cells: plan.cells });
+    m.free();
+  });
+
+  it('Venda Casada num bot: o plano de encaixe refaz para a forma nova, sem reiniciar o ritmo da peca', () => {
+    const m = make(['raul', null]);
+    const t = m.seats[1]!;
+    const bot: PlacerBot = { matchIndex: 1, paceTicks: 90 };
+    placerCommand(m, bot);
+    const born = bot.bornTick;
+    const old = bot.plan!.cells.length;
+    expect(old).toBe(t.active!.cells.length);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(t.active!.cells).toHaveLength(old + SUPREME.raul.bundleCells);
+    placerCommand(m, bot);
+    expect(bot.plan!.cells).toHaveLength(t.active!.cells.length); // sem refazer: o plano ainda tem a forma velha
+    expect(bot.plan).toStrictEqual(bestPlacement(m, t));
+    expect(bot.bornTick).toBe(born);
     m.free();
   });
 

@@ -125,6 +125,8 @@ export interface PlacerBot {
   bornTick?: number;
   sent?: number;
   plan?: PlacementHint | null;
+  /** Celulas da peca quando o plano saiu: a Venda Casada e o Desconto do Raul mudam a forma sem trocar a peca. */
+  planCells?: number;
 }
 
 /**
@@ -135,9 +137,11 @@ export function placerCommand(match: Match, bot: PlacerBot): Command | null {
   const seat = match.seats[bot.matchIndex]!;
   const p = seat.active;
   if (!p || seat.finished || seat.eliminated || seat.hard) return null;
-  if (bot.piece !== p) {
+  if (bot.piece !== p || bot.planCells !== p.cells.length) {
+    // Peca nova, ou a mesma com outra forma (Raul): plano novo. O ritmo (bornTick) segue o da peca.
+    if (bot.piece !== p) bot.bornTick = match.tick;
     bot.piece = p;
-    bot.bornTick = match.tick;
+    bot.planCells = p.cells.length;
     bot.sent = 0;
     bot.plan = p.placementHint === undefined ? bestPlacement(match, seat) : p.placementHint;
   }
