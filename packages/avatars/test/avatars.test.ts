@@ -313,6 +313,12 @@ describe('tracos do elenco ficticio', () => {
     for (const p of AVATARS.lia.props) expect(AVATARS.gilda.props).not.toContain(p);
   });
 
+  test('Pedro: cabelo raspado, bone e boleto com codigo de barras', () => {
+    for (const p of ['cap', 'barcode-slip']) both('pedro', p);
+    expect(AVATARS.pedro.hairStyle).toBe('buzz');
+    expect(hairMesh('pedro')).toBe(true);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

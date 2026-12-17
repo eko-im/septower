@@ -63,6 +63,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   vera: { light: 'Despacho: magias dark arquivadas', dark: `Falta assinatura: hard drop travado ${secs(SUPREME.vera.signatureSeconds)}` },
   felix: { light: 'Lastro: blocos pousados pesam o dobro', dark: 'Corte de verba: carga da magia zerada' },
   gilda: { light: 'Balanço fechado: torre parada', dark: 'Baixa contábil: bloco do topo removido' },
+  pedro: { light: `Prorrogação: ${SUPREME.pedro.slowNext + 1} peças mais devagar`, dark: `Juros de mora: peça mais rápida por ${secs(SUPREME.pedro.fastSeconds)}` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */

@@ -345,13 +345,14 @@ describe('Vera (administrativo)', () => {
     a.free(); b.free();
   });
 
-  it('Despacho (light): arquiva giro travado, previa falsa, contraste, esquerda/direita trocadas, gelatina, peca forcada e assinatura pendente', () => {
+  it('Despacho (light): arquiva giro travado, previa falsa, contraste, esquerda/direita trocadas, juros, gelatina, peca forcada e assinatura pendente', () => {
     const dirty = (cast: boolean) => {
       const m = make(['vera']);
       const s = m.seats[0]!;
       m.run(S / 2);
       for (const id of ['rotation-lock', 'fake-preview', 'low-contrast', 'context-switch'] as const) s.fx.set(id, 5 * S);
       s.jellyNext = true;
+      s.fastTicks = 5 * S;
       s.forcedNext = 'MEGA6';
       s.active!.hardLockTicks = 2 * S;
       if (cast) {
@@ -359,12 +360,12 @@ describe('Vera (administrativo)', () => {
         send(m, 0, { t: 'magic', side: 'light' });
         expect(s.charge).toBe(0);
       } else m.step();
-      const out = { fx: [...s.fx.keys()].sort(), jelly: s.jellyNext, forced: s.forcedNext, lock: s.active!.hardLockTicks };
+      const out = { fx: [...s.fx.keys()].sort(), fast: s.fastTicks, jelly: s.jellyNext, forced: s.forcedNext, lock: s.active!.hardLockTicks };
       m.free();
       return out;
     };
-    expect(dirty(true)).toEqual({ fx: [], jelly: false, forced: null, lock: 0 });
-    expect(dirty(false)).toEqual({ fx: ['context-switch', 'fake-preview', 'low-contrast', 'rotation-lock'], jelly: true, forced: 'MEGA6', lock: 2 * S - 1 });
+    expect(dirty(true)).toEqual({ fx: [], fast: 0, jelly: false, forced: null, lock: 0 });
+    expect(dirty(false)).toEqual({ fx: ['context-switch', 'fake-preview', 'low-contrast', 'rotation-lock'], fast: 5 * S - 1, jelly: true, forced: 'MEGA6', lock: 2 * S - 1 });
   });
 
   it('Falta Assinatura (dark): o alvo nao faz hard drop por 2 s e a queda rapida em curso para', () => {
@@ -553,5 +554,66 @@ describe('Gilda (contabil)', () => {
     const a = make(['gilda']), b = make([null]);
     expect(a.cooldownTicks(a.seats[0]!, true)).toBe(b.cooldownTicks(b.seats[0]!, true));
     a.free(); b.free();
+  });
+});
+
+describe('Pedro (contas a pagar)', () => {
+  const mods = resolveModifiers('pedro');
+
+  it('Pagamento Antecipado: soft drop 50% mais rapido; queda normal igual', () => {
+    const fall = (c: CharacterId | null, soft: boolean) => {
+      const m = make([c]);
+      m.seats[0]!.soft = soft;
+      const v = m.fallSpeed(m.seats[0]!);
+      m.free();
+      return v;
+    };
+    expect(fall('pedro', true) / fall(null, true)).toBeCloseTo(mods.softDropMul, 6);
+    expect(fall('pedro', false)).toBe(fall(null, false));
+  });
+
+  it('Prorrogacao (light): a peca da vez e as 2 seguintes caem 40% mais devagar; a quarta nao', () => {
+    const m = make(['pedro']);
+    const s = m.seats[0]!;
+    const base = m.fallSpeed(s);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'light' });
+    expect(s.charge).toBe(0);
+    const ratios = [m.fallSpeed(s) / base];
+    for (let i = 0; i <= SUPREME.pedro.slowNext; i++) {
+      nextPiece(m, 0);
+      ratios.push(m.fallSpeed(s) / base);
+    }
+    const want = [...Array.from({ length: SUPREME.pedro.slowNext + 1 }, () => SUPREME.pedro.slowMul), 1];
+    ratios.forEach((r, i) => expect(r, `peca ${i + 1}`).toBeCloseTo(want[i]!, 6));
+    m.free();
+  });
+
+  it('Juros de Mora (dark): a peca do alvo cai 50% mais rapido por 4 s, depois volta', () => {
+    const m = make(['pedro', null]);
+    const t = m.seats[1]!;
+    const base = m.fallSpeed(t);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(m.fallSpeed(t) / base).toBeCloseTo(SUPREME.pedro.fastMul, 6);
+    m.run(Math.round(SUPREME.pedro.fastSeconds * S) - 2);
+    expect(m.fallSpeed(t) / base).toBeCloseTo(SUPREME.pedro.fastMul, 6);
+    m.run(2);
+    expect(m.fallSpeed(t)).toBe(base);
+    m.free();
+  });
+
+  it('Fluxo de Aprovacao: cada pouso conta 20% menos para a carga', () => {
+    const progress = (c: CharacterId | null) => {
+      const m = make([c]);
+      const s = m.seats[0]!;
+      s.charge = 0; // com carga cheia o pouso nao conta
+      until(m, () => s.lands >= 1, 60 * S, () => m.push(0, { t: 'hard' }));
+      const p = s.chargeProgress / m.mode.chargePerLand;
+      m.free();
+      return p;
+    };
+    expect(progress('pedro')).toBeCloseTo(mods.chargeMul, 6);
+    expect(progress(null)).toBeCloseTo(1, 6);
   });
 });

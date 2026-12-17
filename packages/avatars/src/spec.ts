@@ -32,7 +32,7 @@ export type PropId =
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
   | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
-  | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book';
+  | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book' | 'barcode-slip';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -162,6 +162,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#7b3f4f', bottom: '#2b2a33', hair: '#d4d4d8', hairStyle: 'curly-bob', skin: TOY_SKIN, accent: '#2e7d32', glow: '#a5d6a7',
     build: { width: 1.1, height: 1.06 }, props: ['ear-pencil', 'ledger-book'],
     look: 'chanel cacheado prateado, lapis atras da orelha, livro-razao verde na mao',
+  },
+  // Contas a pagar: cabelo raspado, bone escuro e o boleto com codigo de barras na mao.
+  pedro: {
+    top: '#37474f', bottom: '#1f2a30', hair: '#3b2a20', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#c6ff00', glow: '#eeff9e',
+    build: { width: 1.06, height: 1.02 }, props: ['cap', 'barcode-slip'],
+    look: 'cabelo raspado, bone escuro, boleto com codigo de barras na mao',
   },
 };
 

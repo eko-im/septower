@@ -9,7 +9,7 @@ export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
   | 'nilo' | 'lia' | 'rita' | 'ari'
-  | 'vera' | 'felix' | 'gilda';
+  | 'vera' | 'felix' | 'gilda' | 'pedro';
 
 export interface Modifiers {
   previewCount: number;
@@ -152,6 +152,8 @@ export const SUPREME = {
   vera: { signatureSeconds: 2 },
   /** Felix: a light faz os blocos ja pousados pesarem `ballastMul` vezes a densidade base (texto: "o dobro"); a dark tira a carga da magia do alvo. */
   felix: { ballastMul: 2 },
+  /** Pedro: a light faz a peca da vez e as `slowNext` seguintes cairem a `slowMul` da velocidade; a dark faz a peca do alvo cair a `fastMul` por `fastSeconds`. */
+  pedro: { slowNext: 2, slowMul: 0.6, fastMul: 1.5, fastSeconds: 4 },
 } as const;
 
 export interface Ability {
@@ -333,6 +335,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Fechamento do Balanço', text: 'Fecha o balanço (todo bloco pousado para na hora), ou dá baixa no bloco mais alto do alvo, sem custar vida.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Partida Dobrada', text: 'Cada movimento tem débito e crédito: mover espera 25% mais.', implemented: { sim: true, ui: true } },
     modifiers: { shieldEvery: { every: 12, max: 1 }, moveCooldownMul: 1.25 },
+  },
+  {
+    id: 'pedro', name: 'Pedro', role: 'contas a pagar', title: 'O Pagador em Dia',
+    flavor: 'Nenhum boleto vence com ele. Alguns ele paga antes de chegar.',
+    passive: { name: 'Pagamento Antecipado', text: 'Paga antes do vencimento: soft drop 50% mais rápido.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Renegociação de Prazo', text: 'Prorroga o vencimento (a peça da vez e as 2 seguintes caem 40% mais devagar), ou cobra juros do alvo: a peça dele cai 50% mais rápido por 4 s.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Fluxo de Aprovação', text: 'Todo pagamento passa por aprovação: cada pouso conta 20% menos para a carga da magia.', implemented: { sim: true, ui: true } },
+    modifiers: { softDropMul: 1.5, chargeMul: 0.8 },
   },
 ];
 

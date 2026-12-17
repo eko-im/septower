@@ -245,7 +245,7 @@ describe('elenco Datacenter (so efeitos marcados implemented)', () => {
       // roster-jonas-yara.test.ts
       ...(['jonas', 'yara'] as const).flatMap((id) => (['passive', 'supreme', 'deficiency'] as const).map((k) => `${id}.${k}`)),
       // roster-novos.test.ts
-      ...(['nilo', 'lia', 'rita', 'ari', 'vera', 'felix', 'gilda'] as const).flatMap((id) => (['passive', 'supreme', 'deficiency'] as const).map((k) => `${id}.${k}`)),
+      ...(['nilo', 'lia', 'rita', 'ari', 'vera', 'felix', 'gilda', 'pedro'] as const).flatMap((id) => (['passive', 'supreme', 'deficiency'] as const).map((k) => `${id}.${k}`)),
     ]);
     const claimed = (field: 'sim' | 'ui') => new Set(ROSTER.flatMap((c) =>
       (['passive', 'supreme', 'deficiency'] as const).filter((k) => c[k].implemented[field]).map((k) => `${c.id}.${k}`),

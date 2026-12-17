@@ -137,6 +137,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: todo bloco pousado para na hora', A('spell:light')), seen('dark: bloco mais alto do alvo sai, sem custar vida', A('spell:dark'))],
     deficiency: [felt('mover espera 25% mais', C('trait:moveCooldownMul'))],
   },
+  pedro: {
+    passive: [felt('soft drop 50% mais rapido', C('trait:softDropMul'))],
+    supreme: [felt('light: a peca da vez e as 2 seguintes caem 40% mais devagar', A('spell:light')), felt('dark: peca do alvo cai 50% mais rapido por 4 s', A('spell:dark'))],
+    deficiency: [felt('cada pouso conta 20% menos para a carga', C('trait:chargeMul'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

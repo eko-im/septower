@@ -78,8 +78,14 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.cableTie) out.push({ id: 'cableTie', icon: '◎', text: `abraçadeira: a cada ${m.cableTie.every} pousos, bloco firme ${sec(m.cableTie.seconds)} s` });
   if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `cálculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
   if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecável: hard drop -${pct(m.hardDropMul)}%` });
-  if (m.chargeMul !== 1) out.push({ id: 'chargeMul', icon: '✦', text: `requisito bem escrito: carga +${pct(m.chargeMul)}% por pouso` });
-  if (m.softDropMul !== 1) out.push({ id: 'softDropMul', icon: '⇣', text: `só mais um detalhe: soft drop -${pct(m.softDropMul)}%` });
+  if (m.chargeMul !== 1) {
+    const text = m.chargeMul > 1 ? `requisito bem escrito: carga +${pct(m.chargeMul)}% por pouso` : `fluxo de aprovação: carga -${pct(m.chargeMul)}% por pouso`;
+    out.push({ id: 'chargeMul', icon: '✦', text });
+  }
+  if (m.softDropMul !== 1) {
+    const text = m.softDropMul < 1 ? `só mais um detalhe: soft drop -${pct(m.softDropMul)}%` : `pagamento antecipado: soft drop +${pct(m.softDropMul)}%`;
+    out.push({ id: 'softDropMul', icon: '⇣', text });
+  }
   if (m.rotateCooldownMul !== 1) {
     const text = m.rotateCooldownMul < 1 ? `script pronto: girar espera -${pct(m.rotateCooldownMul)}%` : `mala pesada: girar espera +${pct(m.rotateCooldownMul)}%`;
     out.push({ id: 'rotateCooldownMul', icon: '⟳', text });

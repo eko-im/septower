@@ -152,6 +152,14 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... mover espera 25% mais."
     deficiency: [up(m('gilda').moveCooldownMul)],
   },
+  pedro: {
+    // "... soft drop 50% mais rápido."
+    passive: [up(m('pedro').softDropMul)],
+    // "... a peça da vez e as 2 seguintes caem 40% mais devagar ... cai 50% mais rápido por 4 s."
+    supreme: [SUPREME.pedro.slowNext, down(SUPREME.pedro.slowMul), up(SUPREME.pedro.fastMul), SUPREME.pedro.fastSeconds],
+    // "... cada pouso conta 20% menos para a carga da magia."
+    deficiency: [down(m('pedro').chargeMul)],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

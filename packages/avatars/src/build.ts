@@ -650,6 +650,15 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.box(o, 'matte', '#c62828', [0.04, 0.2, 0.02], [c[0]! - 0.06, c[1]! - 0.3, c[2]! + 0.04]);
       return;
     }
+    case 'barcode-slip': {
+      // Boleto na mao esquerda: papel branco deitado, faixa na cor dele e o codigo de barras.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.04, H.z + 0.2];
+      k.box(o, 'matte', '#ffffff', [0.5, 0.28, 0.02], c);
+      k.box(o, 'matte', s.accent, [0.5, 0.06, 0.025], [c[0]!, c[1]! + 0.11, c[2]!]);
+      for (let i = 0; i < 9; i++) k.box(o, 'matte', '#111111', [i % 3 === 0 ? 0.03 : 0.015, 0.12, 0.025], [c[0]! - 0.2 + i * 0.05, c[1]! - 0.04, c[2]! + 0.005]);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

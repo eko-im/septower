@@ -47,6 +47,8 @@ interface ActivePiece {
   deferred: Command[];
   /** Ciro dark: pousa com atrito baixo. */
   jelly: boolean;
+  /** Pedro light: cai mais devagar (prorrogacao). */
+  slow: boolean;
 }
 
 type Vec = { x: number; y: number; z: number };
@@ -137,6 +139,10 @@ export interface SeatState {
   steadyOn: boolean;
   /** Ari light: pecas que ainda vao sozinhas ao melhor encaixe. */
   autopilotLeft: number;
+  /** Pedro light: pecas que ainda nascem com a queda lenta (prorrogacao). */
+  slowLeft: number;
+  /** Pedro dark: ticks restantes de queda rapida (juros de mora). */
+  fastTicks: number;
 }
 
 export interface BodyView {
@@ -218,7 +224,7 @@ export class Match {
       charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
-      lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false, autopilotLeft: 0,
+      lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false, autopilotLeft: 0, slowLeft: 0, fastTicks: 0,
     };
     if (mods.startHold && seat.holds.length > 0) seat.holds[0] = mods.startHold;
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
@@ -335,8 +341,9 @@ export class Match {
     if (penalized) seat.penaltyPiecesLeft--;
     const lock = seat.mods.hardDropLock;
     const hardLockTicks = lock && seat.piecesSpawned % lock.every === 0 ? Math.round(lock.seconds * PHYSICS.tickHz) : 0;
-    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, hardQueued: false, deferred: [], jelly: seat.jellyNext };
+    seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, hardQueued: false, deferred: [], jelly: seat.jellyNext, slow: seat.slowLeft > 0 };
     seat.jellyNext = false;
+    if (seat.slowLeft > 0) seat.slowLeft--;
     if (seat.mods.spawnLockSeconds > 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(seat.mods.spawnLockSeconds));
     this.buildColliders(seat.active);
     if (seat.mods.autoOrient) this.autoOrient(seat);
@@ -402,6 +409,8 @@ export class Match {
     let v = PHYSICS.baseFallSpeed * (this.config.mode === 'RACE' ? d.raceFallSpeedMul ?? d.fallSpeedMul : d.fallSpeedMul) * seat.mods.fallSpeedMul;
     if (this.duel) v *= this.difficulty.survivalDuel7p?.fallSpeedMul ?? 1;
     if (seat.active?.penalized) v *= seat.mods.lostBlockPenaltyFallMul;
+    if (seat.active?.slow) v *= SUPREME.pedro.slowMul;
+    if (seat.fastTicks > 0) v *= SUPREME.pedro.fastMul;
     if (seat.soft) v *= PHYSICS.softDropMultiplier * seat.mods.softDropMul;
     return v;
   }
@@ -485,6 +494,7 @@ export class Match {
     const stored = seat.holds[slot] ?? null;
     seat.holds[slot] = p.kind;
     if (p.jelly) seat.jellyNext = true; // a gelatina do Ciro segue para a peca que entra
+    if (p.slow) seat.slowLeft++; // a prorrogacao do Pedro segue para a peca que entra
     this.removeBody(p.body);
     seat.piecesSpawned--; // a troca nao conta como peca nova
     this.spawn(seat, stored ?? undefined);
@@ -800,6 +810,7 @@ export class Match {
         if (!p || next === undefined) return;
         seat.queue[0] = p.kind;
         if (p.jelly) seat.jellyNext = true; // a gelatina do Ciro segue para a peca que entra
+        if (p.slow) seat.slowLeft++; // a prorrogacao do Pedro segue para a peca que entra
         this.removeBody(p.body);
         seat.piecesSpawned--; // a troca nao conta como peca nova
         this.spawn(seat, next);
@@ -818,6 +829,7 @@ export class Match {
         for (const fx of FILED_FX) seat.fx.delete(fx);
         seat.jellyNext = false;
         seat.forcedNext = null;
+        seat.fastTicks = 0;
         const p = seat.active;
         if (p) {
           p.jelly = false;
@@ -844,6 +856,11 @@ export class Match {
           b.setLinvel({ x: 0, y: 0, z: 0 }, true);
           b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         }
+        return;
+      case 'pedro':
+        // Prorrogacao: a peca da vez e as `slowNext` seguintes caem mais devagar.
+        if (seat.active) seat.active.slow = true;
+        seat.slowLeft = SUPREME.pedro.slowNext;
         return;
     }
   }
@@ -998,6 +1015,7 @@ export class Match {
         this.removeBody(b!);
         return;
       }
+      case 'pedro': t.fastTicks = Math.max(t.fastTicks, this.ticks(SUPREME.pedro.fastSeconds)); return;
     }
   }
 
@@ -1137,6 +1155,7 @@ export class Match {
         continue;
       }
       if (seat.lockedTicks > 0) seat.lockedTicks--;
+      if (seat.fastTicks > 0) seat.fastTicks--;
       if (seat.magicCooldown > 0) seat.magicCooldown--;
       if (seat.cooldown > 0) seat.cooldown--;
       const queued = seat.active?.deferred.splice(0) ?? [];
