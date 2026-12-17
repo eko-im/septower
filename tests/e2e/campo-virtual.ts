@@ -222,11 +222,11 @@ let production: Awaited<ReturnType<typeof probeProduction>> | null = null;
 try {
   production = await probeProduction(PROD);
   report.production = production;
-  const st = (p: string) => production!.http.find((h) => h.path.startsWith(p))?.status;
-  check(st('/healthz') === 200 && production.healthzBody === 'ok', `producao: /healthz 200 "ok" (${PROD})`);
-  check(st('/arena/') === 401 && production.arenaOffersGoogle, 'producao: /arena/ sem credencial da 401 e oferece Entrar com Google');
-  check(st('/play/?j=') === 401, 'producao: convite de sala inexistente nao abre /play/ (401)');
-  check(st('/play/') === 401, 'producao: /play/ sem convite da 401');
+  // Todo pedido da sonda tem um status esperado; qualquer desvio reprova, inclusive em / e /auth/me.
+  for (const h of production.http) check(h.status === h.expected, `producao: ${h.path} responde ${h.status} (esperado ${h.expected})`);
+  check(production.healthzBody === 'ok', `producao: /healthz diz "ok" (${PROD})`);
+  check(typeof production.matchesBefore?.live === 'number', `producao: /healthz/matches traz as partidas em curso (${JSON.stringify(production.matchesBefore)})`);
+  check(production.arenaOffersGoogle, 'producao: /arena/ sem credencial oferece Entrar com Google');
   check(production.wsWithoutCredential === 401, `producao: /ws sem cookie recusado (${production.wsWithoutCredential})`);
   log(`producao: landing igual ao build local: ${production.landingSameAsLocalBuild}; partidas em curso: ${JSON.stringify(production.matchesBefore)}`);
 } catch (e) {
