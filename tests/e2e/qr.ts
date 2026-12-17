@@ -47,12 +47,13 @@ export function readQr(img: Rgba): QrRead | null {
 }
 
 /**
- * Tira o valor de convite (`j`) e de chave (`k`) de um link ou de um texto qualquer (erro do Playwright, log)
- * antes de logar ou gravar. O valor acaba no primeiro `&`, `#`, espaco, aspas ou `<>`: o resto do texto fica,
- * e um texto ja limpo passa igual.
+ * Tira de um link ou de um texto qualquer (erro do Playwright, log) o valor do convite (`j`) e da chave (`k`) e o dos
+ * cookies do portao (`septower_j`, `septower_k` e a sessao `septower_s`), como no call log de um pedido, que traz os
+ * cabecalhos. O valor acaba no primeiro `&`, `#`, `;`, espaco, aspas ou `<>`: o resto do texto fica, e um texto ja
+ * limpo passa igual.
  */
 export function redact(text: string): string {
-  return text.replace(/([?&](?:j|k)=)[^&#\s"'<>]+/g, '$1<redacted>');
+  return text.replace(/([?&](?:j|k)=)[^&#\s"'<>]+/g, '$1<redacted>').replace(/(septower_[jks]=)[^;&#\s"'<>]+/g, '$1<redacted>');
 }
 
 export interface JoinUrlCheck {
@@ -60,6 +61,8 @@ export interface JoinUrlCheck {
   /** `j`: so o convite desta sala; `k`: leva a chave do time (com ou sem convite); `none`: sem credencial. */
   access: 'j' | 'k' | 'none';
   room: string | null;
+  /** Valor do convite (o primeiro `j` nao vazio), para o log e o JSON o esconderem tambem fora do link. */
+  invite: string | null;
   problems: string[];
 }
 
@@ -70,7 +73,7 @@ export interface JoinUrlCheck {
  */
 export function checkJoinUrl(decoded: string, arenaOrigin: string, roomCode: string): JoinUrlCheck {
   let url: URL;
-  try { url = new URL(decoded); } catch { return { ok: false, access: 'none', room: null, problems: ['QR nao contem uma URL'] }; }
+  try { url = new URL(decoded); } catch { return { ok: false, access: 'none', room: null, invite: null, problems: ['QR nao contem uma URL'] }; }
   const problems: string[] = [];
   if (url.origin !== arenaOrigin) problems.push(`origem ${url.origin} diferente da arena ${arenaOrigin}`);
   if (url.pathname !== '/play/') problems.push(`caminho ${url.pathname} (esperado /play/)`);
@@ -84,5 +87,5 @@ export function checkJoinUrl(decoded: string, arenaOrigin: string, roomCode: str
   const extra = [...new Set(url.searchParams.keys())].filter((n) => n !== 'j' && n !== 'k' && n !== 'room');
   if (extra.length) problems.push(`parametro inesperado no link: ${extra.join(', ')}`);
   if (url.username || url.password || url.hash) problems.push('link com usuario, senha ou fragmento');
-  return { ok: problems.length === 0, access, room, problems };
+  return { ok: problems.length === 0, access, room, invite: invites.find(Boolean) ?? null, problems };
 }

@@ -63,9 +63,10 @@ const PICKS: [CharacterId, CharacterId] = [COPILOT, 'hugo'];
 
 const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
-/** A chave do time desta rodada (a de CAMPO_ACCESS_KEY_FILE ou a local), crua e codificada. */
+/** Valores a esconder, crus e codificados: a chave do time desta rodada (a de CAMPO_ACCESS_KEY_FILE ou a local) e o convite do QR. */
 const secrets: string[] = [];
-/** Todo texto que sai (log, erro, JSON) passa por aqui: o convite `j`, a chave `k` e a propria chave viram <redacted>. */
+const addSecret = (v: string) => { if (v.length >= 8) secrets.push(v, encodeURIComponent(v)); };
+/** Todo texto que sai (log, erro, JSON) passa por aqui: `j`, `k`, os cookies do portao e esses valores viram <redacted>. */
 const scrub = (s: string) => secrets.reduce((t, x) => t.split(x).join('<redacted>'), redact(s));
 const log = (s: string) => console.log(`[${elapsed()}] ${scrub(s)}`);
 const failures: string[] = [];
@@ -257,7 +258,7 @@ try {
   if (KEY_FILE && preflightFailed) throw new Halt('sonda de producao reprovada: a chave nao foi lida e a arena de producao nao abriu');
   const base = KEY_FILE ? PROD : (local = await startLocal()).base;
   const key = KEY_FILE ? readKeyFile(KEY_FILE) : local!.key;
-  if (key.length >= 8) secrets.push(key, encodeURIComponent(key));
+  addSecret(key);
   report.server = { base, gate: KEY_FILE ? 'producao' : { accessKey: true, google: true, domains: '*' } };
   log(`alvo da partida: ${target} (${base})`);
 
@@ -294,6 +295,8 @@ try {
   if (!tvQr) throw new Halt('QR ilegivel no screenshot da arena: o link nao foi aberto');
   const decoded = tvQr.data;
   const link = checkJoinUrl(decoded, new URL(base).origin, code);
+  // O convite tambem e segredo fora do link: no cookie septower_j e nos erros do Playwright.
+  if (link.invite) addSecret(link.invite);
   const joinUrl = roomOf(arena)?.joinUrl;
   const printed = ((await arenaPage.textContent('.lobby .url')) ?? '').trim();
   const same = { crop: cropQr?.data === decoded, server: decoded === joinUrl, printed: printed === decoded };
@@ -350,7 +353,9 @@ try {
     const names: string[] = (await p.ctx.cookies()).map((c: { name: string }) => c.name);
     check(names.includes('septower_j') && !names.includes('septower_k') && !names.some((n) => n.endsWith('septower_s')),
       `${p.label}: entrou so com o convite da sala, sem chave nem conta Google (cookies: ${names.join(', ')})`);
-    const arenaStatus: number = (await p.ctx.request.get(`${base}/arena/`, { maxRedirects: 0 })).status();
+    // O erro do Playwright traz o call log com os cabecalhos do pedido, inclusive o cookie do convite: so a 1a linha sai.
+    const arenaStatus: number | string = await p.ctx.request.get(`${base}/arena/`, { maxRedirects: 0 })
+      .then((r: { status(): number }) => r.status(), (e: Error) => `erro: ${e.message.split('\n')[0]}`);
     check(arenaStatus === 401, `${p.label}: o convite do QR nao abre a arena (${arenaStatus})`);
   }
   log('2 celulares na tela de escolha');

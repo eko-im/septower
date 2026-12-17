@@ -102,7 +102,7 @@ describe('QR do campo virtual', () => {
 
   it('so aceita o link da sala com um convite (?j=), sem a chave do time (?k=) nem outras partes', () => {
     const origin = 'https://septower.fly.dev';
-    expect(checkJoinUrl(URL_J, origin, 'ABCD')).toMatchObject({ ok: true, access: 'j', room: 'ABCD' });
+    expect(checkJoinUrl(URL_J, origin, 'ABCD')).toMatchObject({ ok: true, access: 'j', room: 'ABCD', invite: 'AbCdEfGhIjKlMnOpQrStUvWx' });
     expect(checkJoinUrl('https://outro.example/play/?j=x&room=ABCD', origin, 'ABCD').problems).toHaveLength(1);
     expect(checkJoinUrl(`${origin}/arena/?j=x&room=ABCD`, origin, 'ABCD').problems).toHaveLength(1);
     expect(checkJoinUrl(`${origin}/play/?j=x&room=WXYZ`, origin, 'ABCD').problems).toHaveLength(1);
@@ -118,7 +118,7 @@ describe('QR do campo virtual', () => {
     expect(checkJoinUrl('sala ABCD', origin, 'ABCD').ok).toBe(false);
   });
 
-  it('tira convite e chave do link e de um erro do Playwright, sem comer o resto do texto', () => {
+  it('tira convite, chave e cookies do portao do link e de um erro do Playwright, sem comer o resto do texto', () => {
     const out = redact('https://septower.fly.dev/play/?k=CHAVE&room=ABCD&j=CONVITE');
     expect(out).not.toMatch(/CHAVE|CONVITE/);
     expect(out).toContain('room=ABCD');
@@ -127,5 +127,11 @@ describe('QR do campo virtual', () => {
     expect(err).not.toContain('CHAVE');
     expect(err).toContain('\nCall log:\n');
     expect(err).toContain('&engine=webgl"');
+    // Call log de um pedido do Playwright (APIRequestContext): traz o cabecalho cookie com os valores.
+    const call = redact('apiRequestContext.get: Request timed out\nCall log:\n  - → GET https://septower.fly.dev/arena/\n    - cookie: septower_j=CONVITE.OUTRO; septower_k=CHAVE; __Host-septower_s=SESSAO');
+    expect(call).not.toMatch(/CONVITE|OUTRO|CHAVE|SESSAO/);
+    expect(call).toContain('cookie: septower_j=<redacted>; septower_k=<redacted>; __Host-septower_s=<redacted>');
+    expect(call).toContain('GET https://septower.fly.dev/arena/\n');
+    expect(redact(call)).toBe(call);
   });
 });
