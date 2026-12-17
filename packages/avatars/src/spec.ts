@@ -173,7 +173,7 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
   // Juridico: cabelo preto liso penteado, blazer grafite, broche de balanca no peito e o codigo de leis grosso na mao.
   olga: {
     top: '#2f3140', bottom: '#24242e', hair: '#151418', hairStyle: 'slick', skin: TOY_SKIN, accent: '#b5179e', glow: '#f48fe0',
-    build: { width: 0.9, height: 1.1 }, props: ['scales-pin', 'law-code'],
+    build: { width: 0.9, height: 1.24 }, props: ['scales-pin', 'law-code'],
     look: 'cabelo preto liso penteado, blazer grafite, broche de balanca no peito, codigo de leis grosso na mao',
   },
 };

@@ -674,6 +674,19 @@ describe('Olga (juridico)', () => {
     m.free();
   });
 
+  it('Reconvencao: o corte de verba do Felix devolvido nao deixa a carga dele negativa', () => {
+    const m = make(['felix', 'olga']);
+    const f = m.seats[0]!;
+    until(m, () => f.lockedTicks === 0); // a trava de nascer do Felix passa
+    charged(m, 1);
+    send(m, 1, { t: 'magic', side: 'light' });
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(f.casts).toBe(1);
+    expect(f.charge).toBe(0);
+    m.free();
+  });
+
   it('Prazo em Dobro (dark): mover e girar do alvo esperam o dobro por 4 s; depois volta', () => {
     expect(SUPREME.olga.slowInputMul).toBe(2); // o texto diz "o dobro"
     const m = make(['olga', null]);

@@ -1,7 +1,7 @@
 // CueTracker: a peca forcada por supremo (sim.ts forcedNext) vence a acoplada do Otto e nao leva o selo.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { BodySnapshot, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
+import type { BodySnapshot, CharacterId, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
 import { CueTracker } from '../src/cues.js';
 import type { DifficultyId, ModeId } from '../src/shared.js';
 import { FIXTURE } from '../src/demo.js';
@@ -117,6 +117,29 @@ describe('CueTracker: texto segue as regras da sala', () => {
     };
     expect(fall(['RACE', 'FRIDAY_18H'])).toEqual(['Acabamento impecável: hard drop -15%']);
     expect(fall(['SURVIVAL', 'FRIDAY_18H'])).toEqual(['Acabamento impecável: hard drop -30%']);
+  });
+});
+
+describe('CueTracker: Olga', () => {
+  const duel = (a: CharacterId, b: CharacterId, events: GameEvent[]): MatchSnapshot =>
+    ({ tick: 2, winner: null, seats: [{ ...seat(0, [body(1)]), character: a }, { ...seat(1, [body(2)]), character: b }], events });
+  const hit = (from: number, to: number): GameEvent => ({ tick: 2, type: 'hit', from, to, side: 'dark', character: 'pedro' });
+
+  it('Recurso: o texto do acerto mostra o prazo da Olga (metade); em quem nao e Olga, o prazo cheio', () => {
+    const texts = (target: CharacterId) => {
+      const t = new CueTracker();
+      t.push(duel('pedro', target, [hit(0, 1)]), 0);
+      return t.texts(1, 0);
+    };
+    expect(texts('olga')).toEqual(['Juros de mora: peça mais rápida por 2\u00a0s']);
+    expect(texts('dorval')).toEqual(['Juros de mora: peça mais rápida por 4\u00a0s']);
+  });
+
+  it('Reconvencao: a magia que volta diz que voltou, em quem lancou', () => {
+    const t = new CueTracker();
+    t.push(duel('pedro', 'olga', [hit(0, 0)]), 0);
+    expect(t.texts(0, 0)).toContain('Reconvenção: a magia voltou');
+    expect(t.texts(1, 0)).toEqual([]);
   });
 });
 
