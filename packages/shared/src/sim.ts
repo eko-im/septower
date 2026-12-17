@@ -1296,6 +1296,8 @@ export class Match {
     const dt = PHYSICS.dt;
     for (const seat of this.seats) this.tickFx(seat);
     for (const seat of this.seats) {
+      // #161: a rajada da Mara corre tambem com a vaga fora (AFK, eliminada ou que chegou); senao a forca ficava na torre.
+      if (seat.gustTicks > 0 && --seat.gustTicks === 0) this.blow(seat);
       if (seat.finished || seat.eliminated) {
         this.pending[seat.index]!.length = 0; // ninguem le: input de vaga fora nao acumula
         continue;
@@ -1303,7 +1305,6 @@ export class Match {
       if (seat.lockedTicks > 0) seat.lockedTicks--;
       if (seat.fastTicks > 0) seat.fastTicks--;
       if (seat.slowInputTicks > 0) seat.slowInputTicks--;
-      if (seat.gustTicks > 0 && --seat.gustTicks === 0) this.blow(seat);
       if (seat.magicCooldown > 0) seat.magicCooldown--;
       if (seat.cooldown > 0) seat.cooldown--;
       const queued = seat.active?.deferred.splice(0) ?? [];

@@ -840,6 +840,20 @@ describe('Mara (RH)', () => {
     }
   });
 
+  it('Clima Tenso: a rajada acaba mesmo se o alvo sai da partida (AFK) durante ela', () => {
+    const m = make(['mara', null, null]);
+    const t = m.seats[1]!;
+    nextPiece(m, 1);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(t.landed[0]!.userForce().x).toBeGreaterThan(0);
+    m.forfeit(1);
+    m.run(Math.round(SUPREME.mara.gustSeconds * S));
+    expect(t.gustTicks).toBe(0);
+    for (const x of t.landed) expect(x.userForce().x).toBeCloseTo(0, 9); // episodio 2: sem vento depois da rajada
+    m.free();
+  });
+
   it('Dinamica de Grupo: cada peca nasce girada 1/4 de volta (z) a mais que a anterior; sem Mara, no giro da tabela', () => {
     for (const c of ['mara', null] as const) {
       const m = make([c]);
