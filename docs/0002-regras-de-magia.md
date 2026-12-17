@@ -68,7 +68,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 | Nilo | proxima peca vira `O` (`forcedNext`) | a peca ativa do alvo sobe 3 m, se couber; sai com `snap` | - |
 | Lia | a peca da vez troca com a 1a da fila e nasce de novo no alto (nao conta peca nova) | a peca ativa do alvo gira 90 graus em z, se couber na faixa | - |
 | Rita | a peca da vez vai ao melhor encaixe do bot (giro e coluna), na altura em que esta; sai com `snap` | a peca ativa do alvo vai para o hold dele (o hold da vez fica gasto); alvo sem hold: nada | - |
-| Ari | a peca da vez e a seguinte vao ao melhor encaixe do bot e caem em hard drop (a que nao couber segue normal e gasta a vez) | flag `context-switch` 3 s no alvo: esquerda e direita trocadas | o mesmo efeito da Brisa (secao 6) |
+| Ari | a peca da vez e a seguinte vao ao melhor encaixe do bot e caem em hard drop (a que nao couber segue normal e gasta a vez; com a assinatura da Vera pendente, o hard drop fica pedido ate ela sair) | flag `context-switch` 3 s no alvo: esquerda e direita trocadas | o mesmo efeito da Brisa (secao 6) |
 | Vera | arquiva as magias dark ativas ou pendentes na propria vaga: giro travado, previa falsa, contraste, esquerda/direita trocadas, gelatina, peca forcada, juros, prazo em dobro, rajada e assinatura | hard drop da peca ativa do alvo travado 2 s; a queda rapida em curso para e fica pedida | com comandos travados, CORS ou Status Report a Vera nao lanca: esses nao sao arquivados |
 | Felix | os blocos ja pousados passam a densidade x2 (lancar de novo nao dobra outra vez) | o alvo perde a carga e o progresso da proxima | - |
 | Gilda | todo bloco pousado da propria torre para na hora (velocidade zero) | o bloco mais alto do alvo sai do jogo, sem contar como bloco perdido | - |
@@ -81,7 +81,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 ## 5. Cortes e versoes simples (review #18)
 
 - **ROLLBACK 3 s (Bento)**: sem `world.takeSnapshot()`. Versao simples: o sim guarda 3 s de pose (posicao e giro) dos corpos pousados do Bento; o supremo teleporta os corpos que ainda existem para a pose de 3 s atras, com velocidade zero. Bloco perdido nao volta e vida nao volta.
-- **Copiloto Heurístico (Tavio passivo, #28)**: quando Tavio recebe uma peça, inclusive por Hold, o servidor usa o mesmo avaliador de encaixe do bot para sugerir coluna, altura e orientação. A arena desenha essa sombra, sem criar corpo físico, mover a peça ou executar o comando pelo jogador. É a recomendação para o tabuleiro no momento da troca, não uma promessa de que uma torre em movimento continuará naquele lugar. Não há raycast nem busca de encaixe a cada quadro ou tick.
+- **Copiloto Heurístico (Tavio passivo, #28)**: quando Tavio recebe uma peça, inclusive por Hold, ou quando a forma dela muda (Venda Casada do Raul), o servidor usa o mesmo avaliador de encaixe do bot para sugerir coluna, altura e orientação. A arena desenha essa sombra, sem criar corpo físico, mover a peça ou executar o comando pelo jogador. É a recomendação para o tabuleiro no momento da troca, não uma promessa de que uma torre em movimento continuará naquele lugar. Não há raycast nem busca de encaixe a cada quadro ou tick.
 - **Armadilhas (Dimas passivo)**: armadilhas nao existem e nao entram. Troca: **Mitigacao de Risco** = 1 escudo por partida que anula a primeira magia `dark` recebida.
 - **Juntas (soldar, ponte)**: so as duas da tabela acima. Gelatina vira atrito baixo, nao corpo mole.
 
@@ -90,7 +90,7 @@ Contrato com os clientes (review r3 #2-#4, #6-#8; tipos em `view.ts`, `protocol.
 Um evento por vaga: `darkReceived(tick, from)`, gravado quando uma magia `dark` valida tem esta vaga como alvo e nao foi anulada por escudo. Light nunca conta.
 
 - **Zeno, Cumulative Layout Shift**: no evento, a peca ativa pula 0,5 m em +x; se nao couber, em -x; se nao couber, nao pula.
-- **Brisa, Context Switching**: dois eventos com menos de 8 s (960 ticks) entre eles invertem `dx` dos comandos de mover dela por 2 s.
+- **Brisa, Context Switching**: dois eventos com menos de 8 s (960 ticks) entre eles invertem `dx` dos comandos de mover dela por 2 s. Se a inversao em curso for mais longa (Prompt Injection do Ari, 3 s), vale a mais longa.
 
 ## 7. Como ficou no codigo (round 3)
 

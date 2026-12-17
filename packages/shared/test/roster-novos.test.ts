@@ -1,7 +1,7 @@
 // Elenco novo (a partir do Nilo): cada efeito tem teste que falha sem ele (prova de mutacao no PR).
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, PIECE_CELLS, STANDARD_KINDS, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
+  MAGIC, Match, PIECE_CELLS, STANDARD_KINDS, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
   type CharacterId, type Command, type MatchConfig,
 } from '../src/index.js';
 
@@ -317,6 +317,23 @@ describe('Ari (IA)', () => {
     expect(calm.moved).toBeCloseTo(PHYSICS.gridStep, 6);
   });
 
+  it('Prompt Injection na Brisa logo depois de outra dark: vale a inversao mais longa (3 s), nao os 2 s da reuniao', () => {
+    const left = (second: CharacterId) => {
+      const m = make(['nilo', second, 'brisa']);
+      const t = m.seats[2]!;
+      charged(m, 0);
+      send(m, 0, { t: 'magic', side: 'dark', target: 2 });
+      m.run(5 * S); // dentro da janela de 8 s da Brisa
+      charged(m, 1);
+      send(m, 1, { t: 'magic', side: 'dark', target: 2 });
+      const out = t.fx.get('context-switch') ?? 0;
+      m.free();
+      return out;
+    };
+    expect(left('ari')).toBe(Math.round(SUPREME.ari.injectionSeconds * S));
+    expect(left('ivo')).toBe(Math.round(resolveModifiers('brisa').contextSwitch!.seconds * S));
+  });
+
   it('Janela de Contexto: sem hold; o comando hold nao troca a peca', () => {
     const a = make(['ari']), b = make([null]);
     expect(mods.holdSlots).toBe(0);
@@ -387,6 +404,29 @@ describe('Vera (administrativo)', () => {
     };
     expect(drop(true)).toEqual({ hard: false, lock: Math.round(SUPREME.vera.signatureSeconds * S) - 1, flag: true });
     expect(drop(false)).toEqual({ hard: true, lock: 0, flag: false });
+  });
+
+  it('Falta Assinatura segura o Piloto Automatico do Ari: a peca vai ao encaixe, o hard drop espera a assinatura', () => {
+    const m = make(['vera', 'ari']);
+    const t = m.seats[1]!;
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    const p = t.active!;
+    const plan = bestPlacement(m, t)!;
+    charged(m, 1);
+    send(m, 1, { t: 'magic', side: 'light' });
+    expect(t.charge).toBe(0);
+    expect(t.active).toBe(p);
+    expect(p.body.translation().x - t.originX).toBeCloseTo(plan.x, 6);
+    expect([t.hard, p.hardQueued]).toEqual([false, true]);
+    expect(p.hardLockTicks).toBeGreaterThan(2);
+    p.hardLockTicks = 2; // adianta o relogio da assinatura: a peca segue no ar
+    m.step();
+    expect(t.hard).toBe(false);
+    m.step(); // a assinatura saiu: o hard drop pedido pelo piloto solta
+    expect(t.active).toBe(p);
+    expect(t.hard).toBe(true);
+    m.free();
   });
 
   it('Aguardando Protocolo: nao ve a fila; sem Vera, 1 peca; as pecas seguem chegando', () => {
@@ -617,6 +657,20 @@ describe('Pedro (contas a pagar)', () => {
     };
     expect(progress('pedro')).toBeCloseTo(mods.chargeMul, 6);
     expect(progress(null)).toBeCloseTo(1, 6);
+  });
+
+  it('Fluxo de Aprovacao no 3D (1 por pouso): o 10o pouso enche a carga, sem pedir um 11o', () => {
+    const m = make(['pedro'], { mode: 'RACE', difficulty: 'STAFF', episode: 1 });
+    const s = m.seats[0]!;
+    const per = m.mode.chargePerLand * mods.chargeMul;
+    expect(per).toBe(0.8);
+    expect(Math.ceil(MAGIC.piecesPerCharge / per)).toBe(10);
+    s.charge = 0;
+    s.chargeProgress = 0;
+    for (let i = 0; i < 9; i++) s.chargeProgress += per; // os 9 primeiros pousos, na ordem de soma da sim
+    until(m, () => s.lands >= 1, 60 * S, () => m.push(0, { t: 'hard' }));
+    expect([s.charge, s.chargeProgress]).toEqual([1, 0]);
+    m.free();
   });
 });
 
@@ -855,6 +909,19 @@ describe('Raul (comercial)', () => {
     expect(t.active!.body.translation().x).toBe(x);
     nextPiece(m, 1);
     expect(m.cellCenters(t.landed.at(-1)!)).toHaveLength(cells.length);
+    m.free();
+  });
+
+  it('Venda Casada no Tavio: a sombra do Copiloto passa a ter o cubo colado', () => {
+    const m = make(['raul', 'tavio']);
+    const t = m.seats[1]!;
+    const before = m.snapshot().seats[1]!.placementHint!;
+    expect(before.cells).toHaveLength(t.active!.cells.length);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+    expect(t.active!.cells).toHaveLength(before.cells.length + SUPREME.raul.bundleCells);
+    const plan = bestPlacement(m, t)!;
+    expect(m.snapshot().seats[1]!.placementHint).toStrictEqual({ x: plan.x, y: plan.y, z: plan.z, cells: plan.cells });
     m.free();
   });
 

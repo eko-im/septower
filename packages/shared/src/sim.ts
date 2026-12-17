@@ -353,6 +353,14 @@ export class Match {
     return seat.character === 'tavio' && !seat.finished && !seat.eliminated && this.winner === null;
   }
 
+  /** Tavio (Copiloto Heuristico): a sombra do melhor encaixe da peca da vez. Na chegada (nascimento, Hold) e quando a forma muda (Venda Casada do Raul). */
+  private copilot(seat: SeatState): void {
+    const p = seat.active;
+    if (!p || !this.copilotActive(seat)) return;
+    const plan = bestPlacement(this, seat);
+    p.placementHint = plan && { x: plan.x, y: plan.y, z: plan.z, cells: plan.cells };
+  }
+
   private spawn(seat: SeatState, forced?: PieceKind): void {
     const kind = forced ?? this.nextKind(seat);
     seat.piecesSpawned++;
@@ -382,10 +390,7 @@ export class Match {
     this.buildColliders(seat.active);
     if (seat.mods.autoOrient) this.autoOrient(seat);
     if (seat.autopilotLeft > 0) this.autopilot(seat);
-    if (this.copilotActive(seat)) {
-      const plan = bestPlacement(this, seat);
-      seat.active.placementHint = plan && { x: plan.x, y: plan.y, z: plan.z, cells: plan.cells };
-    }
+    this.copilot(seat);
     // Zeno light: a peca em queda ja e sensor (buildColliders); so o ponto de volta muda.
     if (seat.fx.has('z-index')) seat.phaseClear = at;
   }
@@ -465,7 +470,7 @@ export class Match {
     switch (cmd.t) {
       case 'magic': return this.magic(seat, cmd.side, cmd.target);
       case 'soft': seat.soft = cmd.on; return;
-      case 'hard': if (p.hardLockTicks === 0) seat.hard = true; else p.hardQueued = true; return;
+      case 'hard': return this.hardDrop(seat, p);
       case 'hold': return this.hold(seat, cmd.slot);
       case 'move': {
         if (seat.cooldown > 0) return this.defer(p, cmd);
@@ -499,6 +504,12 @@ export class Match {
         return;
       }
     }
+  }
+
+  /** Hard drop pedido (comando ou Piloto Automatico do Ari). Com a assinatura pendente (Falta Assinatura, revisao de ADR), fica pedido ate ela sair. */
+  private hardDrop(seat: SeatState, p: ActivePiece): void {
+    if (p.hardLockTicks === 0) seat.hard = true;
+    else p.hardQueued = true;
   }
 
   /**
@@ -605,7 +616,8 @@ export class Match {
   /** Soma progresso a carga da magia (pouso; estorno do Felix). Na recarga ou com a carga cheia, nao conta. */
   private addCharge(seat: SeatState, amount: number): void {
     if (seat.magicCooldown > 0 || seat.charge >= MAGIC.maxCharges) return;
-    if ((seat.chargeProgress += amount) < MAGIC.piecesPerCharge) return;
+    // 1e-9: no 3D o pouso do Pedro vale 0,8, e 10 pousos somam 7,999999999999999 (pediam um 11o).
+    if ((seat.chargeProgress += amount) < MAGIC.piecesPerCharge - 1e-9) return;
     seat.charge++;
     seat.chargeProgress = 0;
     this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
@@ -974,10 +986,10 @@ export class Match {
     return true;
   }
 
-  /** Ari (Piloto Automatico): gasta 1 peca do piloto; se couber no encaixe, ela cai em hard drop. */
+  /** Ari (Piloto Automatico): gasta 1 peca do piloto; se couber no encaixe, ela vai para la e pede o hard drop (a assinatura da Vera ainda segura). */
   private autopilot(seat: SeatState): void {
     seat.autopilotLeft--;
-    if (this.placeBest(seat)) seat.hard = true;
+    if (this.placeBest(seat)) this.hardDrop(seat, seat.active!);
   }
 
   /** Ari (Autocompletar): a peca nasce no giro do melhor encaixe, na coluna em que nasceu. */
@@ -1126,6 +1138,7 @@ export class Match {
         const dirs: Cell[] = this.difficulty.lockZ
           ? [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0]]
           : [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+        const n = p.cells.length;
         for (let i = 0; i < SUPREME.raul.bundleCells; i++) {
           const has = new Set(p.cells.map(String));
           const add = p.cells.flatMap(([x, y, z]) => dirs.map(([dx, dy, dz]): Cell => [x + dx, y + dy, z + dz]))
@@ -1134,6 +1147,7 @@ export class Match {
           p.cells = [...p.cells, add];
         }
         this.buildColliders(p);
+        if (p.cells.length > n) this.copilot(t); // a sombra do Tavio passa a ter o cubo novo
         return;
       }
       case 'caio':
@@ -1147,7 +1161,8 @@ export class Match {
   private darkReceived(t: SeatState): void {
     const cs = t.mods.contextSwitch;
     if (cs && t.lastDark !== null && this.tick - t.lastDark < this.ticks(cs.windowSeconds)) {
-      t.fx.set('context-switch', this.ticks(cs.seconds));
+      // A inversao mais longa vale: os 2 s da reuniao nao encurtam os 3 s do Prompt Injection do Ari.
+      t.fx.set('context-switch', Math.max(t.fx.get('context-switch') ?? 0, this.ticks(cs.seconds)));
     }
     t.lastDark = this.tick;
     const shift = t.mods.layoutShift;
