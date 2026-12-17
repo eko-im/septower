@@ -132,6 +132,12 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     supreme: [SUPREME.ari.autopilotPieces, SUPREME.ari.injectionSeconds],
     deficiency: [],
   },
+  vera: {
+    passive: [],
+    // "... hard drop travado por 2 s."
+    supreme: [SUPREME.vera.signatureSeconds],
+    deficiency: [],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

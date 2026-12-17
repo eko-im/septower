@@ -1,0 +1,103 @@
+export const TOY_SKIN = '#f3c9a4';
+export const KNIT_STRIPES = { mustard: '#e0b040', cream: '#f6efd8' };
+/** Faixa dos tons de pele de vinil (luminancia 0..1): nem branco de papel, nem escuro demais para ler na TV. */
+export const SKIN_RANGE = { min: 0.55, max: 0.85 };
+/** Record sem fallback: personagem novo no elenco sem boneco quebra o tsc. */
+export const AVATARS = {
+    dorval: {
+        top: '#1d2433', bottom: '#151a24', hair: '#8f8f93', hairStyle: 'slick', skin: TOY_SKIN, accent: '#f5b82e', glow: '#ffd25a',
+        build: { width: 1.05, height: 1 }, props: ['suit', 'kpi-aura', 'espresso', 'round-glasses', 'stubble'],
+        look: 'cabelo grisalho penteado, oculos redondos, barba por fazer, terno escuro, aura dourada de KPI, xicara de espresso',
+    },
+    brisa: {
+        top: '#e8826a', bottom: '#2a3550', hair: '#b5532a', hairStyle: 'bun', skin: TOY_SKIN, accent: '#3fb6ff', glow: '#7fe3ff',
+        build: { width: 0.95, height: 1 }, props: ['chevron-knit', 'headset-left', 'headset-right', 'holo-tablet'], idle: 'hands-on-hips',
+        look: 'coque ruivo, malha coral com faixas em V, calça azul-marinho, headset duplo e tablet holográfico',
+    },
+    tavio: {
+        top: '#3a5a78', bottom: '#5a5f66', hair: '#6b4a2e', hairStyle: 'swoop', skin: TOY_SKIN, accent: '#7cf29a', glow: '#8dffb0',
+        build: { width: 1, height: 1 },
+        props: ['hoodie', 'stubble', 'drone-scout', 'drone-builder', 'drone-critic'],
+        look: 'topete castanho, barba por fazer, moletom azul, 3 drones em orbita (batedor, construtor, critico)',
+    },
+    hugo: {
+        top: '#2f5fa8', bottom: '#3b3f4a', hair: '#b08a5a', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#ff7a45', glow: '#ffb27a',
+        build: { width: 1.2, height: 0.95 }, props: ['thin-glasses', 'half-blazer', 'architect-helmet'],
+        look: 'cabelo raspado claro, oculos finos, camiseta azul, meio blazer, meio capacete de arquiteto',
+    },
+    ivo: {
+        top: '#0d0d10', bottom: '#0d0d10', hair: '#141414', hairStyle: 'spiky', skin: TOY_SKIN, accent: '#c58bff', glow: '#ffd04a',
+        build: { width: 0.9, height: 1.05 }, props: ['turtleneck', 'neon-ruler', 'stubble'],
+        look: 'cabelo espetado preto, barba por fazer, todo de preto minimalista, regua neon dourada',
+    },
+    zeno: {
+        top: '#d9a21f', bottom: '#2a2f3a', hair: '#a8462a', hairStyle: 'curly', beard: '#7a3a20', skin: TOY_SKIN, accent: '#ff4f8b', glow: '#ff66cc',
+        build: { width: 0.95, height: 0.95 }, props: ['rgb-glasses', 'goatee', 'hoverboard'],
+        look: 'cachos curtos ruivos, cavanhaque, camiseta mostarda, oculos RGB, hoverboard',
+    },
+    bento: {
+        top: '#6d7a8c', bottom: '#3a414c', hair: '#e6c56a', hairStyle: 'dreads', beard: '#9a4a26', skin: TOY_SKIN, accent: '#9aa7b8', glow: '#5fb0ff',
+        build: { width: 1.45, height: 0.95 }, props: ['silicon-armor', 'db-shield', 'hammer', 'short-beard', 'muscles'],
+        look: 'dreads longos loiros, barba curta ruiva, muito musculoso, armadura pesada de silicio, escudo de banco de dados, martelo',
+    },
+    otto: {
+        top: '#5a3a8a', bottom: '#4a3b2a', hair: '#2b1c14', hairStyle: 'slick', skin: TOY_SKIN, accent: '#4fe0d2', glow: '#6ff5e6',
+        build: { width: 1, height: 1 }, props: ['utility-belt', 'ui-badge', 'sql-badge', 'goatee'],
+        look: 'cabelo penteado para tras, cavanhaque, cinto de utilidades, selo de interface de um lado e de banco do outro',
+    },
+    dimas: {
+        top: '#4a5a70', bottom: '#2f3a4f', hair: '#6b4a2e', hairStyle: 'spiky', skin: TOY_SKIN, accent: '#e8e14a', glow: '#fff27a',
+        build: { width: 1.05, height: 1 }, props: ['holo-stopwatch', 'blueprint-clipboard', 'mustache'],
+        look: 'cabelo espetado castanho, bigode, cronometro holografico, prancheta com planta azul',
+    },
+    ciro: {
+        top: '#5f6b34', bottom: '#2a2a30', hair: '#b5532a', hairStyle: 'swoop', skin: TOY_SKIN, accent: '#ff3b3b', glow: '#ff6a5a',
+        build: { width: 1, height: 1 }, props: ['cyber-magnifier', 'reopened-stamp', 'round-glasses'],
+        look: 'topete ruivo, oculos redondos, lupa cibernetica, carimbo REOPENED',
+    },
+    jonas: {
+        top: '#b5562e', bottom: '#2f3a4a', hair: '#2a1f18', hairStyle: 'curly', beard: '#2b211a', skin: TOY_SKIN, accent: '#c8873a', glow: '#ffc27a',
+        build: { width: 1.12, height: 1.04 }, props: ['mustache', 'cable-reel'],
+        look: 'cachos escuros, bigode, camiseta telha, rolo de cabo de rede',
+    },
+    yara: {
+        top: '#1f5a63', bottom: '#2b2438', hair: '#1c2233', hairStyle: 'long-curls', skin: TOY_SKIN, accent: '#f7a8d0', glow: '#ffd1e8',
+        build: { width: 0.94, height: 0.96 }, props: ['thin-glasses', 'gold-necklaces', 'gold-rings'],
+        look: 'cachos longos escuros, oculos finos, camisa petroleo, colares e aneis dourados',
+    },
+    // Forca do Hugo (mesmo corpo e meio blazer): cabelo volumoso escuro, camisa verde, oculos redondos e diagrama de solucao.
+    nilo: {
+        top: '#2e6b4f', bottom: '#3b3f4a', hair: '#2b1f17', hairStyle: 'afro', skin: TOY_SKIN, accent: '#7a5cff', glow: '#b9a8ff',
+        build: { width: 1.2, height: 0.95 }, props: ['half-blazer', 'round-glasses', 'solution-diagram'],
+        look: 'cabelo volumoso escuro, oculos redondos, camisa verde, meio blazer, diagrama de solucao holografico',
+    },
+    // Forca do Ciro (mesmo corpo, calca e oculos redondos): chanel cacheado castanho, blusa ameixa e lista de requisitos.
+    lia: {
+        top: '#8a4f7d', bottom: '#2a2a30', hair: '#3a2418', hairStyle: 'curly-bob', skin: TOY_SKIN, accent: '#2bb673', glow: '#7ff0b4',
+        build: { width: 1, height: 1 }, props: ['round-glasses', 'req-scroll'],
+        look: 'chanel cacheado castanho, oculos redondos, blusa ameixa, lista de requisitos desenrolada',
+    },
+    // Nova: coque escuro, camisa creme e headset com microfone. Nada dos cabos do Jonas.
+    rita: {
+        top: '#f2e8d5', bottom: '#3a3f58', hair: '#24170f', hairStyle: 'bun', skin: TOY_SKIN, accent: '#3d5afe', glow: '#8c9eff',
+        build: { width: 0.92, height: 1.02 }, props: ['headset', 'support-ticket'],
+        look: 'coque escuro, camisa creme, headset com microfone, chamado resolvido na mao',
+    },
+    // Novo: o proprio bot (nao o domador de drones do Tavio): cabeca de robo com antena, painel de LEDs e balao de digitando.
+    ari: {
+        top: '#dfe6ee', bottom: '#4a5568', hair: '#a7b4c6', hairStyle: 'robot', skin: TOY_SKIN, accent: '#00e5ff', glow: '#9ff6ff',
+        build: { width: 1.08, height: 0.93 }, props: ['chest-panel', 'typing-bubble'],
+        look: 'cabeca de robo com antena, painel de LEDs no peito, balao de digitando',
+    },
+    // Administrativo: coque grisalho, oculos de armacao grossa e a pilha de pastas (tudo em tres vias).
+    vera: {
+        top: '#b9a6d6', bottom: '#3b3550', hair: '#9e9e9e', hairStyle: 'bun', skin: TOY_SKIN, accent: '#fff3c4', glow: '#fffbe6',
+        build: { width: 0.98, height: 1.08 }, props: ['thick-glasses', 'folder-stack'],
+        look: 'coque grisalho, oculos de armacao grossa, pilha de pastas no braco',
+    },
+};
+/** Hex '#rrggbb' -> [r, g, b] em 0..1. */
+export function rgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}

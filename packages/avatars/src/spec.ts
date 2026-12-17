@@ -31,7 +31,8 @@ export type PropId =
   | 'cyber-magnifier' | 'reopened-stamp'
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
-  | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble';
+  | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
+  | 'folder-stack';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -143,6 +144,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#dfe6ee', bottom: '#4a5568', hair: '#a7b4c6', hairStyle: 'robot', skin: TOY_SKIN, accent: '#00e5ff', glow: '#9ff6ff',
     build: { width: 1.08, height: 0.93 }, props: ['chest-panel', 'typing-bubble'],
     look: 'cabeca de robo com antena, painel de LEDs no peito, balao de digitando',
+  },
+  // Administrativo: coque grisalho, oculos de armacao grossa e a pilha de pastas (tudo em tres vias).
+  vera: {
+    top: '#b9a6d6', bottom: '#3b3550', hair: '#9e9e9e', hairStyle: 'bun', skin: TOY_SKIN, accent: '#fff3c4', glow: '#fffbe6',
+    build: { width: 0.98, height: 1.08 }, props: ['thick-glasses', 'folder-stack'],
+    look: 'coque grisalho, oculos de armacao grossa, pilha de pastas no braco',
   },
 };
 

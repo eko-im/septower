@@ -3,10 +3,13 @@
  * `implemented.sim`: o efeito muda fisica/controle/estado e tem teste que falha sem ele.
  * `implemented.ui`: arena ou controle desenha o efeito; regra e prova em apps/arena/test/roster-ui.test.ts.
  */
+import type { PieceKind } from './pieces.js';
+
 export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
-  | 'nilo' | 'lia' | 'rita' | 'ari';
+  | 'nilo' | 'lia' | 'rita' | 'ari'
+  | 'vera';
 
 export interface Modifiers {
   previewCount: number;
@@ -74,6 +77,8 @@ export interface Modifiers {
   spawnLowerMeters: number;
   /** Ari: a peca nasce no giro do melhor encaixe (Autocompletar). */
   autoOrient: boolean;
+  /** Vera: a partida comeca com esta peca no hold (slot 0). null = hold vazio. */
+  startHold: PieceKind | null;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -109,6 +114,7 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   rotateCooldownMul: 1,
   spawnLowerMeters: 0,
   autoOrient: false,
+  startHold: null,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -130,6 +136,8 @@ export const SUPREME = {
   lia: { darkTurns: 1 },
   /** Ari: a light leva `autopilotPieces` pecas ao melhor encaixe em hard drop; a dark troca esquerda e direita do alvo por `injectionSeconds`. */
   ari: { autopilotPieces: 2, injectionSeconds: 3 },
+  /** Vera: a dark trava o hard drop da peca ativa do alvo por `signatureSeconds`; a light arquiva as magias dark da propria vaga. */
+  vera: { signatureSeconds: 2 },
 } as const;
 
 export interface Ability {
@@ -287,6 +295,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Piloto Automático', text: 'As próximas 2 peças vão sozinhas ao melhor encaixe e caem, ou injeta um prompt no alvo: esquerda e direita trocadas por 3 s.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Janela de Contexto', text: 'Esquece o que guardou: não tem hold.', implemented: { sim: true, ui: true } },
     modifiers: { autoOrient: true, holdSlots: 0 },
+  },
+  {
+    id: 'vera', name: 'Vera', role: 'administrativo', title: 'A Guardiã do Arquivo',
+    flavor: 'Tem formulário para tudo. Inclusive para pedir formulário.',
+    passive: { name: 'Arquivo Organizado', text: 'Começa a partida com uma peça O guardada no hold.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Carimbo e Assinatura', text: 'Arquiva as magias dark da própria vaga, ou exige assinatura no alvo: hard drop travado por 2 s.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Aguardando Protocolo', text: 'A próxima peça só sai depois do protocolo: não vê a fila.', implemented: { sim: true, ui: true } },
+    modifiers: { startHold: 'O', previewCount: 0 },
   },
 ];
 

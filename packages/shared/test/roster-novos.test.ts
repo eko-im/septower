@@ -329,3 +329,72 @@ describe('Ari (IA)', () => {
     a.free(); b.free();
   });
 });
+
+describe('Vera (administrativo)', () => {
+  const mods = resolveModifiers('vera');
+
+  it('Arquivo Organizado: comeca com O no hold e o hold traz o O; sem Vera, hold vazio', () => {
+    const a = make(['vera']), b = make([null]);
+    expect(mods.startHold).toBe('O');
+    expect(a.seats[0]!.holds).toEqual(['O']);
+    expect(b.seats[0]!.holds).toEqual([null]);
+    const before = a.seats[0]!.active!.kind;
+    send(a, 0, { t: 'hold', slot: 0 });
+    expect(a.seats[0]!.active!.kind).toBe('O');
+    expect(a.seats[0]!.holds).toEqual([before]);
+    a.free(); b.free();
+  });
+
+  it('Despacho (light): arquiva giro travado, previa falsa, contraste, esquerda/direita trocadas, gelatina, peca forcada e assinatura pendente', () => {
+    const dirty = (cast: boolean) => {
+      const m = make(['vera']);
+      const s = m.seats[0]!;
+      m.run(S / 2);
+      for (const id of ['rotation-lock', 'fake-preview', 'low-contrast', 'context-switch'] as const) s.fx.set(id, 5 * S);
+      s.jellyNext = true;
+      s.forcedNext = 'MEGA6';
+      s.active!.hardLockTicks = 2 * S;
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'light' });
+        expect(s.charge).toBe(0);
+      } else m.step();
+      const out = { fx: [...s.fx.keys()].sort(), jelly: s.jellyNext, forced: s.forcedNext, lock: s.active!.hardLockTicks };
+      m.free();
+      return out;
+    };
+    expect(dirty(true)).toEqual({ fx: [], jelly: false, forced: null, lock: 0 });
+    expect(dirty(false)).toEqual({ fx: ['context-switch', 'fake-preview', 'low-contrast', 'rotation-lock'], jelly: true, forced: 'MEGA6', lock: 2 * S - 1 });
+  });
+
+  it('Falta Assinatura (dark): o alvo nao faz hard drop por 2 s e a queda rapida em curso para', () => {
+    const drop = (cast: boolean) => {
+      const m = make(['vera', null]);
+      const t = m.seats[1]!;
+      m.run(S / 2);
+      send(m, 1, { t: 'hard' });
+      expect(t.hard).toBe(true);
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      } else m.step();
+      const out = { hard: t.hard, lock: t.active!.hardLockTicks, flag: m.snapshot().seats[1]!.effects.some((e) => e.id === 'adr-review') };
+      m.free();
+      return out;
+    };
+    expect(drop(true)).toEqual({ hard: false, lock: Math.round(SUPREME.vera.signatureSeconds * S) - 1, flag: true });
+    expect(drop(false)).toEqual({ hard: true, lock: 0, flag: false });
+  });
+
+  it('Aguardando Protocolo: nao ve a fila; sem Vera, 1 peca; as pecas seguem chegando', () => {
+    const a = make(['vera']), b = make([null]);
+    expect(mods.previewCount).toBe(0);
+    expect(a.seats[0]!.queue).toHaveLength(0);
+    expect(a.snapshot().seats[0]!.queue).toEqual([]);
+    expect(b.seats[0]!.queue).toHaveLength(1);
+    nextPiece(a, 0);
+    expect(a.seats[0]!.active).not.toBeNull();
+    expect(a.seats[0]!.queue).toHaveLength(0);
+    a.free(); b.free();
+  });
+});

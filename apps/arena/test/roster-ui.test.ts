@@ -122,6 +122,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: 2 pecas vao ao encaixe e caem (teleporte)', A('spell:light'), A('teleport')), seen('dark: esquerda e direita trocadas no alvo', A('spell:dark'), ...both('context-switch'))],
     deficiency: [seen('sem hold', C('trait:noHold'))],
   },
+  vera: {
+    passive: [seen('comeca com O no hold', C('holds'), C('trait:startHold'))],
+    supreme: [seen('light: arquiva as magias dark da propria vaga', A('spell:light')), seen('dark: hard drop do alvo travado 2 s', A('spell:dark'), ...both('adr-review'))],
+    deficiency: [seen('nao ve a fila', C('trait:noPreview'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

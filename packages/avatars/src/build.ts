@@ -610,6 +610,17 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       for (let i = 0; i < 3; i++) k.ball(o, 'matte', '#1a1420', 0.08, [0.75 + i * 0.13, 0.55, 0.13]);
       return;
     }
+    case 'folder-stack': {
+      // Pilha de pastas no braco esquerdo: tres pastas pardas, cada uma com a etiqueta na cor dela.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.02, H.z + 0.22];
+      for (let i = 0; i < 3; i++) {
+        const y = c[1]! + i * 0.085;
+        k.box(o, 'matte', i === 1 ? '#d9b26a' : '#e8c27a', [0.42, 0.08, 0.32], [c[0]!, y, c[2]!], [0, 0, (i - 1) * 0.08]);
+        k.box(o, 'matte', s.accent, [0.1, 0.03, 0.06], [c[0]! + 0.12, y + 0.045, c[2]! + 0.1]);
+      }
+      return;
+    }
     default: {
       const never: never = id;
       return never;

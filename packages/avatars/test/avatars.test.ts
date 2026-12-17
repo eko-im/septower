@@ -294,6 +294,12 @@ describe('tracos do elenco ficticio', () => {
     for (const p of AVATARS.tavio.props) expect(AVATARS.ari.props).not.toContain(p);
   });
 
+  test('Vera: coque grisalho, oculos de armacao grossa e pilha de pastas', () => {
+    for (const p of ['thick-glasses', 'folder-stack']) both('vera', p);
+    hairIn('vera', 'bun');
+    expect(hairMesh('vera')).toBe(true);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

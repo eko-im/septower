@@ -10,6 +10,8 @@ import {
   type Difficulty, type DifficultyId, type Episode, type EpisodeId, type ModeId, type ModeRules, type ThemeId,
 } from './rules.js';
 import type { BodyShape, BodySnapshot, EffectFlag, EffectId, GameEvent, MatchSnapshot, PlacementHint, SeatSnapshot } from './view.js';
+/** Vera (light): magias dark com prazo que ela arquiva na propria vaga (CORS e Status Report travam a magia: nunca chegam aqui). */
+const FILED_FX: readonly EffectId[] = ['rotation-lock', 'fake-preview', 'low-contrast', 'context-switch'];
 
 let ready: Promise<void> | null = null;
 /** Carrega o WASM do Rapier (build deterministico) uma vez. */
@@ -218,6 +220,7 @@ export class Match {
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
       lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false, autopilotLeft: 0,
     };
+    if (mods.startHold && seat.holds.length > 0) seat.holds[0] = mods.startHold;
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
     return seat;
   }
@@ -802,6 +805,20 @@ export class Match {
         seat.autopilotLeft = SUPREME.ari.autopilotPieces;
         if (seat.active) this.autopilot(seat);
         return;
+      case 'vera': {
+        // Despacho: arquiva as magias dark da propria vaga; a assinatura pendente sai e o hard drop pedido solta.
+        for (const fx of FILED_FX) seat.fx.delete(fx);
+        seat.jellyNext = false;
+        seat.forcedNext = null;
+        const p = seat.active;
+        if (p) {
+          p.jelly = false;
+          p.hardLockTicks = 0;
+          if (p.hardQueued) seat.hard = true;
+          p.hardQueued = false;
+        }
+        return;
+      }
     }
   }
 
@@ -926,6 +943,17 @@ export class Match {
         return;
       }
       case 'ari': t.fx.set('context-switch', this.ticks(SUPREME.ari.injectionSeconds)); return;
+      case 'vera': {
+        // Falta Assinatura: a peca ativa do alvo espera a assinatura para o hard drop; a queda rapida em curso para e fica pedida.
+        const p = t.active;
+        if (!p) return;
+        p.hardLockTicks = Math.max(p.hardLockTicks, this.ticks(SUPREME.vera.signatureSeconds));
+        if (t.hard) {
+          t.hard = false;
+          p.hardQueued = true;
+        }
+        return;
+      }
     }
   }
 
