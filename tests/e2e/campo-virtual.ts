@@ -577,14 +577,17 @@ try {
   local?.server.kill('SIGTERM');
 }
 
-// Producao depois do teste. Com a chave, a sala criada la some sozinha 10 min depois do ultimo socket
-// (roomIdleMs); fechar na hora pede sessao Google de admin. Sem a chave, nada foi criado la.
-if (production) {
-  // O .catch cobre a rede e um corpo que nao e JSON (pagina de erro do proxy durante um deploy): o veredito sai do mesmo jeito.
-  const after = await fetch(`${PROD}/healthz/matches`, { signal: AbortSignal.timeout(45_000) }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
-  report.productionAfter = after;
-  if (KEY_FILE) check(typeof after.live === 'number' && after.live <= production.matchesBefore.live, `producao: nenhuma partida deixada em curso (${JSON.stringify(after)})`);
-}
+// Producao depois do teste, nos dois modos: /healthz/matches responde 200 com `live` numerico. Rede fora, corpo que nao
+// e JSON (pagina de erro do proxy durante um deploy), null ou sem `live` reprovam, sem derrubar o veredito.
+const after: { status: number; body: unknown } = await fetch(`${PROD}/healthz/matches`, { signal: AbortSignal.timeout(45_000) })
+  .then(async (r) => ({ status: r.status, body: await r.json().catch((e: Error) => ({ invalidJson: String(e) })) }),
+    (e: Error) => ({ status: 0, body: { error: String(e) } }));
+report.productionAfter = after;
+const liveAfter = (after.body as { live?: unknown } | null)?.live;
+check(after.status === 200 && typeof liveAfter === 'number', `producao depois: /healthz/matches responde ${after.status} com as partidas em curso (${JSON.stringify(after.body)})`);
+// Com a chave, a sala criada la some sozinha 10 min depois do ultimo socket (roomIdleMs); fechar na hora pede sessao
+// Google de admin. Sem a chave, nada foi criado la.
+if (KEY_FILE && production) check(typeof liveAfter === 'number' && liveAfter <= production.matchesBefore.live, `producao: nenhuma partida deixada em curso (${JSON.stringify(after.body)})`);
 report.notProven = [
   'camera de celular lendo o QR na tela da TV: o QR foi lido dos pixels do screenshot',
   'toque fisico e tela real: os toques sao eventos touch do Playwright',
