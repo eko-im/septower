@@ -33,7 +33,7 @@ export type PropId =
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
   | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
   | 'folder-stack' | 'calculator' | 'ear-pencil' | 'ledger-book' | 'barcode-slip'
-  | 'law-code' | 'scales-pin' | 'id-lanyard' | 'survey-board' | 'necktie' | 'smartphone';
+  | 'law-code' | 'scales-pin' | 'id-lanyard' | 'survey-board' | 'necktie' | 'smartphone' | 'sample-case';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -187,6 +187,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#d6e4f5', bottom: '#2b3442', hair: '#2a1d14', hairStyle: 'swoop', skin: TOY_SKIN, accent: '#1565c0', glow: '#64b5f6',
     build: { width: 1.04, height: 1.08 }, props: ['necktie', 'smartphone'],
     look: 'topete castanho escuro, camisa azul-clara, gravata azul, celular sempre na mao',
+  },
+  // Representante: cabelo curto grisalho, oculos escuros, camisa polo mostarda e a mala de amostras de couro na mao.
+  caio: {
+    top: '#d9a441', bottom: '#4e4a42', hair: '#8a8a8a', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#6d4c41', glow: '#ffcc80',
+    build: { width: 1.1, height: 1.0 }, props: ['sunglasses', 'sample-case'],
+    look: 'cabelo curto grisalho, oculos escuros, camisa polo mostarda, mala de amostras de couro na mao',
   },
 };
 

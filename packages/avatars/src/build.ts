@@ -712,6 +712,15 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.box(o, 'glow', s.glow, [0.12, 0.21, 0.01], [c[0]!, c[1]!, c[2]! + 0.02], undefined, 1.3);
       return;
     }
+    case 'sample-case': {
+      // Mala de amostras de couro na mao esquerda: corpo na cor dele, alca escura em cima e dois fechos dourados.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y - 0.26, H.z];
+      k.box(o, 'matte', s.accent, [0.16, 0.36, 0.52], c);
+      k.box(o, 'matte', '#3e2723', [0.05, 0.06, 0.2], [c[0]!, c[1]! + 0.21, c[2]!]);
+      for (const dz of [-0.16, 0.16]) k.box(o, 'metal', '#e6c35a', [0.17, 0.05, 0.05], [c[0]!, c[1]! + 0.12, c[2]! + dz]);
+      return;
+    }
     default: {
       const never: never = id;
       return never;

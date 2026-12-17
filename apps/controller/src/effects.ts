@@ -99,7 +99,10 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.lostChargeRefund > 0) out.push({ id: 'lostChargeRefund', icon: '↺', text: `estorno: bloco perdido soma ${Math.round(m.lostChargeRefund * 100)}% de um pouso à carga` });
   if (m.spawnLockSeconds > 0) out.push({ id: 'spawnLock', icon: '⊘', text: `dupla conferência: peça nova travada ${sec(m.spawnLockSeconds)} s` });
   if (m.shieldEvery) out.push({ id: 'shieldEvery', icon: '⛉', text: `provisão: a cada ${m.shieldEvery.every} pousos, 1 escudo` });
-  if (m.moveCooldownMul !== 1) out.push({ id: 'moveCooldownMul', icon: '⇄', text: `partida dobrada: mover espera ${m.moveCooldownMul > 1 ? '+' : '-'}${pct(m.moveCooldownMul)}%` });
+  if (m.moveCooldownMul !== 1) {
+    const text = m.moveCooldownMul < 1 ? `pé na estrada: mover espera -${pct(m.moveCooldownMul)}%` : `partida dobrada: mover espera +${pct(m.moveCooldownMul)}%`;
+    out.push({ id: 'moveCooldownMul', icon: '⇄', text });
+  }
   if (m.darkDurationMul !== 1) out.push({ id: 'darkDurationMul', icon: '⚖', text: `recurso: magia dark com prazo -${pct(m.darkDurationMul)}%` });
   if (m.magicCooldownMul !== 1) out.push({ id: 'magicCooldownMul', icon: '§', text: `parecer prévio: recarga da magia +${pct(m.magicCooldownMul)}%` });
   if (m.windMul !== 1) out.push({ id: 'windMul', icon: '☁', text: `pesquisa de clima: vento -${pct(m.windMul)}%` });

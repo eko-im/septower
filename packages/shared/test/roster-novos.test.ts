@@ -872,3 +872,69 @@ describe('Raul (comercial)', () => {
     }
   });
 });
+
+describe('Caio (representante)', () => {
+  const mods = resolveModifiers('caio');
+
+  it('Pe na Estrada: mover espera 35% menos', () => {
+    expect(moveWait('caio')).toBe(Math.round(PHYSICS.inputCooldownTicks * mods.moveCooldownMul));
+    expect(moveWait('caio')).toBeLessThan(moveWait(null));
+  });
+
+  it('Mala de Amostras: girar espera 30% mais', () => {
+    const m = make(['caio', null]);
+    for (const i of [0, 1]) m.push(i, { t: 'rotate', axis: 'z', dir: 1 });
+    m.step();
+    expect(m.seats[0]!.cooldown).toBe(Math.round(PHYSICS.inputCooldownTicks * mods.rotateCooldownMul));
+    expect(m.seats[1]!.cooldown).toBe(PHYSICS.inputCooldownTicks);
+    m.free();
+  });
+
+  it('Atalho (light): a peca da vez desce ate 1 m acima do topo da torre, com snap, e segue caindo; sem a magia, segue no alto', () => {
+    const jump = (cast: boolean) => {
+      const m = make(['caio']);
+      const s = m.seats[0]!;
+      nextPiece(m, 0);
+      m.snapshot();
+      const top = Math.max(...s.landed.flatMap((b) => m.cellCenters(b).map((c) => c.y + 0.5)));
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'light' });
+        expect(s.charge).toBe(0);
+      } else m.step();
+      const p = s.active!;
+      const out = {
+        gap: p.body.translation().y + Math.min(...p.cells.map((c) => c[1])) - 0.5 - top,
+        fell: m.fallSpeed(s) * PHYSICS.dt,
+        snap: m.snapshot().seats[0]!.bodies.at(-1)!.snap === true,
+      };
+      m.free();
+      return out;
+    };
+    const a = jump(true), b = jump(false);
+    expect(a.gap).toBeCloseTo(SUPREME.caio.shortcutMeters - a.fell, 4);
+    expect(a.snap).toBe(true);
+    expect(b.gap).toBeGreaterThan(SUPREME.caio.shortcutMeters + 2);
+    expect(b.snap).toBe(false);
+  });
+
+  it('Estrada Esburacada (dark): todo bloco pousado do alvo leva um solavanco para cima', () => {
+    const hop = (cast: boolean) => {
+      const m = make(['caio', null]);
+      const t = m.seats[1]!;
+      nextPiece(m, 1);
+      nextPiece(m, 1);
+      m.run(S); // a torre assenta
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      } else m.step();
+      const out = t.landed.map((b) => b.linvel().y);
+      m.free();
+      return out;
+    };
+    const hit = hop(true), calm = hop(false);
+    expect(hit).toHaveLength(2);
+    hit.forEach((v, i) => expect(v - calm[i]!).toBeCloseTo(SUPREME.caio.bumpSpeed + PHYSICS.gravity * PHYSICS.dt, 1));
+  });
+});

@@ -338,6 +338,12 @@ describe('tracos do elenco ficticio', () => {
     expect(hairMesh('raul')).toBe(true);
   });
 
+  test('Caio: cabelo curto grisalho, oculos escuros e mala de amostras', () => {
+    for (const p of ['sunglasses', 'sample-case']) both('caio', p);
+    expect(AVATARS.caio.hairStyle).toBe('buzz');
+    expect(hairMesh('caio')).toBe(true);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

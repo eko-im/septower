@@ -10,7 +10,7 @@ export type CharacterId =
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
   | 'nilo' | 'lia' | 'rita' | 'ari'
   | 'vera' | 'felix' | 'gilda' | 'pedro'
-  | 'olga' | 'mara' | 'raul';
+  | 'olga' | 'mara' | 'raul' | 'caio';
 
 export interface Modifiers {
   previewCount: number;
@@ -179,6 +179,8 @@ export const SUPREME = {
   mara: { gustSeconds: 3, gustForce: 1.5 },
   /** Raul: a light tira `discountCells` cubos da peca da vez (sem parti-la); a dark cola `bundleCells` cubos na peca ativa do alvo. */
   raul: { discountCells: 1, bundleCells: 1 },
+  /** Caio: a light desce a peca da vez ate `shortcutMeters` acima do topo da torre; a dark da `bumpSpeed` m/s para cima em todo bloco pousado do alvo. */
+  caio: { shortcutMeters: 1, bumpSpeed: 2 },
 } as const;
 
 export interface Ability {
@@ -392,6 +394,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Proposta Irrecusável', text: 'Dá desconto (a peça da vez perde 1 cubo), ou faz venda casada no alvo: a peça dele ganha 1 cubo.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Prospecção Ativa', text: 'Sempre atrás de cliente novo: cada peça nasce 1 m fora do centro, um lado de cada vez.', implemented: { sim: true, ui: true } },
     modifiers: { hitCommission: 1, spawnOffset: 1 },
+  },
+  {
+    id: 'caio', name: 'Caio', role: 'representante', title: 'O Viajante do Mostruário',
+    flavor: 'Conhece todo posto de estrada do estado, e o café de cada um.',
+    passive: { name: 'Pé na Estrada', text: 'Vive na estrada: mover a peça espera 35% menos.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Rota de Visitas', text: 'Pega o atalho (a peça da vez desce até 1 m acima da torre), ou manda o alvo pela estrada esburacada: a torre dele leva um solavanco.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Mala de Amostras', text: 'Carrega o mostruário inteiro: girar a peça espera 30% mais.', implemented: { sim: true, ui: true } },
+    modifiers: { moveCooldownMul: 0.65, rotateCooldownMul: 1.3 },
   },
 ];
 

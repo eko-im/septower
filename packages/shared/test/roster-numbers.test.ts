@@ -183,6 +183,14 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... nasce 1 m fora do centro ..."
     deficiency: [m('raul').spawnOffset],
   },
+  caio: {
+    // "... mover a peça espera 35% menos."
+    passive: [down(m('caio').moveCooldownMul)],
+    // "... desce até 1 m acima da torre ..."
+    supreme: [SUPREME.caio.shortcutMeters],
+    // "... girar a peça espera 30% mais."
+    deficiency: [up(m('caio').rotateCooldownMul)],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

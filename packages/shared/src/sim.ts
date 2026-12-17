@@ -945,6 +945,18 @@ export class Match {
         this.buildColliders(p);
         return;
       }
+      case 'caio': {
+        // Atalho: a peca da vez desce ate `shortcutMeters` acima do topo da torre (so desce; se nao couber, nada).
+        const p = seat.active;
+        if (!p) return;
+        const pos = p.body.translation();
+        const to = { x: pos.x, y: this.topOfLanded(seat) + SUPREME.caio.shortcutMeters + 0.5 - Math.min(...p.cells.map((c) => c[1])), z: pos.z };
+        if (to.y < pos.y && this.canPlace(p.cells, to, p.body)) {
+          p.body.setTranslation(to, true);
+          this.teleported(p.body);
+        }
+        return;
+      }
     }
   }
 
@@ -1124,6 +1136,10 @@ export class Match {
         this.buildColliders(p);
         return;
       }
+      case 'caio':
+        // Estrada Esburacada: todo bloco pousado do alvo leva `bumpSpeed` m/s para cima (solavanco).
+        for (const b of t.landed) b.applyImpulse({ x: 0, y: SUPREME.caio.bumpSpeed * b.mass(), z: 0 }, true);
+        return;
     }
   }
 

@@ -134,6 +134,7 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'survey-board': return `<g data-prop="survey-board"><rect x="72" y="64" width="20" height="28" rx="2" fill="#8d6e4a"/><rect x="74" y="67" width="16" height="23" fill="#ffffff"/><rect x="78" y="62" width="8" height="4" rx="1" fill="#c9ccd2"/>${['#43a047', '#fdd835', s.accent].map((c, i) => `<circle cx="78" cy="${71 + i * 7}" r="2.4" fill="${c}"/><rect x="82" y="${70 + i * 7}" width="6" height="1.2" fill="#9e9e9e"/>`).join('')}</g>`;
     case 'necktie': return `<g data-prop="necktie" fill="${s.accent}"><path d="M47 68 H53 L52 72 H48Z"/><path d="M48 72 H52 L54 90 L50 95 L46 90Z"/><rect x="47.4" y="78" width="5.2" height="1.6" fill="${s.glow}"/></g>`;
     case 'smartphone': return `<g data-prop="smartphone"><rect x="76" y="70" width="12" height="21" rx="2" fill="#15171c"/><rect x="77.5" y="72.5" width="9" height="15" rx="1" fill="${s.glow}"/></g>`;
+    case 'sample-case': return `<g data-prop="sample-case"><rect x="3" y="74" width="28" height="20" rx="3" fill="${s.accent}"/><path d="M12 74 V69 H22 V74" stroke="#3e2723" stroke-width="2" fill="none"/><rect x="3" y="80" width="28" height="2" fill="#3e2723"/><rect x="7" y="78" width="3" height="4" fill="#e6c35a"/><rect x="24" y="78" width="3" height="4" fill="#e6c35a"/></g>`;
     default: {
       const never: never = id;
       return never;
