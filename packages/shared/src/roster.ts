@@ -9,7 +9,7 @@ export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
   | 'nilo' | 'lia' | 'rita' | 'ari'
-  | 'vera';
+  | 'vera' | 'felix';
 
 export interface Modifiers {
   previewCount: number;
@@ -79,6 +79,10 @@ export interface Modifiers {
   autoOrient: boolean;
   /** Vera: a partida comeca com esta peca no hold (slot 0). null = hold vazio. */
   startHold: PieceKind | null;
+  /** Felix: bloco perdido soma esta fracao de um pouso a carga da magia. 0 = nada. */
+  lostChargeRefund: number;
+  /** Felix: comandos travados por estes segundos quando a peca nasce. 0 = nunca. */
+  spawnLockSeconds: number;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -115,6 +119,8 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   spawnLowerMeters: 0,
   autoOrient: false,
   startHold: null,
+  lostChargeRefund: 0,
+  spawnLockSeconds: 0,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -138,6 +144,8 @@ export const SUPREME = {
   ari: { autopilotPieces: 2, injectionSeconds: 3 },
   /** Vera: a dark trava o hard drop da peca ativa do alvo por `signatureSeconds`; a light arquiva as magias dark da propria vaga. */
   vera: { signatureSeconds: 2 },
+  /** Felix: a light faz os blocos ja pousados pesarem `ballastMul` vezes a densidade base (texto: "o dobro"); a dark tira a carga da magia do alvo. */
+  felix: { ballastMul: 2 },
 } as const;
 
 export interface Ability {
@@ -303,6 +311,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Carimbo e Assinatura', text: 'Arquiva as magias dark da própria vaga, ou exige assinatura no alvo: hard drop travado por 2 s.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Aguardando Protocolo', text: 'A próxima peça só sai depois do protocolo: não vê a fila.', implemented: { sim: true, ui: true } },
     modifiers: { startHold: 'O', previewCount: 0 },
+  },
+  {
+    id: 'felix', name: 'Félix', role: 'financeiro', title: 'O Tesoureiro da Torre',
+    flavor: 'Toda peça tem centro de custo. Até a que caiu.',
+    passive: { name: 'Estorno', text: 'Bloco perdido vira estorno: soma 50% de um pouso à carga da magia.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Ajuste Orçamentário', text: 'Põe lastro na torre (os blocos pousados pesam o dobro), ou corta a verba do alvo: ele perde a carga da magia e o que já juntou.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Dupla Conferência', text: 'Confere tudo duas vezes: cada peça nova fica 0,2 s com os comandos travados.', implemented: { sim: true, ui: true } },
+    modifiers: { lostChargeRefund: 0.5, spawnLockSeconds: 0.2 },
   },
 ];
 

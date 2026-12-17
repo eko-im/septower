@@ -3,7 +3,7 @@
 // Icones so do plano basico do Unicode (emoji falta em muito celular e no Chromium headless).
 import type { SelfSnapshot } from '@septower/shared/net';
 import { effectBase, type EffectBase, type EffectId } from '@septower/shared/view';
-import type { Modifiers } from '../../../packages/shared/src/roster.js';
+import type { CharacterId, Modifiers } from '../../../packages/shared/src/roster.js';
 
 export interface EffectView {
   icon: string;
@@ -43,7 +43,7 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
   | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters' | 'autoOrient' | 'noHold'
-  | 'startHold' | 'noPreview';
+  | 'startHold' | 'noPreview' | 'lostChargeRefund' | 'spawnLock';
 
 export interface Trait {
   id: TraitId;
@@ -89,8 +89,13 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.holdSlots === 0) out.push({ id: 'noHold', icon: '∅', text: 'janela de contexto: sem hold' });
   if (m.startHold) out.push({ id: 'startHold', icon: '▣', text: `arquivo organizado: começa com ${m.startHold} no hold` });
   if (m.previewCount === 0) out.push({ id: 'noPreview', icon: '✉', text: 'aguardando protocolo: sem fila' });
+  if (m.lostChargeRefund > 0) out.push({ id: 'lostChargeRefund', icon: '↺', text: `estorno: bloco perdido soma ${Math.round(m.lostChargeRefund * 100)}% de um pouso à carga` });
+  if (m.spawnLockSeconds > 0) out.push({ id: 'spawnLock', icon: '⊘', text: `dupla conferência: peça nova travada ${sec(m.spawnLockSeconds)} s` });
   return out;
 }
+
+/** Prefixo da trava do proprio personagem (o motivo dele), na frente do tempo travado. */
+const LOCK_WHY: Readonly<Partial<Record<CharacterId, string>>> = { tavio: 'HTTP 429: ', jonas: 'alerta de manutenção: ', felix: 'dupla conferência: ' };
 
 export interface LockReason {
   /** Id do efeito, ou 'locked' para lockedTicks. */
@@ -104,7 +109,7 @@ export function lockReasons(seat: SelfSnapshot, tickHz: number): LockReason[] {
   const out: LockReason[] = [];
   if (seat.lockedTicks > 0) {
     const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1).replace('.', ',');
-    const why = seat.character === 'tavio' ? 'HTTP 429: ' : seat.character === 'jonas' ? 'alerta de manutenção: ' : '';
+    const why = seat.character ? LOCK_WHY[seat.character] ?? '' : '';
     out.push({ id: 'locked', icon: '⊘', text: `${why}travado ${s} s` });
   }
   for (const e of seat.effects) {

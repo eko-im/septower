@@ -337,6 +337,7 @@ export class Match {
     const hardLockTicks = lock && seat.piecesSpawned % lock.every === 0 ? Math.round(lock.seconds * PHYSICS.tickHz) : 0;
     seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, hardQueued: false, deferred: [], jelly: seat.jellyNext };
     seat.jellyNext = false;
+    if (seat.mods.spawnLockSeconds > 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(seat.mods.spawnLockSeconds));
     this.buildColliders(seat.active);
     if (seat.mods.autoOrient) this.autoOrient(seat);
     if (seat.autopilotLeft > 0) this.autopilot(seat);
@@ -531,13 +532,18 @@ export class Match {
     if (tie && seat.lands % tie.every === 0) seat.tied.set(p.body, this.ticks(tie.seconds));
     const desk = seat.mods.maintAlert;
     if (desk && seat.lands % desk.every === 0) seat.lockedTicks = Math.max(seat.lockedTicks, this.ticks(desk.seconds));
-    if (seat.magicCooldown === 0 && seat.charge < MAGIC.maxCharges && (seat.chargeProgress += this.mode.chargePerLand * seat.mods.chargeMul) >= MAGIC.piecesPerCharge) {
-      seat.charge++;
-      seat.chargeProgress = 0;
-      this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
-    }
+    this.addCharge(seat, this.mode.chargePerLand * seat.mods.chargeMul);
     seat.active = null;
     this.spawn(seat);
+  }
+
+  /** Soma progresso a carga da magia (pouso; estorno do Felix). Na recarga ou com a carga cheia, nao conta. */
+  private addCharge(seat: SeatState, amount: number): void {
+    if (seat.magicCooldown > 0 || seat.charge >= MAGIC.maxCharges) return;
+    if ((seat.chargeProgress += amount) < MAGIC.piecesPerCharge) return;
+    seat.charge++;
+    seat.chargeProgress = 0;
+    this.events.push({ tick: this.tick, type: 'charge', from: seat.index });
   }
 
   /**
@@ -819,6 +825,17 @@ export class Match {
         }
         return;
       }
+      case 'felix': {
+        // Lastro: os blocos ja pousados passam a pesar `ballastMul` vezes a densidade base (lancar de novo nao dobra outra vez).
+        const d = PHYSICS.baseDensity * SUPREME.felix.ballastMul;
+        for (const b of seat.landed) {
+          for (let i = 0; i < b.numColliders(); i++) {
+            const c = b.collider(i);
+            if (c.density() < d) c.setDensity(d);
+          }
+        }
+        return;
+      }
     }
   }
 
@@ -954,6 +971,11 @@ export class Match {
         }
         return;
       }
+      case 'felix':
+        // Corte de verba: o alvo perde a carga guardada e o que ja juntou para a proxima.
+        t.charge = Math.max(0, t.charge - 1);
+        t.chargeProgress = 0;
+        return;
     }
   }
 
@@ -1005,6 +1027,8 @@ export class Match {
       seat.lives--;
       if (seat.lives <= 0) this.eliminate(seat);
     }
+    // Felix (Estorno): bloco perdido soma parte de um pouso a carga. Vaga eliminada nao ganha carga.
+    if (seat.mods.lostChargeRefund > 0 && !seat.eliminated) this.addCharge(seat, this.mode.chargePerLand * seat.mods.lostChargeRefund);
     seat.penaltyPiecesLeft = seat.mods.lostBlockPenaltyPieces;
   }
 

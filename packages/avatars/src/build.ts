@@ -621,6 +621,17 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       }
       return;
     }
+    case 'calculator': {
+      // Calculadora na mao direita: corpo grafite, visor na cor dele e teclas claras.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.02, H.z + 0.2];
+      k.box(o, 'matte', '#33363d', [0.3, 0.4, 0.05], c);
+      k.box(o, 'glow', s.accent, [0.24, 0.08, 0.02], [c[0]!, c[1]! + 0.12, c[2]! + 0.03]);
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) k.box(o, 'matte', '#e6e8ec', [0.06, 0.05, 0.02], [c[0]! - 0.08 + j * 0.08, c[1]! - 0.01 - i * 0.07, c[2]! + 0.03]);
+      }
+      return;
+    }
     default: {
       const never: never = id;
       return never;

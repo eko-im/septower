@@ -124,6 +124,7 @@ function propSvg(id: PropId, s: AvatarSpec): string {
     case 'chest-panel': return `<g data-prop="chest-panel"><rect x="40" y="82" width="20" height="9" rx="2" fill="#2a2f3a"/>${[0, 1, 2].map((i) => `<circle cx="${44 + i * 6}" cy="86.5" r="1.8" fill="${s.accent}"/>`).join('')}</g>`;
     case 'typing-bubble': return `<g data-prop="typing-bubble"><rect x="72" y="8" width="24" height="15" rx="6" fill="${s.glow}"/><path d="M76 22 L74 28 L82 22Z" fill="${s.glow}"/>${[0, 1, 2].map((i) => `<circle cx="${78 + i * 6}" cy="15.5" r="1.8" fill="#1a1420"/>`).join('')}</g>`;
     case 'folder-stack': return `<g data-prop="folder-stack">${[0, 1, 2].map((i) => `<rect x="${6 + i}" y="${80 - i * 6}" width="24" height="7" rx="1.5" fill="${i === 1 ? '#d9b26a' : '#e8c27a'}" stroke="#a8844a" stroke-width="0.6"/><rect x="${22 + i}" y="${78 - i * 6}" width="6" height="3" rx="1" fill="${s.accent}"/>`).join('')}</g>`;
+    case 'calculator': return `<g data-prop="calculator"><rect x="74" y="66" width="18" height="26" rx="2.5" fill="#33363d"/><rect x="76.5" y="69" width="13" height="5" rx="1" fill="${s.accent}"/>${[0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => `<rect x="${76.5 + j * 4.6}" y="${77 + i * 4.6}" width="3.4" height="3.2" rx="0.8" fill="#e6e8ec"/>`)).join('')}</g>`;
     default: {
       const never: never = id;
       return never;

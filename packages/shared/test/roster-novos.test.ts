@@ -398,3 +398,85 @@ describe('Vera (administrativo)', () => {
     a.free(); b.free();
   });
 });
+
+describe('Félix (financeiro)', () => {
+  const mods = resolveModifiers('felix');
+
+  it('Estorno: bloco perdido soma 50% de um pouso a carga; sem Felix, nada', () => {
+    const refund = (c: CharacterId | null) => {
+      const m = make([c]);
+      const s = m.seats[0]!;
+      nextPiece(m, 0);
+      expect(s.landed).toHaveLength(1);
+      s.charge = 0; // com carga cheia o estorno nao conta
+      s.chargeProgress = 0;
+      const b = s.landed[0]!;
+      b.setTranslation({ x: s.originX + 2 * PHYSICS.seatSpacing, y: b.translation().y, z: 0 }, true);
+      until(m, () => s.lostBlocks >= 1, S);
+      const out = s.chargeProgress / m.mode.chargePerLand;
+      m.free();
+      return out;
+    };
+    expect(mods.lostChargeRefund).toBe(0.5);
+    expect(refund('felix')).toBeCloseTo(mods.lostChargeRefund, 6);
+    expect(refund(null)).toBe(0);
+  });
+
+  it('Lastro (light): os blocos pousados passam a pesar o dobro, sem somar ao lancar de novo', () => {
+    expect(SUPREME.felix.ballastMul).toBe(2); // o texto diz "o dobro"
+    const weigh = (casts: number) => {
+      const m = make(['felix']);
+      const s = m.seats[0]!;
+      nextPiece(m, 0);
+      until(m, () => s.lockedTicks === 0); // a trava de nascer do Felix passa
+      const before = s.landed[0]!.mass();
+      for (let i = 0; i < casts; i++) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'light' });
+        expect(s.charge).toBe(0);
+      }
+      m.step();
+      const out = s.landed[0]!.mass() / before;
+      m.free();
+      return out;
+    };
+    expect(weigh(1)).toBeCloseTo(SUPREME.felix.ballastMul, 6);
+    expect(weigh(2)).toBeCloseTo(SUPREME.felix.ballastMul, 6);
+    expect(weigh(0)).toBeCloseTo(1, 6);
+  });
+
+  it('Corte de Verba (dark): o alvo perde a carga guardada e o que ja juntou', () => {
+    const cut = (cast: boolean) => {
+      const m = make(['felix', null]);
+      const t = m.seats[1]!;
+      until(m, () => m.seats[0]!.lockedTicks === 0); // a trava de nascer do Felix passa
+      t.charge = 1;
+      t.chargeProgress = 3;
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      } else m.step();
+      const out = { charge: t.charge, progress: t.chargeProgress };
+      m.free();
+      return out;
+    };
+    expect(cut(true)).toEqual({ charge: 0, progress: 0 });
+    expect(cut(false)).toEqual({ charge: 1, progress: 3 });
+  });
+
+  it('Dupla Conferencia: toda peca nova nasce com os comandos travados por 0,2 s; sem Felix, nao', () => {
+    const a = make(['felix']), b = make([null]);
+    const lock = Math.round(mods.spawnLockSeconds * S);
+    expect(a.seats[0]!.lockedTicks).toBe(lock);
+    expect(b.seats[0]!.lockedTicks).toBe(0);
+    const x = (m: Match) => m.seats[0]!.active!.body.translation().x;
+    const xa = x(a), xb = x(b);
+    send(a, 0, { t: 'move', dx: 1, dz: 0 });
+    send(b, 0, { t: 'move', dx: 1, dz: 0 });
+    expect(x(a)).toBe(xa);
+    expect(x(b)).toBeCloseTo(xb + PHYSICS.gridStep, 6);
+    nextPiece(a, 0);
+    expect(a.seats[0]!.lockedTicks).toBe(lock);
+    a.free(); b.free();
+  });
+});

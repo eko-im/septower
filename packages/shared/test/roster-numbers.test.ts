@@ -138,6 +138,13 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     supreme: [SUPREME.vera.signatureSeconds],
     deficiency: [],
   },
+  felix: {
+    // "... soma 50% de um pouso à carga da magia."
+    passive: [m('felix').lostChargeRefund * 100],
+    supreme: [],
+    // "... cada peça nova fica 0,2 s com os comandos travados."
+    deficiency: [m('felix').spawnLockSeconds],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

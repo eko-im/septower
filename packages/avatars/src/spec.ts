@@ -32,7 +32,7 @@ export type PropId =
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
   | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble'
-  | 'folder-stack';
+  | 'folder-stack' | 'calculator';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -150,6 +150,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#b9a6d6', bottom: '#3b3550', hair: '#9e9e9e', hairStyle: 'bun', skin: TOY_SKIN, accent: '#fff3c4', glow: '#fffbe6',
     build: { width: 0.98, height: 1.08 }, props: ['thick-glasses', 'folder-stack'],
     look: 'coque grisalho, oculos de armacao grossa, pilha de pastas no braco',
+  },
+  // Financeiro: entradas na testa, colarinho branco e a calculadora na mao (o caixa fecha no centavo).
+  felix: {
+    top: '#f4f6f1', bottom: '#2f3b2a', hair: '#5d4037', hairStyle: 'receding', skin: TOY_SKIN, accent: '#9ccc3d', glow: '#d7f5a0',
+    build: { width: 1.02, height: 0.97 }, props: ['shirt-collar', 'calculator'],
+    look: 'entradas na testa, colarinho branco, calculadora na mao',
   },
 };
 

@@ -127,6 +127,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: arquiva as magias dark da propria vaga', A('spell:light')), seen('dark: hard drop do alvo travado 2 s', A('spell:dark'), ...both('adr-review'))],
     deficiency: [seen('nao ve a fila', C('trait:noPreview'))],
   },
+  felix: {
+    passive: [felt('bloco perdido soma 50% de um pouso a carga', C('trait:lostChargeRefund'))],
+    supreme: [felt('light: blocos pousados pesam o dobro', A('spell:light')), seen('dark: alvo perde a carga da magia', A('spell:dark'))],
+    deficiency: [seen('peca nova com comandos travados 0,2 s', C('locked'), C('trait:spawnLock'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;
