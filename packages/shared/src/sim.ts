@@ -415,6 +415,13 @@ export class Match {
     const shape: BodyShape = { id, kind: p.kind, cells: p.cells };
     this.meta.set(p.body.handle, shape);
     this.shapeEvents.push(shape);
+    // #161: a vaga do alvo pode ja ter marcado a queda deste tick (step) antes da magia de outra vaga mudar a forma.
+    // A forma nova tem de caber no destino; senao a peca fica onde esta neste tick (o world.step a enfiaria no apoio).
+    const at = p.body.translation();
+    const next = p.body.nextTranslation();
+    if ((next.x !== at.x || next.y !== at.y || next.z !== at.z) && !this.canPlace(p.cells, next, p.body)) {
+      p.body.setNextKinematicTranslation(at);
+    }
   }
 
   private removeBody(b: RAPIER.RigidBody): void {

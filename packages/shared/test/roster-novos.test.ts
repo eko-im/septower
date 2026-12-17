@@ -1005,3 +1005,44 @@ describe('Caio (representante)', () => {
     hit.forEach((v, i) => expect(v - calm[i]!).toBeCloseTo(SUPREME.caio.bumpSpeed + PHYSICS.gravity * PHYSICS.dt, 1));
   });
 });
+
+describe('Forma nova com a queda do tick ja marcada', () => {
+  // O step processa as vagas em ordem e so no fim roda o world.step: a vaga do alvo ja marcou a queda do tick
+  // quando a magia de uma vaga seguinte muda a forma. A forma nova tem de caber no destino; as duas ordens de vaga.
+  const after = (caster: 'lia' | 'raul', targetFirst: boolean, kind: 'I' | 'O', x: number, y: number) => {
+    const m = make(targetFirst ? [null, caster] : [caster, null]);
+    const ti = targetFirst ? 0 : 1;
+    const t = m.seats[ti]!;
+    t.forcedNext = kind;
+    send(m, ti, { t: 'hold', slot: 0 });
+    const p = t.active!;
+    const before = p.cells.length;
+    p.body.setTranslation({ x: t.originX + x, y, z: 0 }, true);
+    charged(m, 1 - ti);
+    m.push(ti, { t: 'hard' });
+    m.push(1 - ti, { t: 'magic', side: 'dark', target: ti });
+    m.step();
+    const c = m.cellCenters(p.body);
+    const xs = c.map((v) => v.x);
+    const out = { kind: p.kind, added: c.length - before, width: Math.max(...xs) - Math.min(...xs), bottom: Math.min(...c.map((v) => v.y)) - 0.5 };
+    m.free();
+    return out;
+  };
+
+  it('Requisito Mudou: o I deitado em hard drop (y 1,5) fica em pe sem entrar no pedestal', () => {
+    for (const first of [true, false]) {
+      const r = after('lia', first, 'I', 0, 1.5);
+      expect(r.kind).toBe('I');
+      expect(r.width, `alvo antes: ${first}`).toBeLessThan(0.1); // girou: o I ficou em pe
+      expect(r.bottom, `alvo antes: ${first}`).toBeGreaterThan(-0.01); // sem a revalidacao: -0,25
+    }
+  });
+
+  it('Venda Casada: o cubo colado sobre a beira do pedestal nao entra nele', () => {
+    for (const first of [true, false]) {
+      const r = after('raul', first, 'O', 2.5, 0.5);
+      expect(r.added, `alvo antes: ${first}`).toBe(SUPREME.raul.bundleCells);
+      expect(r.bottom, `alvo antes: ${first}`).toBeGreaterThan(-0.01);
+    }
+  });
+});
