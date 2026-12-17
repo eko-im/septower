@@ -117,6 +117,14 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
   const R = RIG.headR;
   // Careca: sem touca nenhuma (a cabeca mostra a pele).
   if (style === 'bald') return;
+  if (style === 'robot') {
+    // Cabeca de robo (o proprio bot): tampa de metal, parafusos nas orelhas e antena com luz. O rosto de vinil fica a mostra.
+    k.box(o, 'metal', hex, [1.0, 0.16, 0.92], [0, 0.5, -0.04]);
+    for (const sg of [-1, 1]) k.cyl(o, 'metal', hex, 0.16, 0.24, 0.24, [sg * (R + 0.06), 0.02, 0], [0, 0, HALF_PI]);
+    k.cyl(o, 'metal', hex, 0.36, 0.035, 0.035, [0, 0.74, -0.04]);
+    k.ball(o, 'glow', '#ff5c5c', 0.13, [0, 0.94, -0.04], undefined, 1, undefined, 1.4);
+    return;
+  }
   // Touca de cabelo: elipsoide deslocado para cima e para tras (nao cobre olho nem boca).
   const flat = style === 'buzz' || style === 'receding' ? 0.5 : 0.62;
   // Entradas: a touca recua para tras e mostra a testa.
@@ -585,6 +593,21 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       k.box(o, 'matte', s.accent, [0.3, 0.07, 0.03], [c[0]!, c[1]! + 0.165, c[2]!]);
       k.box(o, 'matte', s.accent, [0.06, 0.16, 0.03], [c[0]! - 0.05, c[1]! - 0.06, c[2]! + 0.005], [0, 0, 0.7]);
       k.box(o, 'matte', s.accent, [0.06, 0.26, 0.03], [c[0]! + 0.04, c[1]! - 0.02, c[2]! + 0.005], [0, 0, -0.6]);
+      return;
+    }
+    case 'chest-panel': {
+      // Painel no peito com 3 LEDs na cor dele.
+      const o = { prop: id, part: 'body' as const };
+      k.box(o, 'metal', '#2a2f3a', [0.5, 0.3, 0.03], [0, 0.95, torsoZ + 0.01]);
+      for (let i = 0; i < 3; i++) k.ball(o, 'glow', s.accent, 0.08, [-0.14 + i * 0.14, 0.95, torsoZ + 0.04]);
+      return;
+    }
+    case 'typing-bubble': {
+      // Balao holografico de "digitando" ao lado da cabeca: o bot sempre tem uma resposta a caminho.
+      const o = { prop: id, part: 'head' as const };
+      k.box(o, 'glow', s.glow, [0.56, 0.34, 0.03], [0.88, 0.55, 0.1]);
+      k.box(o, 'glow', s.glow, [0.12, 0.12, 0.03], [0.68, 0.36, 0.1], [0, 0, 0.785]);
+      for (let i = 0; i < 3; i++) k.ball(o, 'matte', '#1a1420', 0.08, [0.75 + i * 0.13, 0.55, 0.13]);
       return;
     }
     default: {

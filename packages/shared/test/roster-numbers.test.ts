@@ -126,6 +126,12 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... a peça nasce 1 m mais perto da torre."
     deficiency: [m('rita').spawnLowerMeters],
   },
+  ari: {
+    passive: [],
+    // "As próximas 2 peças ... por 3 s."
+    supreme: [SUPREME.ari.autopilotPieces, SUPREME.ari.injectionSeconds],
+    deficiency: [],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

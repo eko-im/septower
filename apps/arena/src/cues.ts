@@ -59,6 +59,7 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   nilo: { light: `Prova de Conceito: vem ${SUPREME.nilo.lightPiece}`, dark: `Refatoração: peça subiu ${SUPREME.nilo.liftMeters} m` },
   lia: { light: 'Mudança de Requisito: peça trocada', dark: 'Requisito mudou: peça girou' },
   rita: { light: 'Acesso Remoto: peça no melhor encaixe', dark: 'Chamado transferido: peça foi pro hold' },
+  ari: { light: `Piloto Automático: ${SUPREME.ari.autopilotPieces} peças no encaixe`, dark: `Prompt injection: esquerda e direita trocadas por ${SUPREME.ari.injectionSeconds} s` },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */

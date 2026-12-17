@@ -42,7 +42,7 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
-  | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters';
+  | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters' | 'autoOrient' | 'noHold';
 
 export interface Trait {
   id: TraitId;
@@ -84,6 +84,8 @@ export function traitChips(m: Modifiers): Trait[] {
     out.push({ id: 'rotateCooldownMul', icon: '⟳', text });
   }
   if (m.spawnLowerMeters !== 0) out.push({ id: 'spawnLowerMeters', icon: '⤓', text: `plantão lotado: peça nasce ${sec(m.spawnLowerMeters)} m mais perto` });
+  if (m.autoOrient) out.push({ id: 'autoOrient', icon: '⟲', text: 'autocompletar: a peça nasce girada pro encaixe' });
+  if (m.holdSlots === 0) out.push({ id: 'noHold', icon: '∅', text: 'janela de contexto: sem hold' });
   return out;
 }
 

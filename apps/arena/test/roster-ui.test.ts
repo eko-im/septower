@@ -117,6 +117,11 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: peca vai para o melhor encaixe (teleporte)', A('spell:light'), A('teleport')), seen('dark: peca do alvo vai para o hold dele', A('spell:dark'), C('holds'))],
     deficiency: [felt('peca nasce 1 m mais perto da torre', C('trait:spawnLowerMeters'))],
   },
+  ari: {
+    passive: [seen('peca nasce girada para o encaixe', C('trait:autoOrient'))],
+    supreme: [seen('light: 2 pecas vao ao encaixe e caem (teleporte)', A('spell:light'), A('teleport')), seen('dark: esquerda e direita trocadas no alvo', A('spell:dark'), ...both('context-switch'))],
+    deficiency: [seen('sem hold', C('trait:noHold'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;

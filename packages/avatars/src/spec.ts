@@ -10,7 +10,7 @@ export const KNIT_STRIPES = { mustard: '#e0b040', cream: '#f6efd8' } as const;
 /** Faixa dos tons de pele de vinil (luminancia 0..1): nem branco de papel, nem escuro demais para ler na TV. */
 export const SKIN_RANGE = { min: 0.55, max: 0.85 } as const;
 
-export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads' | 'curly-bob' | 'long-curls';
+export type HairStyle = 'slick' | 'bun' | 'spiky' | 'swoop' | 'buzz' | 'curly' | 'receding' | 'bald' | 'afro' | 'dreads' | 'curly-bob' | 'long-curls' | 'robot';
 
 /** Acessorios. O nome vira o nome da malha (`<id>:prop:<nome>`), o teste confere que cada um existe. */
 export type PropId =
@@ -31,7 +31,7 @@ export type PropId =
   | 'cyber-magnifier' | 'reopened-stamp'
   | 'cap' | 'pendant' | 'cable-reel'
   | 'sunglasses' | 'red-lipstick' | 'gold-necklaces' | 'gold-rings'
-  | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket';
+  | 'solution-diagram' | 'req-scroll' | 'headset' | 'support-ticket' | 'chest-panel' | 'typing-bubble';
 
 export interface AvatarSpec {
   /** Camisa / tronco. */
@@ -137,6 +137,12 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
     top: '#f2e8d5', bottom: '#3a3f58', hair: '#24170f', hairStyle: 'bun', skin: TOY_SKIN, accent: '#3d5afe', glow: '#8c9eff',
     build: { width: 0.92, height: 1.02 }, props: ['headset', 'support-ticket'],
     look: 'coque escuro, camisa creme, headset com microfone, chamado resolvido na mao',
+  },
+  // Novo: o proprio bot (nao o domador de drones do Tavio): cabeca de robo com antena, painel de LEDs e balao de digitando.
+  ari: {
+    top: '#dfe6ee', bottom: '#4a5568', hair: '#a7b4c6', hairStyle: 'robot', skin: TOY_SKIN, accent: '#00e5ff', glow: '#9ff6ff',
+    build: { width: 1.08, height: 0.93 }, props: ['chest-panel', 'typing-bubble'],
+    look: 'cabeca de robo com antena, painel de LEDs no peito, balao de digitando',
   },
 };
 

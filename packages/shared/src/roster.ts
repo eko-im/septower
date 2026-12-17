@@ -6,7 +6,7 @@
 export type CharacterId =
   | 'dorval' | 'brisa' | 'tavio' | 'hugo' | 'ivo'
   | 'zeno' | 'bento' | 'otto' | 'dimas' | 'ciro' | 'jonas' | 'yara'
-  | 'nilo' | 'lia' | 'rita';
+  | 'nilo' | 'lia' | 'rita' | 'ari';
 
 export interface Modifiers {
   previewCount: number;
@@ -72,6 +72,8 @@ export interface Modifiers {
   rotateCooldownMul: number;
   /** Rita: a peca nasce estes metros mais perto da torre. */
   spawnLowerMeters: number;
+  /** Ari: a peca nasce no giro do melhor encaixe (Autocompletar). */
+  autoOrient: boolean;
 }
 
 export const DEFAULT_MODIFIERS: Modifiers = {
@@ -106,6 +108,7 @@ export const DEFAULT_MODIFIERS: Modifiers = {
   softDropMul: 1,
   rotateCooldownMul: 1,
   spawnLowerMeters: 0,
+  autoOrient: false,
 };
 
 /** Numeros dos supremos (docs/0002 secao 4). Lidos por sim.ts. */
@@ -125,6 +128,8 @@ export const SUPREME = {
   nilo: { lightPiece: 'O', liftMeters: 3 },
   /** Lia: a dark gira a peca ativa do alvo 90 graus em z (se couber). A light troca a peca da vez pela 1a da fila. */
   lia: { darkTurns: 1 },
+  /** Ari: a light leva `autopilotPieces` pecas ao melhor encaixe em hard drop; a dark troca esquerda e direita do alvo por `injectionSeconds`. */
+  ari: { autopilotPieces: 2, injectionSeconds: 3 },
 } as const;
 
 export interface Ability {
@@ -274,6 +279,14 @@ export const ROSTER: readonly Character[] = [
     supreme: { name: 'Acesso Remoto', text: 'Assume a própria tela e põe a peça no melhor encaixe, ou transfere a peça do alvo para o hold dele.', implemented: { sim: true, ui: true } },
     deficiency: { name: 'Plantão Lotado', text: 'O chamado não para de chegar: a peça nasce 1 m mais perto da torre.', implemented: { sim: true, ui: true } },
     modifiers: { rotateCooldownMul: 0.6, spawnLowerMeters: 1 },
+  },
+  {
+    id: 'ari', name: 'Ari', role: 'IA', title: 'O Agente Autônomo',
+    flavor: 'Responde em 0,2 s, com toda a confiança. Às vezes até acerta.',
+    passive: { name: 'Autocompletar', text: 'Toda peça já nasce girada para o melhor encaixe.', implemented: { sim: true, ui: true } },
+    supreme: { name: 'Piloto Automático', text: 'As próximas 2 peças vão sozinhas ao melhor encaixe e caem, ou injeta um prompt no alvo: esquerda e direita trocadas por 3 s.', implemented: { sim: true, ui: true } },
+    deficiency: { name: 'Janela de Contexto', text: 'Esquece o que guardou: não tem hold.', implemented: { sim: true, ui: true } },
+    modifiers: { autoOrient: true, holdSlots: 0 },
   },
 ];
 

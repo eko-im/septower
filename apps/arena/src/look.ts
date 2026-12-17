@@ -7,7 +7,7 @@ export const CHARACTER_COLOR: Readonly<Record<CharacterId, string>> = {
   dorval: '#f5b82e', brisa: '#3fb6ff', tavio: '#7cf29a', hugo: '#ff7a45', ivo: '#c58bff',
   zeno: '#ff4f8b', bento: '#9aa7b8', otto: '#4fe0d2', dimas: '#e8e14a', ciro: '#ff3b3b',
   jonas: '#c8873a', yara: '#f7a8d0',
-  nilo: '#7a5cff', lia: '#2bb673', rita: '#3d5afe',
+  nilo: '#7a5cff', lia: '#2bb673', rita: '#3d5afe', ari: '#00e5ff',
 };
 
 export interface ThemeLook {

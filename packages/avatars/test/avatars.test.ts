@@ -287,6 +287,13 @@ describe('tracos do elenco ficticio', () => {
     for (const p of AVATARS.jonas.props) expect(AVATARS.rita.props).not.toContain(p);
   });
 
+  test('Ari: o proprio bot (nao o domador de drones do Tavio): cabeca de robo com antena, painel de LEDs e balao digitando', () => {
+    for (const p of ['chest-panel', 'typing-bubble']) both('ari', p);
+    hairIn('ari', 'robot');
+    expect(buildAvatar(scene, 'ari', mats).meshes.some((m) => m.name === 'ari:head:metal' && m.getTotalVertices() > 0)).toBe(true);
+    for (const p of AVATARS.tavio.props) expect(AVATARS.ari.props).not.toContain(p);
+  });
+
   test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
     expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());

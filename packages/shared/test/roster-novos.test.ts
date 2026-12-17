@@ -1,7 +1,7 @@
 // Elenco novo (a partir do Nilo): cada efeito tem teste que falha sem ele (prova de mutacao no PR).
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Match, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
+  Match, PIECE_CELLS, bestPlacement, initPhysics, PHYSICS, SUPREME, resolveModifiers, rotateCells,
   type CharacterId, type Command, type MatchConfig,
 } from '../src/index.js';
 
@@ -234,5 +234,98 @@ describe('Rita (suporte)', () => {
     };
     expect(mods.spawnLowerMeters).toBeGreaterThan(0);
     expect(born(null) - born('rita')).toBeCloseTo(mods.spawnLowerMeters, 6);
+  });
+});
+
+describe('Ari (IA)', () => {
+  const mods = resolveModifiers('ari');
+  const key = (cells: readonly (readonly number[])[]) => cells.map((c) => c.join(',')).sort().join(';');
+
+  it('Autocompletar: a peca nasce no giro do melhor encaixe, na coluna em que nasce', () => {
+    let turned = 0;
+    for (const seed of [1, 2, 3]) {
+      for (const kind of ['T', 'L', 'J', 'S', 'Z'] as const) {
+        for (const c of ['ari', null] as const) {
+          const m = make([c], { seed });
+          const s = m.seats[0]!;
+          s.queue[0] = kind;
+          // Queda normal ate pousar (sem hard drop: o bloco pousa assentado e a torre nao muda depois).
+          const first = s.active;
+          until(m, () => s.active !== first);
+          const p = s.active!;
+          expect(p.kind).toBe(kind);
+          expect(p.body.translation().x).toBe(s.originX);
+          const born = key(p.cells);
+          p.cells = [...PIECE_CELLS[kind]];
+          const best = key(bestPlacement(m, s)!.cells);
+          if (c === null) expect(born).toBe(key(PIECE_CELLS[kind]));
+          else {
+            expect(born).toBe(best);
+            if (born !== key(PIECE_CELLS[kind])) turned++;
+          }
+          m.free();
+        }
+      }
+    }
+    expect(turned).toBeGreaterThan(0); // o teste morde: ao menos uma peca nasceu girada
+  });
+
+  it('Piloto Automatico (light): a peca da vez e a seguinte vao ao melhor encaixe e caem em hard drop; a terceira nao', () => {
+    const m = make(['ari']);
+    const s = m.seats[0]!;
+    m.run(S / 2);
+    const first = s.active!;
+    const plan = bestPlacement(m, s)!;
+    expect(s.hard).toBe(false);
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'light' });
+    expect(s.charge).toBe(0);
+    expect(s.active).toBe(first);
+    expect(s.hard).toBe(true);
+    expect(first.body.translation().x - s.originX).toBeCloseTo(plan.x, 6);
+    expect(key(first.cells)).toBe(key(plan.cells));
+    expect(m.snapshot().seats[0]!.bodies.at(-1)!.snap).toBe(true);
+    until(m, () => s.active !== first);
+    const second = s.active!;
+    expect(s.hard).toBe(true);
+    until(m, () => s.active !== second);
+    expect(s.hard).toBe(false);
+    m.free();
+  });
+
+  it('Prompt Injection (dark): esquerda e direita do alvo trocadas por 3 s', () => {
+    const dx = (cast: boolean) => {
+      const m = make(['ari', null]);
+      const t = m.seats[1]!;
+      m.run(S / 2);
+      if (cast) {
+        charged(m, 0);
+        send(m, 0, { t: 'magic', side: 'dark', target: 1 });
+      } else m.step();
+      const left = t.fx.get('context-switch') ?? 0;
+      until(m, () => t.cooldown === 0);
+      const x0 = t.active!.body.translation().x;
+      send(m, 1, { t: 'move', dx: 1, dz: 0 });
+      const out = { moved: t.active!.body.translation().x - x0, left };
+      m.free();
+      return out;
+    };
+    const hit = dx(true), calm = dx(false);
+    expect(hit.left).toBe(Math.round(SUPREME.ari.injectionSeconds * S));
+    expect(hit.moved).toBeCloseTo(-PHYSICS.gridStep, 6);
+    expect(calm.left).toBe(0);
+    expect(calm.moved).toBeCloseTo(PHYSICS.gridStep, 6);
+  });
+
+  it('Janela de Contexto: sem hold; o comando hold nao troca a peca', () => {
+    const a = make(['ari']), b = make([null]);
+    expect(mods.holdSlots).toBe(0);
+    expect(a.seats[0]!.holds).toHaveLength(0);
+    const pa = a.seats[0]!.active, pb = b.seats[0]!.active;
+    send(a, 0, { t: 'hold', slot: 0 });
+    send(b, 0, { t: 'hold', slot: 0 });
+    expect(a.seats[0]!.active).toBe(pa);
+    expect(b.seats[0]!.active).not.toBe(pb);
+    a.free(); b.free();
   });
 });

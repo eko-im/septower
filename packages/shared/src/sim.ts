@@ -133,6 +133,8 @@ export interface SeatState {
   organizeTicks: number;
   /** Jonas: amortecimento ligado no tick anterior (para desligar 1 vez no fim). */
   steadyOn: boolean;
+  /** Ari light: pecas que ainda vao sozinhas ao melhor encaixe. */
+  autopilotLeft: number;
 }
 
 export interface BodyView {
@@ -214,7 +216,7 @@ export class Match {
       charge: this.mode.startCharges, chargeProgress: 0, magicCooldown: 0, fx: new Map(),
       forcedNext: null, jellyNext: false, gateLeft: 0, shields: mods.shields, lastDark: null,
       bridge: null, phaseClear: null, history: [], casts: 0, hitsTaken: 0,
-      lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false,
+      lands: 0, tied: new Map(), organizeTicks: 0, steadyOn: false, autopilotLeft: 0,
     };
     for (let i = 0; i < mods.previewCount; i++) seat.queue.push(bag.next());
     return seat;
@@ -333,6 +335,8 @@ export class Match {
     seat.active = { kind, cells, body, colliders: [], rotations: 0, holdUsed: false, penalized, hardLockTicks, hardQueued: false, deferred: [], jelly: seat.jellyNext };
     seat.jellyNext = false;
     this.buildColliders(seat.active);
+    if (seat.mods.autoOrient) this.autoOrient(seat);
+    if (seat.autopilotLeft > 0) this.autopilot(seat);
     if (this.copilotActive(seat)) {
       const plan = bestPlacement(this, seat);
       seat.active.placementHint = plan && { x: plan.x, y: plan.y, z: plan.z, cells: plan.cells };
@@ -791,20 +795,45 @@ export class Match {
         if (seat.active) seat.active.holdUsed = p.holdUsed;
         return;
       }
-      case 'rita': {
-        // Acesso Remoto: a peca da vez vai, na altura em que esta, para o melhor encaixe (giro e coluna do bot).
-        const p = seat.active;
-        const plan = p && bestPlacement(this, seat);
-        if (!p || !plan) return;
-        const pos = { x: seat.originX + plan.x, y: p.body.translation().y, z: plan.z };
-        if (!this.inLane(seat, plan.cells, pos) || !this.canPlace(plan.cells, pos, p.body)) return;
-        p.cells = [...plan.cells];
-        this.buildColliders(p);
-        p.body.setTranslation(pos, true);
-        this.teleported(p.body);
+      // Acesso Remoto: a peca da vez vai, na altura em que esta, para o melhor encaixe (giro e coluna do bot).
+      case 'rita': this.placeBest(seat); return;
+      case 'ari':
+        // Piloto Automatico: a peca da vez e as seguintes (autopilotPieces no total) vao sozinhas ao encaixe e caem.
+        seat.autopilotLeft = SUPREME.ari.autopilotPieces;
+        if (seat.active) this.autopilot(seat);
         return;
-      }
     }
+  }
+
+  /** Rita e Ari: a peca ativa vai ao melhor encaixe (giro e coluna do bot), na altura em que esta. false = nao coube. */
+  private placeBest(seat: SeatState): boolean {
+    const p = seat.active;
+    const plan = p && bestPlacement(this, seat);
+    if (!p || !plan) return false;
+    const pos = { x: seat.originX + plan.x, y: p.body.translation().y, z: plan.z };
+    if (!this.inLane(seat, plan.cells, pos) || !this.canPlace(plan.cells, pos, p.body)) return false;
+    p.cells = [...plan.cells];
+    this.buildColliders(p);
+    p.body.setTranslation(pos, true);
+    this.teleported(p.body);
+    return true;
+  }
+
+  /** Ari (Piloto Automatico): gasta 1 peca do piloto; se couber no encaixe, ela cai em hard drop. */
+  private autopilot(seat: SeatState): void {
+    seat.autopilotLeft--;
+    if (this.placeBest(seat)) seat.hard = true;
+  }
+
+  /** Ari (Autocompletar): a peca nasce no giro do melhor encaixe, na coluna em que nasceu. */
+  private autoOrient(seat: SeatState): void {
+    const p = seat.active;
+    const plan = p && bestPlacement(this, seat);
+    if (!p || !plan) return;
+    const pos = p.body.translation();
+    if (!this.inLane(seat, plan.cells, pos) || !this.canPlace(plan.cells, pos, p.body)) return;
+    p.cells = [...plan.cells];
+    this.buildColliders(p);
   }
 
   /** Brisa light: junta fixa entre cada par seguido de corpos. */
@@ -896,6 +925,7 @@ export class Match {
         this.hold(t, 0);
         return;
       }
+      case 'ari': t.fx.set('context-switch', this.ticks(SUPREME.ari.injectionSeconds)); return;
     }
   }
 
