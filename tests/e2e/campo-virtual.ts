@@ -413,7 +413,7 @@ try {
       throw e;
     }
   }
-  type Probe = { tries: number; seen: boolean; otherSeatMoved: boolean };
+  type Probe = { tries: number; seen: boolean; otherSeatMoved: boolean; piece?: number };
   /** Prova de cada celular: um toque de girar e um de mover que a TV mostrou na mesma peca ativa da vaga dele. */
   const proof = new Map(phones.map((p): [Phone, Record<'rotate' | 'move', Probe>] => [p, {
     rotate: { tries: 0, seen: false, otherSeatMoved: false }, move: { tries: 0, seen: false, otherSeatMoved: false },
@@ -425,35 +425,44 @@ try {
     return b && cells ? { id: b.id, x: b.pos.x, shape: shapeKey(cells) } : undefined;
   }
   /**
-   * Um celular de cada vez toca girar e mover (para o centro da faixa) enquanto o outro espera: a mudanca na vaga
-   * de quem tocou so pode vir do toque dele. Vale o mesmo corpo ativo com outra forma, ou andado meio passo para o
-   * lado tocado, em EFFECT_MS; corpo novo, fim da partida ou nada nao provam, e o celular toca de novo. A outra
-   * vaga nao pode mudar no mesmo toque.
+   * Um celular de cada vez toca girar e depois mover (para o centro da faixa) enquanto o outro espera: a mudanca na
+   * vaga de quem tocou so pode vir do toque dele. Vale o mesmo corpo ativo com outra forma, ou andado meio passo para
+   * o lado tocado, em EFFECT_MS; corpo novo, fim da partida ou nada nao provam, e o celular toca de novo. O par vale
+   * na MESMA peca: se a peca girada pousa antes de o mover aparecer, o par recomeca na peca seguinte. A outra vaga
+   * nao pode mudar no mesmo toque.
    */
   async function probes(): Promise<void> {
     for (const p of phones) {
       const me = matchOf.get(p.character)!;
       const other = matchOf.get(phones.find((q) => q !== p)!.character)!;
-      for (const kind of ['rotate', 'move'] as const) {
-        const rec = proof.get(p)![kind];
-        while (!rec.seen && rec.tries < PROBE_TRIES && !over()) {
-          const before = pieceOf(me);
-          if (!before) {
-            await until(arena, `peca ativa de ${p.label}`, () => over() || pieceOf(me));
-            continue;
-          }
-          const theirs = pieceOf(other);
-          const dir = before.x > 0 ? -1 : 1;
-          rec.tries++;
-          if (!(await press(p, kind === 'rotate' ? '#pad-act button[data-action="rotZn"]' : `#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`))) return;
-          rec.seen = await until(arena, `efeito do toque de ${p.label}`, () => {
-            const now = pieceOf(me);
-            if (over() || !now || now.id !== before.id) return 'nao';
-            return (kind === 'move' ? (now.x - before.x) * dir >= GRID_STEP / 2 : now.shape !== before.shape) && 'sim';
-          }, EFFECT_MS).then((r) => r === 'sim', () => false);
-          const after = pieceOf(other);
-          if (theirs && after?.id === theirs.id && (Math.abs(after.x - theirs.x) >= GRID_STEP / 2 || after.shape !== theirs.shape)) rec.otherSeatMoved = true;
+      const pair = proof.get(p)!;
+      while (!(pair.rotate.seen && pair.move.seen) && !over()) {
+        const kind = pair.rotate.seen ? 'move' : 'rotate';
+        const rec = pair[kind];
+        if (rec.tries >= PROBE_TRIES) break;
+        const before = pieceOf(me);
+        if (!before) {
+          await until(arena, `peca ativa de ${p.label}`, () => over() || pieceOf(me));
+          continue;
         }
+        if (kind === 'move' && before.id !== pair.rotate.piece) {
+          // A peca girada ja pousou: o giro dela nao prova o mover da proxima.
+          pair.rotate.seen = false;
+          pair.rotate.piece = undefined;
+          continue;
+        }
+        const theirs = pieceOf(other);
+        const dir = before.x > 0 ? -1 : 1;
+        rec.tries++;
+        if (!(await press(p, kind === 'rotate' ? '#pad-act button[data-action="rotZn"]' : `#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`))) return;
+        rec.seen = await until(arena, `efeito do toque de ${p.label}`, () => {
+          const now = pieceOf(me);
+          if (over() || !now || now.id !== before.id) return 'nao';
+          return (kind === 'move' ? (now.x - before.x) * dir >= GRID_STEP / 2 : now.shape !== before.shape) && 'sim';
+        }, EFFECT_MS).then((r) => r === 'sim', () => false);
+        if (rec.seen) rec.piece = before.id;
+        const after = pieceOf(other);
+        if (theirs && after?.id === theirs.id && (Math.abs(after.x - theirs.x) >= GRID_STEP / 2 || after.shape !== theirs.shape)) rec.otherSeatMoved = true;
       }
     }
   }
@@ -511,6 +520,9 @@ try {
       check(r.seen && !r.otherSeatMoved,
         `${p.label}: um toque de ${what} a mesma peca ativa da vaga ${me} na TV, sem mexer na outra vaga (${r.tries} toque(s)${r.otherSeatMoved ? '; a outra vaga mudou junto' : ''})`);
     }
+    const pair = proof.get(p)!;
+    check(pair.rotate.piece !== undefined && pair.rotate.piece === pair.move.piece,
+      `${p.label}: girar e mover provados na mesma peca (corpo ${pair.rotate.piece ?? '-'} e ${pair.move.piece ?? '-'})`);
   }
 
   // 6) Mesmo vencedor nas tres telas.
@@ -582,7 +594,7 @@ try {
 
 // Producao depois do teste, nos dois modos: /healthz/matches responde 200 com `live` numerico. Rede fora, corpo que nao
 // e JSON (pagina de erro do proxy durante um deploy), null ou sem `live` reprovam, sem derrubar o veredito.
-const after: { status: number; body: unknown } = await fetch(`${PROD}/healthz/matches`, { signal: AbortSignal.timeout(45_000) })
+const after: { status: number; body: unknown } = await fetch(`${PROD}/healthz/matches`, { redirect: 'manual', signal: AbortSignal.timeout(45_000) })
   .then(async (r) => ({ status: r.status, body: await r.json().catch((e: Error) => ({ invalidJson: String(e) })) }),
     (e: Error) => ({ status: 0, body: { error: String(e) } }));
 report.productionAfter = after;
