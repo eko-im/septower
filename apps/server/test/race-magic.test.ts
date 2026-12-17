@@ -6,7 +6,7 @@ import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId, type Diffic
 import { botTurn, type Bot } from '../src/room.js';
 
 const ids = ROSTER.map((r) => r.id) as CharacterId[];
-const SEEDS = 12; // rodizio: os 12 personagens aparecem por igual
+const SEEDS = 24; // rodizio: com 7 vagas, 24 seeds e o minimo em que os 24 personagens aparecem por igual (7 vezes cada)
 
 async function races(difficulty: DifficultyId, episode: EpisodeId) {
   await initPhysics();
@@ -39,12 +39,12 @@ describe('RACE: magia conta na corrida', () => {
     const r = await races(difficulty, episode);
     expect(r.perPlayer).toBeGreaterThanOrEqual(2);
     expect(r.zero).toBe(0);
-  }, 180_000);
+  }, 360_000);
 
   it('STAFF ep. 1 (3D), 7 bots: 2..3 magias por jogador e perda <= 25%', async () => {
     const r = await races('STAFF', 1);
     expect(r.perPlayer).toBeGreaterThanOrEqual(2);
     expect(r.perPlayer).toBeLessThanOrEqual(3);
     expect(r.loss).toBeLessThanOrEqual(0.25);
-  }, 400_000);
+  }, 800_000);
 });

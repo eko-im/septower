@@ -430,7 +430,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     arena.send({ t: 'config', config: { mode: o.mode, difficulty: o.difficulty, episode: o.episode, theme: 'arcane', bots: 0, ...(o.series ? { series: true } : {}) } });
 
     const rng = new Rng(o.seed);
-    // Personagens: 7 de 12, girados pela seed, para a taxa de vitoria por personagem cobrir o elenco.
+    // Personagens: 7 dos 24, girados pela seed, para a taxa de vitoria por personagem cobrir o elenco.
     const off = o.seed % ROSTER.length;
     const chars = Array.from({ length: o.seats }, (_, i) => ROSTER[(off + i * 5) % ROSTER.length]!.id);
     const skills = skillMix(o.seats);

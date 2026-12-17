@@ -1,5 +1,5 @@
 // R4 tuning #1 (issue #33): vento do PLENO x0,67. Trava a perda de blocos do ep. 1 nas seeds da auditoria
-// (reports/septower-gameplay-baseline, harness com seeds 5000..5023, 7 bots do servidor, rodizio dos 12).
+// (reports/septower-gameplay-baseline, harness com seeds 5000..5023, 7 bots do servidor, rodizio do elenco inteiro).
 import { describe, expect, it } from 'vitest';
 import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId } from '@septower/shared';
 import { botTurn, type Bot } from '../src/room.js';
