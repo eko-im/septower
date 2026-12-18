@@ -40,6 +40,10 @@ A rede da partida é WebSocket de verdade entre os três navegadores e o servido
 
 Na primeira tentativa (`dcc9082`), **os dois aparelhos entraram e chegaram à tela de jogo**. A arena do Playwright leu o QR nos pixels, validou o convite e iniciou uma RACE INTERN sem bots. O iPhone 16 (iOS 18.6.2, Safari 18.6) escolheu Tavio e o Pixel 9 (Android 16, Chrome 159) escolheu Hugo. O ensaio foi reprovado: a TV não confirmou o giro e o movimento do iPhone na mesma peça e o roteiro deixou de encontrar o botão `rotZn` antes de provar os comandos do Android. Não houve comparação de vencedor. A AWS encerrou as duas reservas: 10,36 + 2,88 = **13,24 minutos-aparelho** (5,37 `metered`).
 
+Na segunda tentativa (`5e87793`), ambos entraram de novo. Às **18:46:22 UTC**, depois das capturas das duas telas de jogo às 18:46:18, o Fly registrou `Out of memory: Killed process 593 (node)`; o evento da máquina confirmou `oom_killed=true` e saída 137. O servidor reiniciou e perdeu a sala em memória. A TV não confirmou os comandos nem recebeu o resultado. A causa do primeiro insucesso não foi medida. A segunda tentativa consumiu 11,00 + 3,22 = **14,22 minutos-aparelho** (6,52 `metered`).
+
+**Veredito: REPROVADO.** As quatro reservas do Fly chegaram a `COMPLETED`. Soma de `deviceMinutes` da API: **27,46 no total, 11,89 em `metered`**, sem incluir o Quick Tunnel. A aplicação temporária e as chaves foram removidas. Não confundir a VM mínima do ensaio com a memória de 1 GB declarada em `fly.toml`.
+
 O servidor temporário usou uma única máquina `shared-cpu-1x` de 256 MB em `gru`, sem credenciais de produção. Com a aplicação de teste já implantada, use `CAMPO_BASE=https://septower-campo.fly.dev` e `CAMPO_ACCESS_KEY_FILE` apontando para a chave efêmera (0600). O roteiro aceita apenas essa origem no modo remoto. Não reutilize a chave de produção. Destrua a aplicação e remova a chave ao encerrar o ensaio.
 
 ### Quick Tunnel — 18/12/2026
@@ -53,9 +57,13 @@ O servidor temporário usou uma única máquina `shared-cpu-1x` de 256 MB em `gr
 
 Das três tentativas, só a segunda reservou aparelhos. A primeira parou no `/healthz` do túnel. Na terceira (`c31e57f`), após o registro do túnel, nenhuma das 35 consultas a cada resolvedor público (Cloudflare e Google) devolveu endereço em 172 s; o `curl` terminou com código 6. As duas sessões foram encerradas. Depois de `COMPLETED`, [GetRemoteAccessSession](https://docs.aws.amazon.com/devicefarm/latest/APIReference/API_RemoteAccessSession.html) registrou **14,03 minutos-aparelho no total, 5,82 em `metered`**. O total inclui preparação e encerramento; o `PASSED` da AWS não é o veredito do jogo.
 
-**Limite da prova do #42.** O QR foi decodificado e os navegadores reais responderam ao Appium. Não houve entrada, escolha, comandos nem vencedor nos aparelhos. Participantes: zero. O teste de sala não substitui o duelo de 12 m com duas pessoas: faltam câmera apontada para a TV, rede da sala, toques de dedo, vencedor nas telas, nova rodada e respostas voluntárias sobre os controles e a vontade de repetir.
+### O que falta para o #42
 
-**Como rodar.** Com Chromium do Playwright instalado como abaixo, `dig`, `curl`, `cloudflared` e AWS CLI com `endpoints.remoteDriverEndpoint` (2.40.2 usada aqui), defina `AWS_PROFILE` e rode `PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js npm run campo:devicefarm`. Se necessário, informe os caminhos dos executáveis em `AWS_CLI` e `CLOUDFLARED`. O comando não lê a chave de produção. A TV e a chave temporária ficam no loopback; o servidor anuncia no QR o endereço HTTPS temporário.
+O Fly confirmou a entrada pelo link lido dos pixels e a escolha de personagens em aparelhos físicos. A ação de cada controle na peça correta e o mesmo vencedor nas três telas não foram comprovados. Participantes: zero. O teste de sala não substitui o duelo de 12 m com duas pessoas: faltam câmera apontada para a TV, rede da sala, toques de dedo, vencedor nas telas, nova rodada e respostas voluntárias sobre os controles e a vontade de repetir.
+
+### Rodar com aparelhos físicos
+
+Com Chromium do Playwright instalado como abaixo, `dig`, `curl` e AWS CLI com `endpoints.remoteDriverEndpoint` (2.40.2 usada aqui), defina `AWS_PROFILE` e rode `PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js npm run campo:devicefarm`. Para o Fly, defina também as duas variáveis do modo remoto indicadas acima. Sem elas, o comando exige `cloudflared` e gera a chave local: a TV fica no loopback e o servidor anuncia no QR o endereço HTTPS temporário. Se necessário, informe os caminhos dos executáveis em `AWS_CLI` e `CLOUDFLARED`.
 
 Cada execução exige o QR aprovado, DNS nos dois resolvedores e três respostas `200 ok` consecutivas de `/healthz` em até 3 min antes de usar o projeto `septower-campo` em `us-west-2`. Cria o projeto se faltar e pede no máximo duas reservas medidas, sem repetição automática. O roteiro interrompe o uso aos 12 min para deixar margem de encerramento. Confere na TV giro e movimento da mesma peça, velocidade de SOLTAR e o vencedor nas três telas. Se só um celular entrar, testa o que entrou sem aprovar a dupla. O JSON e os PNG ficam numa pasta privada por execução em `~/.local/state/omp/septower-1218/campo-device-farm/`. Não publique as imagens: podem mostrar o convite. Este comando não roda no CI.
 
