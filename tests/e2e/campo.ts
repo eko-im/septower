@@ -45,7 +45,7 @@ export async function startLocal(expose?: (port: number) => Promise<string>) {
       server.once('exit', (code) => stop(new Error(`servidor local saiu (${code})`)));
       server.stdout.on('data', (data: Buffer) => { if (/arena http:\/\/\S+\/arena\//.test(data.toString())) stop(); });
     });
-    return { base, key, server };
+    return { base, key, server, loopback: `http://127.0.0.1:${port}` };
   } catch (e) {
     server.kill('SIGTERM');
     throw e;
@@ -53,7 +53,7 @@ export async function startLocal(expose?: (port: number) => Promise<string>) {
 }
 
 /** O link vem dos pixels da TV inteira, nunca do DOM. Até passar pelo portão, os PNG ficam em memória. */
-export async function readArenaQr(arena: Screen, base: string, key: string) {
+export async function readArenaQr(arena: Screen, base: string, key: string, publicBase = base) {
   const page = arena.page;
   await page.goto(`${base}/arena/?k=${encodeURIComponent(key)}&engine=webgl&quality=low`);
   const keyCleared = !new URL(page.url()).searchParams.has('k');
@@ -75,7 +75,7 @@ export async function readArenaQr(arena: Screen, base: string, key: string) {
   const tvQr = readQr(decodePng(tvPng));
   if (!tvQr) throw new Error('QR ilegível no screenshot da arena: o link não foi aberto');
   const decoded = tvQr.data;
-  const link = checkJoinUrl(decoded, new URL(base).origin, code);
+  const link = checkJoinUrl(decoded, new URL(publicBase).origin, code);
   const same = {
     crop: readQr(decodePng(cropPng))?.data === decoded,
     server: roomOf(arena)?.joinUrl === decoded,

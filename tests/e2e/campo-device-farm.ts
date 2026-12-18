@@ -4,7 +4,6 @@ import { on, once } from 'node:events';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { APPIUM_DOC, Phone, prepareFarm } from './campo-appium.js';
 import { SOFTWARE_GL, readArenaQr, startLocal } from './campo.js';
@@ -46,9 +45,9 @@ async function expose(port: number) {
   for await (const [chunk] of on(child.stderr, 'data', { close: ['end', 'close'], signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]) })) {
     log += chunk.toString();
     const base = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com\b/)?.[0];
-    if (base) return base;
+    if (base && log.includes('Registered tunnel connection')) return base;
   }
-  throw new Error(`cloudflared terminou sem URL: ${log.trim().split('\n').at(-1)}`);
+  throw new Error(`cloudflared terminou sem registrar o túnel: ${log.trim().split('\n').at(-1)}`);
 }
 async function stopChild(child?: ChildProcess) {
   if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
@@ -56,19 +55,6 @@ async function stopChild(child?: ChildProcess) {
   child.kill('SIGTERM');
   const force = setTimeout(() => child.kill('SIGKILL'), 5000);
   try { await exit; } finally { clearTimeout(force); }
-}
-async function waitForTunnel(base: string) {
-  const deadline = Date.now() + 45_000;
-  let last: unknown;
-  do {
-    try {
-      const response = await fetch(`${base}/healthz`, { redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
-      if (response.ok && (await response.text()).trim() === 'ok') return;
-      last = `HTTP ${response.status}`;
-    } catch (e) { last = e; }
-    await sleep(1000, undefined, { signal });
-  } while (Date.now() < deadline);
-  throw new Error(`túnel sem /healthz em 45 s: ${last}`);
 }
 
 async function joinRoom(p: Phone, url: string, code: string) {
@@ -190,12 +176,12 @@ try {
   const local = await startLocal(expose);
   server = local.server;
   secrets.push(local.key);
-  await waitForTunnel(local.base);
   const tv = await (pw.chromium ?? pw.default.chromium).launch({ args: SOFTWARE_GL });
   browser = tv;
   const page = await tv.newPage({ viewport: { width: 1280, height: 720 } });
   const arena = watch('arena', page);
-  const qr = await readArenaQr(arena, local.base, local.key);
+  // A chave e a TV ficam no loopback. Só os aparelhos precisam resolver o DNS do túnel.
+  const qr = await readArenaQr(arena, local.loopback, local.key, local.base);
   if (qr.link.invite) secrets.push(qr.link.invite);
   report.qr = { cleared: qr.cleared, same: qr.same, keyCleared: qr.keyCleared, access: qr.link.access, version: qr.tvQr.version };
   if (!qr.cleared) throw new Error(`QR reprovado, nenhuma reserva: ${qr.link.problems.join('; ')}`);
