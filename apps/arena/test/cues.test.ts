@@ -1,11 +1,12 @@
 // CueTracker: a peca forcada por supremo (sim.ts forcedNext) vence a acoplada do Otto e nao leva o selo.
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { initPhysics, Match } from '@septower/shared';
+import { initPhysics, Match, PHYSICS, SNAPSHOT_EVERY_TICKS, type Command } from '@septower/shared';
 import type { BodySnapshot, CharacterId, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
 import { CueTracker } from '../src/cues.js';
 import type { DifficultyId, ModeId } from '../src/shared.js';
 import { FIXTURE } from '../src/demo.js';
+import { react, type JuiceSink } from '../src/juice.js';
 
 const { bodies: _b, ...seat0 } = FIXTURE.seats[0]!;
 const body = (id: number, kind: PieceKind = 'O'): BodySnapshot => ({ id, kind, pos: { x: 0, y: id, z: 0 }, rot: { x: 0, y: 0, z: 0, w: 1 } });
@@ -111,9 +112,7 @@ describe('CueTracker: texto segue as regras da sala', () => {
     const fall = (rules: [ModeId, DifficultyId]) => {
       const t = new CueTracker();
       t.setRules(...rules);
-      const p = (tick: number, y: number): BodySnapshot => ({ ...body(1), pos: { x: 0, y, z: 0 } });
-      t.push(room(1, 3, 'yara', 'brisa', [], [p(1, 10)]), 0);
-      t.push(room(13, 3, 'yara', 'brisa', [], [p(13, 7)]), 0); // 3 m em 0,1 s = 30 m/s
+      t.push(room(1, 3, 'yara', 'brisa', [{ tick: 1, type: 'land', from: 0, hard: true }]), 0); // pouso em hard drop
       return t.texts(0, 0).filter((x) => x.startsWith('Acabamento'));
     };
     expect(fall(['RACE', 'FRIDAY_18H'])).toEqual(['Acabamento impecável: hard drop -15%']);
@@ -185,6 +184,41 @@ describe('CueTracker com o evento do sim: magia que nao mudou nada', () => {
   it('Corte de verba no alvo sem carga: sem efeito; com carga, zerada', () => {
     expect(cue('felix', null, 'dark', (m) => { m.seats[1]!.charge = 0; m.seats[1]!.chargeProgress = 0; })).toEqual(['Corte de verba: sem efeito']);
     expect(cue('felix', null, 'dark')).toEqual(['Corte de verba: carga da magia zerada']); // SURVIVAL: o alvo comeca com 1 carga
+  });
+});
+
+describe('Hard drop: o sim diz no pouso (evento land), nao a velocidade de queda', () => {
+  beforeAll(() => initPhysics());
+  // RACE Sexta 18h: o soft drop da Yara sob os Juros de Mora do Pedro cai 2 x 1,56 x 1,5 x 3 = 14 m/s, acima dos 12 m/s
+  // que a arena tomava por hard drop (tremor de camera e texto da Yara num soft drop).
+  const drop = (cmd: Command) => {
+    const m = new Match({ seed: 42, seats: [{ character: 'yara' }, { character: 'pedro' }], mode: 'RACE', difficulty: 'FRIDAY_18H', episode: 2, theme: 'datacenter' });
+    const tracker = new CueTracker();
+    tracker.setRules('RACE', 'FRIDAY_18H');
+    const bursts: boolean[] = [];
+    const sink: JuiceSink = { sound: () => {}, burst: (seat, hard) => { if (seat === 0) bursts.push(hard); }, beam: () => {}, flash: () => {} };
+    const feed = () => {
+      const s = m.snapshot();
+      tracker.push(s, 0);
+      for (const e of s.events) react(e, sink);
+    };
+    m.seats[1]!.charge = 1;
+    m.push(1, { t: 'magic', side: 'dark', target: 0 }); // Juros de Mora: a peca da Yara cai 1,5x mais rapido
+    m.push(0, cmd);
+    const p = m.seats[0]!.active;
+    for (let i = 0; i < 10 * PHYSICS.tickHz && m.seats[0]!.active === p; i++) {
+      m.step();
+      if (m.tick % SNAPSHOT_EVERY_TICKS === 0) feed();
+    }
+    feed();
+    const out = { texts: tracker.texts(0, 0).filter((x) => x.startsWith('Acabamento')), bursts };
+    m.free();
+    return out;
+  };
+
+  it('soft drop a 14 m/s pousa sem tremor nem texto da Yara; o hard drop, com os dois', () => {
+    expect(drop({ t: 'soft', on: true })).toEqual({ texts: [], bursts: [false] });
+    expect(drop({ t: 'hard' })).toEqual({ texts: ['Acabamento impecável: hard drop -15%'], bursts: [true] });
   });
 });
 

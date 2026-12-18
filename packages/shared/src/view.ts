@@ -46,6 +46,8 @@ export interface GameEvent {
   character?: CharacterId;
   /** Magia (cast light ou hit) que nao mudou nada: sem peca, sem hold, torre vazia ou nao coube. A arena mostra "sem efeito". */
   noEffect?: true;
+  /** land: a peca pousou em hard drop (sim.ts seat.hard no pouso). A arena le daqui: o soft rapido passa de 12 m/s. */
+  hard?: true;
 }
 
 /** Corpo por tick: so id + pose. A forma vai uma vez em BodyShape. */

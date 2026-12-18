@@ -257,13 +257,14 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       return fresh(who, every) && (every === 1 || !fresh(who, every - 1)) && !fresh('brisa', every);
     }
     case 'slow-hard': {
-      // Peca ativa caindo 30 m/s (hard drop) entre 2 snapshots: texto; 3 m/s (queda normal): nada.
-      const fall = (c: CharacterId, dy: number) => {
-        const at = (y: number): BodySnapshot => ({ ...body(7), pos: { x: 0, y, z: 0 } });
-        const t = run(snapOf(4, [seatOf(0, c, [body(1), at(20)]), RIVAL()]), snapOf(8, [seatOf(0, c, [body(1), at(20 - dy)]), RIVAL()]));
+      // Pouso em hard drop (evento land do sim com `hard`): texto; pouso sem hard drop: nada.
+      const land = (c: CharacterId, hard: boolean) => {
+        const e: GameEvent = { tick: 4, type: 'land', from: 0 };
+        if (hard) e.hard = true;
+        const t = run(snapOf(4, [seatOf(0, c, [body(1)]), RIVAL()], [e]));
         return has(t.texts(0, 33), 'Acabamento impecável');
       };
-      return fall(who, 1) && !fall(who, 0.1) && !fall('brisa', 1);
+      return land(who, true) && !land(who, false) && !land('brisa', true);
     }
     default: {
       const never: never = cue;

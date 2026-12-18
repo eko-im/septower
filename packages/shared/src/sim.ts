@@ -592,7 +592,9 @@ export class Match {
     const wind = this.windForce(seat, p.cells.length);
     if (wind !== 0) p.body.addForce({ x: wind, y: 0, z: 0 }, true);
     seat.landed.push(p.body);
-    this.events.push({ tick: this.tick, type: 'land', from: seat.index });
+    const landed: GameEvent = { tick: this.tick, type: 'land', from: seat.index };
+    if (seat.hard) landed.hard = true; // tremor do hard drop e texto da Yara na arena: a velocidade nao separa o soft rapido
+    this.events.push(landed);
     seat.lands++;
     const tie = seat.mods.cableTie;
     if (tie && seat.lands % tie.every === 0) seat.tied.set(p.body, this.ticks(tie.seconds));

@@ -269,9 +269,9 @@ describe('eventos -> resposta (espiao no lugar do renderer)', () => {
 
   it('cada evento da fixture gera seu efeito', () => {
     const { calls, sink } = spy();
-    for (const e of FIXTURE.events) react(e, sink, (seat) => seat === 0);
+    for (const e of FIXTURE.events) react(e, sink);
     expect(calls).toEqual([
-      'sound:land', 'burst:0:true',
+      'sound:land', 'burst:0:false',
       'sound:charge',
       'sound:cast', 'beam:1->3:ivo',
       'sound:hit', 'flash:3:hit:ivo',
@@ -283,7 +283,7 @@ describe('eventos -> resposta (espiao no lugar do renderer)', () => {
 
   it('hit sem alvo nao desenha nada; vitoria so na troca de winner', () => {
     const { calls, sink } = spy();
-    react({ tick: 1, type: 'hit', from: 0 } as GameEvent, sink, () => false);
+    react({ tick: 1, type: 'hit', from: 0 } as GameEvent, sink);
     expect(calls).toEqual([]);
     expect(wonNow(FIXTURE, { ...FIXTURE, winner: 2 })).toBe(2);
     expect(wonNow({ ...FIXTURE, winner: 2 }, { ...FIXTURE, winner: 2 })).toBeNull();

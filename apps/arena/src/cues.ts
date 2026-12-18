@@ -2,7 +2,7 @@
 // solda, peca forcada e penalidade. Puro (sem Babylon): le snapshots e eventos, devolve texto e ids de corpo.
 // O sim nao manda estes estados; aqui so se espelha o que os eventos e os corpos do snapshot ja provam.
 import { effectBase, type BodySnapshot, type CharacterId, type MatchSnapshot, type SeatSnapshot } from '@septower/shared/view';
-import { DIFFICULTIES, PHYSICS, resolveModifiers, SUPREME, type DifficultyId, type ModeId } from './shared.js';
+import { DIFFICULTIES, resolveModifiers, SUPREME, type DifficultyId, type ModeId } from './shared.js';
 
 type Mods = ReturnType<typeof resolveModifiers>;
 /** Modo e dificuldade da sala: os modificadores e supremos que mudam por regra (rules.ts) dependem deles. */
@@ -76,8 +76,6 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
 export const CUE_MS = 2200;
-/** m/s: acima disto a peca ativa esta em hard drop (sim.ts: base 2, soft 6, hard 30 x hardDropMul). */
-export const HARD_FALL = 12;
 const pct = (mul: number): number => Math.round(Math.abs(mul - 1) * 100);
 export const FLASH_MS = 600;
 
@@ -94,8 +92,6 @@ interface SeatTrack {
   forced: boolean;
   /** Pousos vistos (eventos `land`): abracadeira e alerta de manutencao do Jonas contam por aqui, como sim.ts `lands`. */
   lands: number;
-  /** Ultima pose da peca ativa (y, tick): velocidade de queda para o hard drop da Yara. */
-  fall: { id: number; y: number; tick: number } | null;
   texts: { text: string; until: number }[];
 }
 
@@ -129,7 +125,7 @@ export class CueTracker {
   }
 
   private track(i: number): SeatTrack {
-    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, lands: 0, fall: null, texts: [] });
+    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, lands: 0, texts: [] });
   }
 
   private say(i: number, text: string, now: number): void {
@@ -198,6 +194,8 @@ export class CueTracker {
         if (m.cableTie && t.lands % m.cableTie.every === 0) this.say(e.from, `Abraçadeira: bloco firme ${secs(m.cableTie.seconds)}`, now);
         if (m.maintAlert && t.lands % m.maintAlert.every === 0) this.say(e.from, 'Manutenção: alerta disparado', now);
         if (m.landFrictionMul !== 1) this.say(e.from, `Cálculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
+        // Yara: hard drop mais lento. O sim diz no pouso se foi hard drop (o soft rapido do Pedro passa de 12 m/s).
+        if (e.hard && m.hardDropMul !== 1) this.say(e.from, `Acabamento impecável: hard drop -${pct(m.hardDropMul)}%`, now);
       }
     }
     for (const seat of snap.seats) {
@@ -215,15 +213,6 @@ export class CueTracker {
         const every = mods(seat.index).megaPieceEvery;
         t.coupledId = !forced && every > 0 && a.kind === 'MEGA6' ? a.id : null;
       } else if (!a || a.id !== t.activeId) t.activeId = a?.id ?? null;
-      // Yara: hard drop mais lento. Queda acima de HARD_FALL m/s so pode ser hard drop (base 2, soft 6).
-      const mul = mods(seat.index).hardDropMul;
-      if (a && mul !== 1) {
-        const f = t.fall;
-        if (f && f.id === a.id && snap.tick > f.tick && (f.y - a.pos.y) / ((snap.tick - f.tick) / PHYSICS.tickHz) > HARD_FALL) {
-          this.say(seat.index, `Acabamento impecável: hard drop -${pct(mul)}%`, now);
-        }
-        t.fall = { id: a.id, y: a.pos.y, tick: snap.tick };
-      }
       for (const b of seat.bodies) t.seen.add(b.id);
     }
     const alive = new Set<number>();
