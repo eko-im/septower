@@ -38,12 +38,14 @@ A rede da partida é WebSocket de verdade entre os três navegadores e o servido
 
 ### Fly temporário com 1 GB — 18/12/2026
 
-**APROVADO na segunda tentativa**, em uma única máquina `shared-cpu-1x` de 1 GB em `gru`. A arena local do Playwright decodificou o QR da tela inteira, conferiu o recorte, o texto e o link do servidor e só então abriu o convite nos dois navegadores físicos. Antes de cada reserva, o endereço resolveu nos dois servidores DNS públicos e `/healthz` respondeu `200 ok` três vezes seguidas.
+Na segunda tentativa, **o roteiro registrou APROVADO, mas não comprovou o isolamento das vagas**. O Fly usou uma única máquina `shared-cpu-1x` de 1 GB em `gru`. A arena local do Playwright decodificou o QR da tela inteira, conferiu o recorte, o texto e o link do servidor e só então abriu o convite nos dois navegadores físicos. Antes de cada reserva, o endereço resolveu nos dois servidores DNS públicos e `/healthz` respondeu `200 ok` três vezes seguidas.
 
 - **Primeira tentativa (`b5555b1`): REPROVADO.** As três telas mostraram a vitória do iPhone, mas a arena não confirmou giro e deslocamento na mesma peça em cada vaga nem a velocidade de SOLTAR no Android.
-- **Segunda tentativa ([`1b80e4c`, PR #164](https://github.com/eko-im/septower/pull/164)): APROVADO.** O roteiro enviou três toques em sequência pelo WebDriver, um aparelho por vez, sem mudar o jogo nem os critérios. Na RACE INTERN de 7 m, sem bots, o iPhone 16 (iOS 18.6.2, Safari 18.6) escolheu Tavio e o Pixel 9 (Android 16, Chrome 159) escolheu Hugo. A TV confirmou movimento e giro no mesmo corpo de cada vaga (1 e 6, respectivamente), sem deslocar o vizinho, e queda de 30 m/s em ambas. Servidor, TV e os dois celulares concordaram: **iPhone venceu**, com 8,0 m.
+- **Segunda tentativa ([`1b80e4c`, PR #164](https://github.com/eko-im/septower/pull/164)).** O roteiro enviou três toques em sequência pelo WebDriver, um aparelho por vez. Na RACE INTERN de 7 m, sem bots, o iPhone 16 (iOS 18.6.2, Safari 18.6) escolheu Tavio e o Pixel 9 (Android 16, Chrome 159) escolheu Hugo. A TV confirmou movimento e giro no mesmo corpo de cada vaga (1 e 6, respectivamente) e queda de 30 m/s em ambas. Servidor, TV e os dois celulares concordaram: **iPhone venceu**, com 8,0 m.
 
-As quatro sessões chegaram a `COMPLETED`. O `GetRemoteAccessSession` registrou **26,28 minutos-aparelho** (10,42 `metered`): 13,44 (5,35) na primeira tentativa e 12,84 (5,07) na segunda. Os totais não incluem os ensaios abaixo. A aplicação temporária e a chave de cada tentativa foram removidas.
+Não foi detectado movimento cruzado entre vagas. Isso não comprova o isolamento: se a peça vizinha pousasse antes da resposta do Appium, o roteiro poderia pular a comparação. O JSON daquela rodada não registra se a comparação ocorreu.
+
+As quatro sessões chegaram a `COMPLETED`. O `GetRemoteAccessSession` registrou **26,28 minutos-aparelho** (10,42 `metered`): 13,44 (5,35) na primeira tentativa e 12,84 (5,07) na segunda. Os totais não incluem os ensaios abaixo. Após cada tentativa, a lista de aplicativos do Fly confirmou a remoção da aplicação temporária (`temporaryAppCount: 0`).
 
 ### Fly temporário com 256 MB — 18/12/2026
 
@@ -68,7 +70,7 @@ Das três tentativas, só a segunda reservou aparelhos. A primeira parou no `/he
 
 ### O que falta para o #42
 
-Em uma rodada de sala, aparelhos físicos confirmaram a entrada pelo convite, a escolha dos personagens, os comandos na peça correta e o vencedor nas três telas. Participantes: zero. O leitor do QR foi o Playwright, não uma câmera. Ainda falta o duelo de 12 m com duas pessoas na rede da sala: ler o QR da TV com as câmeras, registrar quem precisou de ajuda, testar os toques de dedo e uma nova rodada, e ouvir se entenderam os controles e se jogariam de novo.
+Em uma rodada de sala, aparelhos físicos confirmaram a entrada pelo convite, a escolha dos personagens, os efeitos dos comandos na peça da própria vaga e o vencedor nas três telas. Falta confirmar que os comandos não afetaram a outra vaga. Participantes: zero. O leitor do QR foi o Playwright, não uma câmera. Ainda falta o duelo de 12 m com duas pessoas na rede da sala: ler o QR da TV com as câmeras, registrar quem precisou de ajuda, testar os toques de dedo e uma nova rodada, e ouvir se entenderam os controles e se jogariam de novo.
 
 ### Rodar com aparelhos físicos
 
