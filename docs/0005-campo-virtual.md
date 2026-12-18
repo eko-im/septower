@@ -6,7 +6,7 @@ O #42 pede uma sessão com pessoas: dois celulares físicos leem o QR da arena c
 
 1. **Rodar `npm run campo:virtual` antes de cada sessão real** e a cada mudança no caminho QR → convite → controle. É grátis, as últimas rodadas levaram de 30 s a 70 s com o build, e não precisa de pessoas nem de aparelhos.
 2. **Margem clara do QR da arena: 4 módulos, feito neste PR.** Antes, medida nos pixels da TV, era de 0,2 módulo de cada lado; o padrão pede quatro ([qrcode.com](https://www.qrcode.com/en/howto/code.html)). O leitor por pixels lia assim mesmo; uma câmera podia não ler. `apps/arena/src/ui.ts` agora gera o QR com `qr.createDataURL(8, 32)` (32 px são 4 módulos de 8 px), como o QR do duelo, que usa a margem padrão da biblioteca (`createDataURL(8)`). Na mesma caixa da TV os módulos ficam cerca de 17% menores (QR versão 5); se a câmera ler mal de longe, uma caixa maior compensa.
-3. **Para provar Safari e Chrome reais sem pessoas, usar o AWS Device Farm**: iPhone e Android físicos, por Appium, abrindo o link que o campo virtual decodifica. Depois de 1.000 minutos-aparelho grátis (uma vez só), custa US$ 0,17 por minuto-aparelho: 2 celulares × 10 min = US$ 3,40. Pede conta AWS; a decisão é do dono.
+3. **Para testar Safari e Chrome reais sem pessoas, usar `npm run campo:devicefarm`** com autorização para o custo. O ensaio de 18/12 chegou aos aparelhos, mas o endereço temporário não resolveu no DNS. Veja [Aparelhos físicos no AWS Device Farm](#aparelhos-físicos-no-aws-device-farm).
 4. **Próximo passo grátis: o Android Emulator.** O SDK e um AVD com Google Play (API 36) já estão na estação de trabalho usada aqui. Com `-camera-back imagefile:<recorte do QR>`, a câmera do emulador vê o QR: é o mais perto de "a câmera leu" sem aparelho. Se o leitor do Android reconhece essa imagem não foi conferido, e o emulador não rodou nesta rodada. O iOS Simulator pede o Xcode completo, que não está instalado.
 
 Mesmo com os passos 3 e 4, a câmera apontada para a TV, o Wi-Fi da sala e a opinião das pessoas só se medem na sessão real.
@@ -33,6 +33,23 @@ A rede da partida é WebSocket de verdade entre os três navegadores e o servido
 ## Última rodada medida
 
 2026-12-16 (21h45, UTC−3), commit `a02e60a`, servidor local como produção, Playwright 1.65.1 (WebKit 27.2 e Chromium 159), Node 22: **APROVADO**, com 40 checagens, 0 falhas e 1 aviso (a margem do QR). Cada pedido da sonda de produção confere o status esperado. RACE INTERN, 2 celulares emulados, nenhuma pessoa. A rodada 1 durou 6,3 s; o iPhone (tavio) chegou primeiro à meta de 7 m e venceu nas três telas. A produção tinha 0 partidas em curso antes e depois. No log e no JSON, nenhum valor de convite ou de chave; a pasta `OUT`, criada pelo script, tem modo 0700.
+
+## Aparelhos físicos no AWS Device Farm
+
+**18/12/2026 — REPROVADO antes da entrada na sala.** Na tentativa com aparelhos (`7d9fd5d`), a arena local do Playwright abriu uma sala RACE INTERN sem bots. O QR lido nos pixels da TV inteira coincidiu com o recorte, o texto da TV e o link do servidor. O link levava apenas o convite da sala, sem chave. O [Appium gerenciado](https://docs.aws.amazon.com/devicefarm/latest/developerguide/appium-endpoint-interaction.html) abriu os dois navegadores físicos e recebeu esse link. Nenhum conseguiu resolver o nome do [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+| Aparelho físico | Evidência de navegação | Minutos totais / medidos (`metered`) |
+| --- | --- | --- |
+| Apple iPhone 16, iOS 18.6.2, Safari 18.6 | Captura: “Safari can't open the page because the server can’t be found.” O controle não chegou a `#net conectado`. | 10,75 / 2,84 |
+| Google Pixel 9, Android 16, Chrome 159.0.8154.112 | Appium `POST /url`: HTTP 500, `net::ERR_NAME_NOT_RESOLVED`. Captura: `DNS_PROBE_FINISHED_NXDOMAIN`. | 3,28 / 2,98 |
+
+Das três tentativas, só a segunda reservou aparelhos. A primeira parou no `/healthz` do túnel. Na terceira (`c31e57f`), após o registro do túnel, nenhuma das 35 consultas a cada resolvedor público (Cloudflare e Google) devolveu endereço em 172 s; o `curl` terminou com código 6. As duas sessões foram encerradas. Depois de `COMPLETED`, [GetRemoteAccessSession](https://docs.aws.amazon.com/devicefarm/latest/APIReference/API_RemoteAccessSession.html) registrou **14,03 minutos-aparelho no total, 5,82 em `metered`**. O total inclui preparação e encerramento; o `PASSED` da AWS não é o veredito do jogo.
+
+**Limite da prova do #42.** O QR foi decodificado e os navegadores reais responderam ao Appium. Não houve entrada, escolha, comandos nem vencedor nos aparelhos. Participantes: zero. O teste de sala não substitui o duelo de 12 m com duas pessoas: faltam câmera apontada para a TV, rede da sala, toques de dedo, vencedor nas telas, nova rodada e respostas voluntárias sobre os controles e a vontade de repetir.
+
+**Como rodar.** Com Chromium do Playwright instalado como abaixo, `dig`, `curl`, `cloudflared` e AWS CLI com `endpoints.remoteDriverEndpoint` (2.40.2 usada aqui), defina `AWS_PROFILE` e rode `PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js npm run campo:devicefarm`. Se necessário, informe os caminhos dos executáveis em `AWS_CLI` e `CLOUDFLARED`. O comando não lê a chave de produção. A TV e a chave temporária ficam no loopback; o servidor anuncia no QR o endereço HTTPS temporário.
+
+Cada execução exige o QR aprovado, DNS nos dois resolvedores e três respostas `200 ok` consecutivas de `/healthz` em até 3 min antes de usar o projeto `septower-campo` em `us-west-2`. Cria o projeto se faltar e pede no máximo duas reservas medidas, sem repetição automática. O roteiro interrompe o uso aos 12 min para deixar margem de encerramento. Confere na TV giro e movimento da mesma peça, velocidade de SOLTAR e o vencedor nas três telas. Se só um celular entrar, testa o que entrou sem aprovar a dupla. O JSON e os PNG ficam numa pasta privada por execução em `~/.local/state/omp/septower-1218/campo-device-farm/`. Não publique as imagens: podem mostrar o convite. Este comando não roda no CI.
 
 ## Rodar
 

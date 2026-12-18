@@ -184,12 +184,13 @@ export class Phone {
       if (this.evidence.status !== 'COMPLETED' && this.evidence.status !== 'STOPPING') {
         await aws('stop-remote-access-session', '--arn', this.arn);
       }
-      // A AWS pode continuar em STOPPING por vários minutos depois de liberar o aparelho.
-      const deadline = Date.now() + 6 * 60_000;
+      // Stop já foi enviado. Na primeira medição o iPhone ficou em STOPPING por mais de 6 min,
+      // com deviceMinutes ainda provisório. Aqui só consultamos a contabilização, sem novos comandos.
+      const deadline = Date.now() + 15 * 60_000;
       do {
         const s = await this.get();
         if (s.status === 'COMPLETED' && typeof s.deviceMinutes?.total === 'number') break;
-        await sleep(6000);
+        await sleep(10_000);
       } while (Date.now() < deadline);
       if (this.evidence.status !== 'COMPLETED' || typeof this.evidence.deviceMinutes?.total !== 'number') {
         throw new Error(`Device Farm: ${this.evidence.status}, término ou minutos não confirmados`);
