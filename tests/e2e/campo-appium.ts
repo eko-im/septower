@@ -175,7 +175,7 @@ export class Phone {
     return png;
   }
 
-  async stop() {
+  async stop(receiptSignal: AbortSignal) {
     if (!this.requested) return;
     // Mesmo se a resposta à criação se perder, localizar somente a nossa reserva pelo nome exclusivo.
     this.arn ??= (await sessions(this.farm.project)).find((s) => s.name === this.evidence.session)?.arn;
@@ -192,7 +192,7 @@ export class Phone {
       do {
         const s = await this.get();
         if (s.status === 'COMPLETED' && typeof s.deviceMinutes?.total === 'number') break;
-        await sleep(10_000, undefined, { signal: this.signal });
+        await sleep(10_000, undefined, { signal: receiptSignal });
       } while (Date.now() < deadline);
       if (this.evidence.status !== 'COMPLETED' || typeof this.evidence.deviceMinutes?.total !== 'number') {
         throw new Error(`Device Farm: ${this.evidence.status}, término ou minutos não confirmados`);

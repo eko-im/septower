@@ -34,7 +34,7 @@ function save(name: string, png: Buffer) {
   screenshots.push(path);
 }
 
-const abort = new AbortController();
+let abort = new AbortController();
 const { signal } = abort;
 for (const name of ['SIGINT', 'SIGTERM'] as const) process.on(name, () => abort.abort(new Error(name)));
 let tunnel: ChildProcess | undefined;
@@ -243,8 +243,11 @@ try {
   fail('campo', e);
 } finally {
   clearTimeout(timer);
+  // O limite de uso e um Ctrl+C durante o jogo não cancelam a leitura dos minutos.
+  // Só um sinal recebido durante a limpeza interrompe essa espera, nunca o Stop da AWS.
+  abort = new AbortController();
   await Promise.all([
-    ...phones.map((p) => p.stop().catch((e) => fail(`${p.label} encerramento`, e))),
+    ...phones.map((p) => p.stop(abort.signal).catch((e) => fail(`${p.label} encerramento`, e))),
     stopChild(tunnel).catch((e) => fail('túnel', e)), stopChild(server).catch((e) => fail('servidor', e)),
     browser?.close().catch((e: Error) => fail('arena', e)),
   ]);
