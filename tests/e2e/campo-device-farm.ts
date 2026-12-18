@@ -130,7 +130,6 @@ async function play(arena: Screen, players: Phone[]) {
   };
   await Promise.all(seats.map(async ({ p }) => {
     await p.element('#s-play:not([hidden]) #pad-act button[data-action="hard"]');
-    await save(`${p.label}-jogando`, await p.screenshot());
   }));
   // Alternar entre os aparelhos. Uma peça simétrica pode não mostrar giro: soltá-la antes de tentar outra.
   // Começar a observar a TV junto com o toque: a resposta do Appium pode chegar só depois do pouso.
@@ -146,30 +145,27 @@ async function play(arena: Screen, players: Phone[]) {
           const current = piece(index);
           if (over() || !current || current.id !== before.id) return 'fim';
           return changed(current) && 'sim';
-        }, 1800, signal).then((r) => r === 'sim', () => false);
-        const [moved] = await Promise.all([
+        }, 3000, signal).then((r) => r === 'sim', () => false);
+        const [moved, turned] = await Promise.all([
           observe('movimento', (now) => (now.x - before.x) * dir >= GRID_STEP / 2),
-          p.tap(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`),
-        ]);
-        if (moved) proof.moved = before.id;
-        if (over()) break;
-        const [turned] = await Promise.all([
           observe('giro', (now) => now.shape !== before.shape),
-          p.tap('#pad-act button[data-action="rotZn"]'),
+          p.tapPad(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`,
+            '#pad-act button[data-action="rotZn"]', '#pad-act button[data-action="hard"]'),
         ]);
+        proof.drops++;
+        if (moved) proof.moved = before.id;
         if (turned) proof.rotated = before.id;
         const after = other && piece(other.index);
         if (neighbor && after?.id === neighbor.id && (after.shape !== neighbor.shape || Math.abs(after.x - neighbor.x) >= GRID_STEP / 2)) {
           fail(p.label, 'o toque mudou também a outra vaga');
         }
-        if (over()) break;
-        await p.tap('#pad-act button[data-action="hard"]');
-        proof.drops++;
       } catch (e) {
         if (!over()) fail(`${p.label} prova dos controles`, e);
       }
     }
   }
+  // Capturar a tela só depois da prova: na primeira peça a latência da foto competia com a dos toques.
+  if (!over()) await Promise.all(seats.map(async ({ p }) => save(`${p.label}-jogando`, await p.screenshot())));
   for (const { p, proof } of seats) {
     if (proof.moved < 0 || proof.moved !== proof.rotated) fail(p.label, 'giro e movimento não confirmados na mesma peça pela TV');
   }

@@ -199,26 +199,36 @@ export class Phone {
       const id = await this.element(selector, prefix);
       return this.command('POST', `/element/${id}/click`, {});
     }
-    // O controle reage a pointerdown. Não acionar click por JS: medir o botão visível e tocar na tela.
-    const point = await this.read<{ x: number; y: number; width: number } | null>(`
-      const b = document.querySelector(arguments[0]);
-      if (!b || b.disabled || !b.getClientRects().length) return null;
-      const r = b.getBoundingClientRect();
-      const x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2);
-      return document.elementFromPoint(x, y) === b ? {x, y, width: screen.width} : null`, selector);
-    if (!point) throw new Error(`Botão fora da tela: ${selector}`);
-    const { x, y, width } = point;
+    await this.tapPad(selector);
+  }
+
+  /** Medir os alvos juntos e enviar toques reais em sequência, sem uma ida e volta por botão. */
+  async tapPad(first: string, ...rest: string[]) {
+    const points = await this.read<{ x: number; y: number; width: number }[] | null>(`
+      const points = [];
+      for (const selector of arguments) {
+        const b = document.querySelector(selector);
+        if (!b || b.disabled || !b.getClientRects().length) return null;
+        const r = b.getBoundingClientRect();
+        const x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2);
+        if (document.elementFromPoint(x, y) !== b) return null;
+        points.push({x, y, width: screen.width});
+      }
+      return points`, first, ...rest);
+    if (!points || points.length !== rest.length + 1) throw new Error(`Botão fora da tela: ${[first, ...rest].join(', ')}`);
+    let top = 0;
     if (this.ios) {
-      // Safari em retrato com a barra embaixo: viewportRect está em pixels, mobile: tap em pontos.
+      // Safari em retrato com a barra embaixo: viewportRect em pixels, gestos do XCUITest em pontos.
       this.viewport ??= await this.command<{ top: number; width: number }>('POST', '/execute/sync', { script: 'mobile: viewportRect', args: [] });
-      const top = Math.round(this.viewport.top * width / this.viewport.width);
-      await this.command('POST', '/execute/sync', { script: 'mobile: tap', args: [{ x, y: y + top }] });
-      return;
+      top = Math.round(this.viewport.top * points[0]!.width / this.viewport.width);
     }
-    await this.command('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
-      { type: 'pointerMove', duration: 0, origin: 'viewport', x, y },
-      { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 60 }, { type: 'pointerUp', button: 0 },
-    ] }] });
+    // Intervalo entre toques maior que a recarga de 8 ticks a 120 Hz, sem segurar uma direção para repetir.
+    const actions = points.flatMap(({ x, y }) => [
+      { type: 'pointerMove', duration: 0, origin: 'viewport', x, y: y + top },
+      { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 45 }, { type: 'pointerUp', button: 0 },
+      { type: 'pause', duration: 140 },
+    ]);
+    await this.command('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions }] });
   }
 
   async screenshot() {
