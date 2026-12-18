@@ -7,9 +7,11 @@ import { promisify } from 'node:util';
 export const APPIUM_DOC = 'https://docs.aws.amazon.com/devicefarm/latest/developerguide/appium-endpoint-interaction.html';
 const PROJECT = 'septower-campo';
 const run = promisify(execFile);
+const profile = process.env.AWS_PROFILE;
 async function aws<T>(operation: string, ...args: string[]): Promise<T> {
+  if (!profile) throw new Error('Defina AWS_PROFILE explicitamente para o ensaio pago');
   const { stdout } = await run(process.env.AWS_CLI ?? 'aws', [
-    'devicefarm', operation, '--region', 'us-west-2', '--no-cli-pager', '--output', 'json', ...args,
+    'devicefarm', operation, '--profile', profile, '--region', 'us-west-2', '--no-cli-pager', '--output', 'json', ...args,
   ], {
     timeout: 25_000, maxBuffer: 8 * 1024 * 1024,
     // Não repetir CreateRemoteAccessSession se a resposta se perder: a API não aceita token de idempotência.
@@ -35,7 +37,6 @@ const sessions = async (project: string) => (await aws<{ remoteAccessSessions: S
 )).remoteAccessSessions;
 
 export async function prepareFarm(): Promise<Farm> {
-  if (!process.env.AWS_PROFILE) throw new Error('Defina AWS_PROFILE explicitamente para o ensaio pago');
   const { projects } = await aws<{ projects: Project[] }>('list-projects');
   const project = projects.find((p) => p.name === PROJECT) ?? (await aws<{ project: Project }>('create-project', '--name', PROJECT)).project;
   if ((await sessions(project.arn)).some((s) => s.status !== 'COMPLETED')) throw new Error('O projeto já tem sessão ativa');
@@ -115,7 +116,8 @@ export class Phone {
   private async command<T>(method: string, path: string, body?: object, timeout = 30_000): Promise<T> {
     const base = `${this.endpoint}/session${this.driver ? `/${this.driver}` : ''}`;
     const res = await fetch(`${base}${path}`, {
-      method, headers: { 'Content-Type': 'application/json' }, redirect: 'error', body: JSON.stringify(body),
+      method, redirect: 'error',
+      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
       signal: AbortSignal.any([this.signal, AbortSignal.timeout(timeout)]),
     });
     const data = await res.json().catch(() => { throw new Error(`Appium ${method} ${path || '/session'}: HTTP ${res.status} sem JSON`); });
@@ -190,7 +192,7 @@ export class Phone {
       do {
         const s = await this.get();
         if (s.status === 'COMPLETED' && typeof s.deviceMinutes?.total === 'number') break;
-        await sleep(10_000);
+        await sleep(10_000, undefined, { signal: this.signal });
       } while (Date.now() < deadline);
       if (this.evidence.status !== 'COMPLETED' || typeof this.evidence.deviceMinutes?.total !== 'number') {
         throw new Error(`Device Farm: ${this.evidence.status}, término ou minutos não confirmados`);
