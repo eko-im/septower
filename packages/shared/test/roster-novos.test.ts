@@ -1078,3 +1078,28 @@ describe('Forma nova com a queda do tick ja marcada', () => {
     }
   });
 });
+
+describe('Pecas nascidas no snapshot (perda de blocos do playtest)', () => {
+  it('Hold, Mudanca de Requisito e Chamado Transferido trocam o corpo sem contar peca nova', () => {
+    const m = make(['lia', 'rita']);
+    const s = m.seats[0]!;
+    const ids = new Set<number>(); // o que o playtest contava: ids de corpo vistos
+    const look = () => { for (const b of m.snapshot().seats[0]!.bodies) ids.add(b.id); };
+    look();
+    send(m, 0, { t: 'hold', slot: 0 });
+    look();
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'light' }); // Mudanca de Requisito: troca com a 1a da fila
+    look();
+    charged(m, 1);
+    send(m, 1, { t: 'magic', side: 'dark', target: 0 }); // Chamado Transferido: troca com o hold
+    look();
+    nextPiece(m, 0); // a unica peca nova de verdade
+    look();
+    const snap = m.snapshot().seats[0]!;
+    expect(snap.piecesSpawned).toBe(2);
+    expect(snap.piecesSpawned).toBe(s.piecesSpawned);
+    expect(ids.size).toBe(5); // 3 trocas contadas como peca: a perda saia menor que a real
+    m.free();
+  });
+});

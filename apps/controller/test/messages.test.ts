@@ -13,7 +13,7 @@ const room = (extra: Partial<RoomState> = {}): RoomState => ({
   code: 'ABCD', phase: 'lobby', config: DEFAULT_ROOM_CONFIG, joinUrl: 'http://x/play/?room=ABCD', seats: [seat(0), seat(1)], ...extra,
 });
 const self = (extra: Partial<SelfSnapshot> = {}): SelfSnapshot => ({
-  index: 0, character: 'dorval', lives: null, lostBlocks: 0, height: 1.5, queue: ['I', 'O', 'T'], holds: [null],
+  index: 0, character: 'dorval', lives: null, lostBlocks: 0, piecesSpawned: 1, height: 1.5, queue: ['I', 'O', 'T'], holds: [null],
   finished: false, eliminated: false, lockedTicks: 0, effects: [],
   magic: { charge: 0, progress: 3, cooldownTicks: 0, shield: false }, targets: [1, 2], ...extra,
 });

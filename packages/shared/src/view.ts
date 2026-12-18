@@ -83,6 +83,8 @@ export interface SeatSnapshot {
   /** null = vidas sem limite (RACE). JSON nao tem Infinity. */
   lives: number | null;
   lostBlocks: number;
+  /** Pecas nascidas (sim.ts piecesSpawned). O Hold e as trocas de magia (Lia light, Rita dark) nao contam: o corpo novo da troca nao e peca nova. */
+  piecesSpawned: number;
   /** Topo da torre, m acima do pedestal. */
   height: number;
   queue: PieceKind[];

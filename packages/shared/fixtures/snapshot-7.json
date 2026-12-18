@@ -7,6 +7,7 @@
       "character": "brisa",
       "lives": null,
       "lostBlocks": 0,
+      "piecesSpawned": 2,
       "height": 2.0,
       "queue": [
         "L"
@@ -75,6 +76,7 @@
       "character": "ivo",
       "lives": null,
       "lostBlocks": 1,
+      "piecesSpawned": 3,
       "height": 3.0,
       "queue": [
         "L"
@@ -139,6 +141,7 @@
       "character": "hugo",
       "lives": null,
       "lostBlocks": 2,
+      "piecesSpawned": 4,
       "height": 4.0,
       "queue": [
         "L"
@@ -204,6 +207,7 @@
       "character": "bento",
       "lives": null,
       "lostBlocks": 0,
+      "piecesSpawned": 2,
       "height": 5.0,
       "queue": [
         "L"
@@ -273,6 +277,7 @@
       "character": "ciro",
       "lives": null,
       "lostBlocks": 1,
+      "piecesSpawned": 3,
       "height": 6.0,
       "queue": [
         "L"
@@ -341,6 +346,7 @@
       "character": "otto",
       "lives": null,
       "lostBlocks": 2,
+      "piecesSpawned": 4,
       "height": 7.0,
       "queue": [
         "L"
@@ -420,6 +426,7 @@
       "character": "zeno",
       "lives": null,
       "lostBlocks": 0,
+      "piecesSpawned": 2,
       "height": 8.0,
       "queue": [
         "L"

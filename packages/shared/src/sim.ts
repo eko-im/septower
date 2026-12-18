@@ -1489,6 +1489,7 @@ export class Match {
       character: seat.character,
       lives: Number.isFinite(seat.lives) ? seat.lives : null,
       lostBlocks: seat.lostBlocks,
+      piecesSpawned: seat.piecesSpawned,
       height: this.towerHeight(seat),
       queue: [...seat.queue],
       holds: [...seat.holds],
