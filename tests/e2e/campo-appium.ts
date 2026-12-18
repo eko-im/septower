@@ -8,6 +8,13 @@ export const APPIUM_DOC = 'https://docs.aws.amazon.com/devicefarm/latest/develop
 const PROJECT = 'septower-campo';
 const run = promisify(execFile);
 const profile = process.env.AWS_PROFILE;
+
+export function redactFarm(text: string) {
+  return text.replace(/arn:aws:[^\s"'<>]+/gi, '<redacted>')
+    .replace(/(?<!\d)\d{12}(?!\d)/g, '<redacted>')
+    .replace(/\/remote-endpoint\/[^\s"'<>]+/g, '/remote-endpoint/<redacted>');
+}
+
 async function aws<T>(operation: string, ...args: string[]): Promise<T> {
   if (!profile) throw new Error('Defina AWS_PROFILE explicitamente para o ensaio pago');
   const { stdout } = await run(process.env.AWS_CLI ?? 'aws', [
@@ -16,8 +23,15 @@ async function aws<T>(operation: string, ...args: string[]): Promise<T> {
     timeout: 25_000, maxBuffer: 8 * 1024 * 1024,
     // Não repetir CreateRemoteAccessSession se a resposta se perder: a API não aceita token de idempotência.
     env: operation.startsWith('create-') ? { ...process.env, AWS_MAX_ATTEMPTS: '1' } : process.env,
+  }).catch((error: unknown) => {
+    // O erro original de execFile contém argv e stderr, inclusive ARNs. Não o encaminhar nem como cause.
+    const code = error instanceof Error && 'code' in error ? error.code : undefined;
+    const safe = typeof code === 'number' && Number.isInteger(code) && code > 0 && code <= 255
+      ? code : typeof code === 'string' && ['ENOENT', 'EACCES', 'ETIMEDOUT', 'EPIPE'].includes(code) ? code : 'CLI_FAILURE';
+    throw new Error(`AWS ${operation}: ${safe}`);
   });
-  return JSON.parse(stdout);
+  try { return JSON.parse(stdout); }
+  catch { throw new Error(`AWS ${operation}: INVALID_JSON`); }
 }
 
 interface Device {

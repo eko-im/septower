@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { APPIUM_DOC, Phone, prepareFarm } from './campo-appium.js';
+import { APPIUM_DOC, Phone, prepareFarm, redactFarm } from './campo-appium.js';
 import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal, withShutdown } from './campo.js';
 import { redact } from './qr.js';
 import { GRID_STEP, HARD_MIN_MS, activeBody, aim, fastestActive, resultsOf, roomOf, seatOf, shapeKey, shapeOf, until, watch, type Screen } from './screens.js';
@@ -18,8 +18,7 @@ mkdirSync(parent, { recursive: true, mode: 0o700 });
 chmodSync(parent, 0o700);
 const out = mkdtempSync(join(parent, 'rodada-'));
 const secrets: string[] = [];
-const scrub = (s: string) => secrets.reduce((text, value) => text.replaceAll(value, '<redacted>'), redact(s))
-  .replace(/\/remote-endpoint\/[^\s"'<>]+/g, '/remote-endpoint/<redacted>');
+const scrub = (s: string) => secrets.reduce((text, value) => text.replaceAll(value, '<redacted>'), redactFarm(redact(s)));
 const failures: string[] = [];
 const screenshots: string[] = [];
 const report: Record<string, unknown> = { ranAt: new Date().toISOString(), appiumDoc: APPIUM_DOC, screenshots, failures };
