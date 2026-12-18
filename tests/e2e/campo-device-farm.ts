@@ -1,10 +1,13 @@
 // #42: o QR vem da TV local. Só os controles usam os aparelhos físicos, uma reserva medida por plataforma.
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { on, once } from 'node:events';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { isIP } from 'node:net';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { APPIUM_DOC, Phone, prepareFarm } from './campo-appium.js';
 import { SOFTWARE_GL, readArenaQr, startLocal } from './campo.js';
 import { redact } from './qr.js';
@@ -55,6 +58,39 @@ async function stopChild(child?: ChildProcess) {
   child.kill('SIGTERM');
   const force = setTimeout(() => child.kill('SIGKILL'), 5000);
   try { await exit; } finally { clearTimeout(force); }
+}
+
+/** O registro da conexão no cloudflared não implica que o nome já exista no DNS dos dois aparelhos. */
+async function verifyTunnel(base: string) {
+  const exec = promisify(execFile);
+  const host = new URL(base).hostname;
+  const check = { cloudflareDNS: 0, googleDNS: 0, attempts: 0, consecutive: 0, health: '', seconds: 0 };
+  report.tunnel = check;
+  const start = Date.now();
+  const limit = 180_000;
+  const probeSignal = AbortSignal.any([signal, AbortSignal.timeout(limit)]);
+  const resolves = async (resolver: string) => {
+    const { stdout } = await exec('dig', ['+short', '+tries=1', '+time=3', host, `@${resolver}`], { signal: probeSignal });
+    return stdout.trim().split(/\s+/).some((addr) => isIP(addr) !== 0);
+  };
+  do {
+    check.attempts++;
+    const [cf, google, health] = await Promise.all([
+      resolves('1.1.1.1'), resolves('8.8.8.8'),
+      exec('curl', ['-q', '-sS', '--max-time', '5', '-w', '\\n%{http_code}', `${base}/healthz`], { signal: probeSignal })
+        .then(({ stdout }) => stdout.trim(), (e: Error & { code?: number }) => `curl: ${e.code ?? e.name}`),
+    ]);
+    if (cf) check.cloudflareDNS++;
+    if (google) check.googleDNS++;
+    check.health = health.split('\n').at(-1)!;
+    check.seconds = (Date.now() - start) / 1000;
+    check.consecutive = cf && google && /^ok\s+200$/.test(health) ? check.consecutive + 1 : 0;
+    if (check.consecutive === 3) return;
+    const delay = check.consecutive ? 1000 : 5000;
+    if (Date.now() - start + delay + 5000 >= limit) break;
+    await sleep(delay, undefined, { signal });
+  } while (!probeSignal.aborted);
+  throw new Error(`túnel sem DNS público ou sem três /healthz 200 consecutivos: ${JSON.stringify(check)}; nenhuma reserva`);
 }
 
 async function joinRoom(p: Phone, url: string, code: string) {
@@ -146,7 +182,7 @@ async function play(arena: Screen, players: Phone[]) {
     if (!proof.drops || proof.speed <= HARD_MIN_MS) fail(p.label, 'a TV não viu a velocidade de SOLTAR');
   }));
   signal.throwIfAborted();
-  await until(arena, 'resultado da rodada', () => resultsOf(arena), Math.max(1, deadline - Date.now()));
+  await until(arena, 'resultado da rodada', () => resultsOf(arena), Math.min(60_000, Math.max(1, deadline - Date.now())));
   const result = resultsOf(arena)!;
   const winner = result.rows.find((r) => r.matchIndex === result.winner);
   if (!winner || !players.some((p) => p.label === winner.name)) throw new Error('sem vencedor entre os aparelhos');
@@ -186,6 +222,8 @@ try {
   report.qr = { cleared: qr.cleared, same: qr.same, keyCleared: qr.keyCleared, access: qr.link.access, version: qr.tvQr.version };
   if (!qr.cleared) throw new Error(`QR reprovado, nenhuma reserva: ${qr.link.problems.join('; ')}`);
   save('arena-qr', qr.tvPng);
+  await verifyTunnel(local.base);
+  signal.throwIfAborted();
   const farm = await prepareFarm();
   // A API não aceita timeout por reserva. Interromper antes de 15 min, com folga para Stop e a consulta final.
   timer = setTimeout(() => abort.abort(new Error('limite das reservas')), 12 * 60_000);
@@ -211,7 +249,7 @@ try {
     browser?.close().catch((e: Error) => fail('arena', e)),
   ]);
   report.devices = phones.map((p) => p.evidence);
-  report.deviceMinutes = phones.every((p) => typeof p.evidence.deviceMinutes?.total === 'number')
+  report.deviceMinutes = phones.every((p) => p.evidence.status === 'COMPLETED' && typeof p.evidence.deviceMinutes?.total === 'number')
     ? phones.reduce((sum, p) => sum + p.evidence.deviceMinutes!.total, 0) : null;
   report.verdict = failures.length ? 'REPROVADO' : 'APROVADO';
   const file = join(out, 'campo-device-farm.json');

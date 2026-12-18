@@ -128,7 +128,6 @@ export class Phone {
   }
 
   async open(url: string) {
-    await this.command('POST', '/url', { url });
     const ua = await this.read<string>('return navigator.userAgent');
     this.evidence.userAgent = ua;
     const version = this.ios ? /Version\/([\d.]+).*Safari\//.exec(ua) : /Chrome\/([\d.]+)/.exec(ua);
@@ -136,6 +135,7 @@ export class Phone {
       throw new Error(`Navegador não confirmado: ${ua}`);
     }
     this.evidence.browserVersion ||= version[1];
+    await this.command('POST', '/url', { url });
   }
 
   async element(selector: string, prefix = '') {
@@ -184,11 +184,12 @@ export class Phone {
       if (this.evidence.status !== 'COMPLETED' && this.evidence.status !== 'STOPPING') {
         await aws('stop-remote-access-session', '--arn', this.arn);
       }
-      const deadline = Date.now() + 75_000;
+      // A AWS pode continuar em STOPPING por vários minutos depois de liberar o aparelho.
+      const deadline = Date.now() + 6 * 60_000;
       do {
         const s = await this.get();
         if (s.status === 'COMPLETED' && typeof s.deviceMinutes?.total === 'number') break;
-        await sleep(2500);
+        await sleep(6000);
       } while (Date.now() < deadline);
       if (this.evidence.status !== 'COMPLETED' || typeof this.evidence.deviceMinutes?.total !== 'number') {
         throw new Error(`Device Farm: ${this.evidence.status}, término ou minutos não confirmados`);
