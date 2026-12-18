@@ -65,6 +65,7 @@ export async function prepareFarm(): Promise<Farm> {
 interface Evidence {
   session: string; model?: string; os?: string; browser: string; browserVersion?: string; userAgent?: string;
   status?: string; result?: string; started?: string; stopped?: string; deviceMinutes?: Session['deviceMinutes'];
+  cleanup?: 'COMPLETED' | 'UNRESOLVED';
 }
 
 /** A sessão WebDriver usa somente o endpoint gerenciado em GetRemoteAccessSession, sem Appium ou SDK local. */
@@ -213,26 +214,49 @@ export class Phone {
 
   async stop(receiptSignal: AbortSignal) {
     if (!this.requested) return;
-    // Mesmo se a resposta à criação se perder, localizar somente a nossa reserva pelo nome exclusivo.
-    this.arn ??= (await sessions(this.farm.project)).find((s) => s.name === this.evidence.session)?.arn;
-    if (!this.arn) return;
     try {
       if (this.driver && !this.signal.aborted) await this.command('DELETE', '', undefined, 5000);
     } finally {
-      if (this.evidence.status !== 'COMPLETED' && this.evidence.status !== 'STOPPING') {
-        await aws('stop-remote-access-session', '--arn', this.arn);
-      }
-      // Stop já foi enviado. Na primeira medição o iPhone ficou em STOPPING por mais de 6 min,
-      // com deviceMinutes ainda provisório. Aqui só consultamos a contabilização, sem novos comandos.
-      const deadline = Date.now() + 15 * 60_000;
-      do {
-        const s = await this.get();
-        if (s.status === 'COMPLETED' && typeof s.deviceMinutes?.total === 'number') break;
-        await sleep(10_000, undefined, { signal: receiptSignal });
-      } while (Date.now() < deadline);
-      if (this.evidence.status !== 'COMPLETED' || typeof this.evidence.deviceMinutes?.total !== 'number') {
-        throw new Error(`Device Farm: ${this.evidence.status}, término ou minutos não confirmados`);
-      }
+      await this.reconcile(receiptSignal);
     }
+  }
+
+  private async reconcile(receiptSignal: AbortSignal) {
+    const started = Date.now();
+    const settling = () => this.evidence.status === 'STOPPING' || this.evidence.status === 'COMPLETED';
+    this.evidence.cleanup = 'UNRESOLVED';
+    let lastError = '';
+    const record = (error: Error) => { lastError = error.message; };
+    do {
+      // Uma resposta perdida não autoriza outra criação nem o encerramento de uma sessão alheia.
+      if (!this.arn) {
+        const list = await sessions(this.farm.project).catch(record);
+        const matches = list?.filter((s) => s.name === this.evidence.session);
+        if (matches?.length === 1) {
+          this.arn = matches[0]!.arn;
+          this.evidence.status = matches[0]!.status;
+        }
+      }
+      if (this.arn) {
+        // Mesmo após timeout de Stop, consultar o estado: a AWS pode ter aceitado a operação.
+        if (!settling()) await aws('stop-remote-access-session', '--arn', this.arn).catch(record);
+        const s = await this.get().catch(record);
+        if (s?.status === 'COMPLETED' && typeof s.deviceMinutes?.total === 'number') {
+          this.evidence.cleanup = 'COMPLETED';
+          return;
+        }
+      }
+      if (settling()) {
+        // A AWS pode levar vários minutos para publicar o total. Só esta espera é cancelável.
+        if (receiptSignal.aborted) break;
+        await sleep(10_000, undefined, { signal: receiptSignal }).catch((e) => { if (!receiptSignal.aborted) throw e; });
+        if (receiptSignal.aborted) break;
+      } else {
+        // Reservar margem para as chamadas à CLI antes do teto de 15 min de uso.
+        await sleep(3000);
+      }
+    } while (Date.now() - started < (settling() ? 15 * 60_000 : 90_000));
+    const status = this.evidence.status ?? (this.arn ? 'estado desconhecido' : 'sessão não localizada');
+    throw new Error(`Device Farm: encerramento UNRESOLVED (${status})${lastError ? `; ${lastError}` : ''}`);
   }
 }
