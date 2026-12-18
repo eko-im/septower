@@ -6,7 +6,7 @@ O #42 pede uma sessão com pessoas: dois celulares físicos leem o QR da arena c
 
 1. **Rodar `npm run campo:virtual` antes de cada sessão real** e a cada mudança no caminho QR → convite → controle. É grátis, as últimas rodadas levaram de 30 s a 70 s com o build, e não precisa de pessoas nem de aparelhos.
 2. **Margem clara do QR da arena: 4 módulos, feito neste PR.** Antes, medida nos pixels da TV, era de 0,2 módulo de cada lado; o padrão pede quatro ([qrcode.com](https://www.qrcode.com/en/howto/code.html)). O leitor por pixels lia assim mesmo; uma câmera podia não ler. `apps/arena/src/ui.ts` agora gera o QR com `qr.createDataURL(8, 32)` (32 px são 4 módulos de 8 px), como o QR do duelo, que usa a margem padrão da biblioteca (`createDataURL(8)`). Na mesma caixa da TV os módulos ficam cerca de 17% menores (QR versão 5); se a câmera ler mal de longe, uma caixa maior compensa.
-3. **Para testar Safari e Chrome reais sem pessoas, usar `npm run campo:devicefarm`** com autorização para o custo. O ensaio de 18/12 chegou aos aparelhos, mas o endereço temporário não resolveu no DNS. Veja [Aparelhos físicos no AWS Device Farm](#aparelhos-físicos-no-aws-device-farm).
+3. **Para testar Safari e Chrome reais sem pessoas, usar `npm run campo:devicefarm`** com autorização para o custo. Em 18/12 o endereço do túnel não resolveu, mas os dois aparelhos entraram pelo servidor temporário do Fly. Veja [Aparelhos físicos no AWS Device Farm](#aparelhos-físicos-no-aws-device-farm).
 4. **Próximo passo grátis: o Android Emulator.** O SDK e um AVD com Google Play (API 36) já estão na estação de trabalho usada aqui. Com `-camera-back imagefile:<recorte do QR>`, a câmera do emulador vê o QR: é o mais perto de "a câmera leu" sem aparelho. Se o leitor do Android reconhece essa imagem não foi conferido, e o emulador não rodou nesta rodada. O iOS Simulator pede o Xcode completo, que não está instalado.
 
 Mesmo com os passos 3 e 4, a câmera apontada para a TV, o Wi-Fi da sala e a opinião das pessoas só se medem na sessão real.
@@ -35,6 +35,14 @@ A rede da partida é WebSocket de verdade entre os três navegadores e o servido
 2026-12-16 (21h45, UTC−3), commit `a02e60a`, servidor local como produção, Playwright 1.65.1 (WebKit 27.2 e Chromium 159), Node 22: **APROVADO**, com 40 checagens, 0 falhas e 1 aviso (a margem do QR). Cada pedido da sonda de produção confere o status esperado. RACE INTERN, 2 celulares emulados, nenhuma pessoa. A rodada 1 durou 6,3 s; o iPhone (tavio) chegou primeiro à meta de 7 m e venceu nas três telas. A produção tinha 0 partidas em curso antes e depois. No log e no JSON, nenhum valor de convite ou de chave; a pasta `OUT`, criada pelo script, tem modo 0700.
 
 ## Aparelhos físicos no AWS Device Farm
+
+### Fly temporário — 18/12/2026
+
+Na primeira tentativa (`dcc9082`), **os dois aparelhos entraram e chegaram à tela de jogo**. A arena do Playwright leu o QR nos pixels, validou o convite e iniciou uma RACE INTERN sem bots. O iPhone 16 (iOS 18.6.2, Safari 18.6) escolheu Tavio e o Pixel 9 (Android 16, Chrome 159) escolheu Hugo. O ensaio foi reprovado: a TV não confirmou o giro e o movimento do iPhone na mesma peça e o roteiro deixou de encontrar o botão `rotZn` antes de provar os comandos do Android. Não houve comparação de vencedor. A AWS encerrou as duas reservas: 10,36 + 2,88 = **13,24 minutos-aparelho** (5,37 `metered`).
+
+O servidor temporário usou uma única máquina `shared-cpu-1x` de 256 MB em `gru`, sem credenciais de produção. Com a aplicação de teste já implantada, use `CAMPO_BASE=https://septower-campo.fly.dev` e `CAMPO_ACCESS_KEY_FILE` apontando para a chave efêmera (0600). O roteiro aceita apenas essa origem no modo remoto. Não reutilize a chave de produção. Destrua a aplicação e remova a chave ao encerrar o ensaio.
+
+### Quick Tunnel — 18/12/2026
 
 **18/12/2026 — REPROVADO antes da entrada na sala.** Na tentativa com aparelhos (`7d9fd5d`), a arena local do Playwright abriu uma sala RACE INTERN sem bots. O QR lido nos pixels da TV inteira coincidiu com o recorte, o texto da TV e o link do servidor. O link levava apenas o convite da sala, sem chave. O [Appium gerenciado](https://docs.aws.amazon.com/devicefarm/latest/developerguide/appium-endpoint-interaction.html) abriu os dois navegadores físicos e recebeu esse link. Nenhum conseguiu resolver o nome do [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
 
