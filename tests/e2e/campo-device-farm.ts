@@ -12,7 +12,8 @@ import { promisify } from 'node:util';
 import { APPIUM_DOC, Phone, prepareFarm, redactFarm } from './campo-appium.js';
 import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal, watchArena, withShutdown } from './campo.js';
 import { redact } from './qr.js';
-import { GRID_STEP, HARD_MIN_MS, activeBody, aim, fastestActive, resultsOf, roomOf, seatOf, shapeKey, shapeOf, until, watch, type Screen } from './screens.js';
+import { HARD_MIN_MS, activeBody, aim, fastestActive, resultsOf, roomOf, seatOf, until, watch, type Screen } from './screens.js';
+import { isolationOf, observeGesture, type Gesture } from './campo-gesture.js';
 
 const parent = join(homedir(), '.local/state/omp/septower-1218/campo-device-farm');
 mkdirSync(parent, { recursive: true, mode: 0o700 });
@@ -120,57 +121,40 @@ async function play(arena: Screen, players: Phone[]) {
   const seats = players.map((p) => {
     const index = roomOf(arena)?.seats.find((s) => s.name === p.label && s.character === p.character)?.matchIndex;
     if (index == null) throw new Error(`${p.label} sem vaga na partida`);
-    return { p, index, proof: { label: p.label, index, character: p.character, rotated: -1, moved: -1, drops: 0, speed: 0 } };
+    const gestures: Gesture[] = [];
+    return { p, index, proof: {
+      label: p.label, index, character: p.character, rotated: -1, moved: -1, drops: 0, speed: 0,
+      isolation: 'unverified', gestures,
+    } };
   });
   report.inputs = seats.map(({ proof }) => proof);
-  const piece = (index: number) => {
-    const body = activeBody(seatOf(arena, index));
-    const cells = body && shapeOf(arena, body.id);
-    return body && cells && { id: body.id, x: body.pos.x, shape: shapeKey(cells) };
-  };
   await Promise.all(seats.map(async ({ p }) => {
     await p.element('#s-play:not([hidden]) #pad-act button[data-action="hard"]');
-    await save(`${p.label}-jogando`, await p.screenshot());
   }));
   // Alternar entre os aparelhos. Uma peça simétrica pode não mostrar giro: soltá-la antes de tentar outra.
   // Começar a observar a TV junto com o toque: a resposta do Appium pode chegar só depois do pouso.
   for (let attempt = 0; attempt < 4 && !over(); attempt++) {
     for (const { p, index, proof } of seats) {
-      if (over() || (proof.rotated >= 0 && proof.moved === proof.rotated && proof.drops)) continue;
+      if (over() || proof.isolation !== 'unverified') continue;
       const other = seats.find((s) => s.index !== index);
-      const neighbor = other && piece(other.index);
       try {
-        const before = await until(arena, `peça de ${p.label}`, () => piece(index), 3000, signal);
-        const dir = before.x > 0 ? -1 : 1;
-        const observe = (what: string, changed: (current: typeof before) => boolean) => until(arena, what, () => {
-          const current = piece(index);
-          if (over() || !current || current.id !== before.id) return 'fim';
-          return changed(current) && 'sim';
-        }, 1800, signal).then((r) => r === 'sim', () => false);
-        const [moved] = await Promise.all([
-          observe('movimento', (now) => (now.x - before.x) * dir >= GRID_STEP / 2),
-          p.tap(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`),
-        ]);
-        if (moved) proof.moved = before.id;
-        if (over()) break;
-        const [turned] = await Promise.all([
-          observe('giro', (now) => now.shape !== before.shape),
-          p.tap('#pad-act button[data-action="rotZn"]'),
-        ]);
-        if (turned) proof.rotated = before.id;
-        const after = other && piece(other.index);
-        if (neighbor && after?.id === neighbor.id && (after.shape !== neighbor.shape || Math.abs(after.x - neighbor.x) >= GRID_STEP / 2)) {
-          fail(p.label, 'o toque mudou também a outra vaga');
-        }
-        if (over()) break;
-        await p.tap('#pad-act button[data-action="hard"]');
+        const gesture = await observeGesture(arena, index, other?.index, (dir) =>
+          p.tapPad(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`,
+            '#pad-act button[data-action="rotZn"]', '#pad-act button[data-action="hard"]'), signal);
+        proof.gestures.push(gesture);
+        proof.isolation = isolationOf(proof.gestures);
         proof.drops++;
+        if (gesture.moved) proof.moved = gesture.id;
+        if (gesture.turned) proof.rotated = gesture.id;
       } catch (e) {
         if (!over()) fail(`${p.label} prova dos controles`, e);
       }
     }
   }
+  // Capturar a tela só depois da prova: na primeira peça a latência da foto competia com a dos toques.
+  if (!over()) await Promise.all(seats.map(async ({ p }) => save(`${p.label}-jogando`, await p.screenshot())));
   for (const { p, proof } of seats) {
+    if (proof.isolation !== 'verified') fail(p.label, `isolamento entre vagas: ${proof.isolation}`);
     if (proof.moved < 0 || proof.moved !== proof.rotated) fail(p.label, 'giro e movimento não confirmados na mesma peça pela TV');
   }
 

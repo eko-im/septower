@@ -138,3 +138,23 @@ it('não propaga a URL privada em falhas de transporte ou na resposta de erro do
   }, { status: 500 }));
   await expect(q.connect()).rejects.toThrow(/^Appium POST \/session: HTTP 500 net::ERR_NAME_NOT_RESOLVED$/);
 });
+
+it('toca os três alvos em ordem, com um dedo, somando a barra do Safari uma única vez', async () => {
+  const p = running('https://exemplo.invalid/remote-endpoint/privado');
+  const send = vi.mocked(fetch);
+  for (const value of [
+    { sessionId: 'offline', capabilities: {} },
+    [{ x: 40, y: 100, width: 390 }, { x: 65, y: 300, width: 390 }, { x: 200, y: 500, width: 390 }],
+    { top: 180, width: 1170 }, null,
+  ]) send.mockResolvedValueOnce(Response.json({ value }));
+  await p.connect();
+  await p.tapPad('#left', '#rotate', '#drop');
+  const sent = JSON.parse(String(send.mock.calls.at(-1)![1]!.body)).actions;
+  expect(sent).toHaveLength(1);
+  expect(sent[0].parameters.pointerType).toBe('touch');
+  expect(sent[0].actions.filter((a: { type: string }) => a.type !== 'pause')).toMatchObject([
+    { type: 'pointerMove', x: 40, y: 160 }, { type: 'pointerDown' }, { type: 'pointerUp' },
+    { type: 'pointerMove', x: 65, y: 360 }, { type: 'pointerDown' }, { type: 'pointerUp' },
+    { type: 'pointerMove', x: 200, y: 560 }, { type: 'pointerDown' }, { type: 'pointerUp' },
+  ]);
+});
