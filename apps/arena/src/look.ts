@@ -2,14 +2,17 @@
 import type { CharacterId, EffectBase } from '@septower/shared/view';
 import type { ThemeId } from './shared.js';
 
-/** Cor de cada personagem (HUD, raio da magia). Record sem fallback: personagem novo quebra o tsc. */
+/**
+ * Cor de cada personagem (HUD, raio da magia). Record sem fallback: personagem novo quebra o tsc. Tambem e texto (nome no
+ * HUD e no resultado, fundo do MAGIA PRONTA): 3:1 ou mais no escuro e sob o texto escuro da pilula (arena.test.ts).
+ */
 export const CHARACTER_COLOR: Readonly<Record<CharacterId, string>> = {
   dorval: '#f5b82e', brisa: '#3fb6ff', tavio: '#7cf29a', hugo: '#ff7a45', ivo: '#c58bff',
   zeno: '#ff4f8b', bento: '#9aa7b8', otto: '#4fe0d2', dimas: '#e8e14a', ciro: '#ff3b3b',
   jonas: '#c8873a', yara: '#f7a8d0',
   nilo: '#7a5cff', lia: '#2bb673', rita: '#3d5afe', ari: '#00e5ff',
   vera: '#fff3c4', felix: '#9ccc3d', gilda: '#2e7d32', pedro: '#c6ff00',
-  olga: '#b5179e', mara: '#e65100', raul: '#1565c0', caio: '#6d4c41',
+  olga: '#b5179e', mara: '#e65100', raul: '#1565c0', caio: '#8d6e63',
 };
 
 export interface ThemeLook {
