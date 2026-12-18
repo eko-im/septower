@@ -112,9 +112,9 @@ async function joinRoom(p: Phone, url: string, code: string) {
 /** Isolar os toques: girar e mover têm que mudar o mesmo corpo ativo de quem tocou, e não o do vizinho. */
 async function play(arena: Screen, players: Phone[]) {
   await until(arena, 'vagas prontas', () => players.every((p) => roomOf(arena)?.seats.some((s) =>
-    s.connected && s.ready && !s.bot && s.name === p.label && s.character === p.character)));
+    s.connected && s.ready && !s.bot && s.name === p.label && s.character === p.character)), undefined, signal);
   await arena.page.click('.lobby button.big');
-  await until(arena, 'rodada iniciada', () => roomOf(arena)?.phase === 'playing');
+  await until(arena, 'rodada iniciada', () => roomOf(arena)?.phase === 'playing', undefined, signal);
   const over = () => signal.aborted || roomOf(arena)?.phase === 'results';
   const seats = players.map((p) => {
     const index = roomOf(arena)?.seats.find((s) => s.name === p.label && s.character === p.character)?.matchIndex;
@@ -139,13 +139,13 @@ async function play(arena: Screen, players: Phone[]) {
       const other = seats.find((s) => s.index !== index);
       const neighbor = other && piece(other.index);
       try {
-        const before = await until(arena, `peça de ${p.label}`, () => piece(index), 3000);
+        const before = await until(arena, `peça de ${p.label}`, () => piece(index), 3000, signal);
         const dir = before.x > 0 ? -1 : 1;
         const observe = (what: string, changed: (current: typeof before) => boolean) => until(arena, what, () => {
           const current = piece(index);
           if (over() || !current || current.id !== before.id) return 'fim';
           return changed(current) && 'sim';
-        }, 1800).then((r) => r === 'sim', () => false);
+        }, 1800, signal).then((r) => r === 'sim', () => false);
         const [moved] = await Promise.all([
           observe('movimento', (now) => (now.x - before.x) * dir >= GRID_STEP / 2),
           p.tap(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`),
@@ -188,14 +188,14 @@ async function play(arena: Screen, players: Phone[]) {
         if (!body) break;
         if (!(await press('#pad-act button[data-action="hard"]'))) break;
         proof.drops++;
-        await until(arena, `queda de ${p.label}`, () => over() || activeBody(seatOf(arena, index))?.id !== body.id, 15_000);
+        await until(arena, `queda de ${p.label}`, () => over() || activeBody(seatOf(arena, index))?.id !== body.id, 15_000, signal);
       }
     } catch (e) { fail(`${p.label} jogando`, e); }
     proof.speed = fastestActive(arena, index);
     if (!proof.drops || proof.speed <= HARD_MIN_MS) fail(p.label, 'a TV não viu a velocidade de SOLTAR');
   }));
   signal.throwIfAborted();
-  await until(arena, 'resultado da rodada', () => resultsOf(arena), Math.min(60_000, Math.max(1, deadline - Date.now())));
+  await until(arena, 'resultado da rodada', () => resultsOf(arena), Math.min(60_000, Math.max(1, deadline - Date.now())), signal);
   const result = resultsOf(arena)!;
   const winner = result.rows.find((r) => r.matchIndex === result.winner);
   if (!winner || !players.some((p) => p.label === winner.name)) throw new Error('sem vencedor entre os aparelhos');
