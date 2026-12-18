@@ -1,9 +1,9 @@
 // Arena (TV): conecta em /ws, cria ou assiste a sala e desenha os snapshots. Nunca roda fisica.
-// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results|copiloto cena fixa sem servidor (?cast=b troca 3 vagas).
+// ?engine=webgl forca WebGL2 · ?debug=1 mostra fps · ?demo=lobby|match|magic|results|copiloto cena fixa sem servidor (?cast=b|c|d troca vagas da fixture).
 import { isRoomCode, parseServerMsg, type ArenaMsg, type ClientMsg, type ResultRow, type RoomState } from '@septower/shared/net';
 import type { MatchSnapshot } from '@septower/shared/view';
 import { Sfx } from './audio.js';
-import { CAST_B, FIXTURE, copilotoSample, demoResults, demoRoom, lobbyDemo, recast, shapesOf, towerize } from './demo.js';
+import { DEMO_CASTS, FIXTURE, copilotoSample, demoResults, demoRoom, lobbyDemo, recast, shapesOf, towerize } from './demo.js';
 import { Arena, createEngine, type SeatScreen } from './scene.js';
 import { DIFFICULTIES, MODES, PHYSICS, matchRules } from './shared.js';
 import { Hud, Lobby, Results } from './ui.js';
@@ -179,8 +179,9 @@ function connect(): void {
 }
 
 function runDemo(which: string): void {
-  // ?cast=b: segunda escalacao (Dorval, Tavio e Dimas sentados), para o screenshot desenhar os 10.
-  const fx = q.get('cast') === 'b' ? recast(FIXTURE, CAST_B) : FIXTURE;
+  // ?cast=b|c|d: outra escalacao (demo.ts DEMO_CASTS), para o screenshot desenhar os 24.
+  const cast = DEMO_CASTS[q.get('cast') ?? ''];
+  const fx = cast ? recast(FIXTURE, cast) : FIXTURE;
   const freeze = q.get('freeze') === '1';
   if (freeze) stageStill = true;
   if (freeze) { arena.beamMs = 1e9; arena.still = true; hud.holdMs = 1e9; arena.cues.holdMs = 1e9; }

@@ -104,6 +104,93 @@ const SOURCES: Record<CharacterId, Record<Slot, Source[]>> = {
     // "... hard drop 30% mais lento."
     deficiency: [down(m('yara').hardDropMul)],
   },
+  nilo: {
+    // "Vê 2 peças na fila antes de decidir."
+    passive: [m('nilo').previewCount],
+    // "... a peça do alvo sobe 3 m ..."
+    supreme: [SUPREME.nilo.liftMeters],
+    // "... espera entre movimentos 15% maior."
+    deficiency: [up(m('nilo').inputCooldownMul)],
+  },
+  lia: {
+    // "Cada pouso conta +50% para a carga da magia."
+    passive: [up(m('lia').chargeMul)],
+    supreme: [],
+    // "... soft drop 25% mais lento."
+    deficiency: [down(m('lia').softDropMul)],
+  },
+  rita: {
+    // "Girar a peça espera 40% menos."
+    passive: [down(m('rita').rotateCooldownMul)],
+    supreme: [],
+    // "... a peça nasce 1 m mais perto da torre."
+    deficiency: [m('rita').spawnLowerMeters],
+  },
+  ari: {
+    passive: [],
+    // "As próximas 2 peças ... por 3 s."
+    supreme: [SUPREME.ari.autopilotPieces, SUPREME.ari.injectionSeconds],
+    deficiency: [],
+  },
+  vera: {
+    passive: [],
+    // "... hard drop travado por 2 s."
+    supreme: [SUPREME.vera.signatureSeconds],
+    deficiency: [],
+  },
+  felix: {
+    // "... soma 50% de um pouso à carga da magia."
+    passive: [m('felix').lostChargeRefund * 100],
+    supreme: [],
+    // "... cada peça nova fica 0,2 s com os comandos travados."
+    deficiency: [m('felix').spawnLockSeconds],
+  },
+  gilda: {
+    // "A cada 12 pousos, ... (guarda no máximo 1)."
+    passive: [m('gilda').shieldEvery!.every, m('gilda').shieldEvery!.max],
+    supreme: [],
+    // "... mover espera 25% mais."
+    deficiency: [up(m('gilda').moveCooldownMul)],
+  },
+  pedro: {
+    // "... soft drop 50% mais rápido."
+    passive: [up(m('pedro').softDropMul)],
+    // "... a peça da vez e as 2 seguintes caem 40% mais devagar ... cai 50% mais rápido por 4 s."
+    supreme: [SUPREME.pedro.slowNext, down(SUPREME.pedro.slowMul), up(SUPREME.pedro.fastMul), SUPREME.pedro.fastSeconds],
+    // "... cada pouso conta 20% menos para a carga da magia."
+    deficiency: [down(m('pedro').chargeMul)],
+  },
+  olga: {
+    // "... magia dark com prazo dura 50% menos."
+    passive: [down(m('olga').darkDurationMul)],
+    // "... mover e girar esperam o dobro por 4 s."
+    supreme: [SUPREME.olga.slowInputSeconds],
+    // "... a recarga leva 50% mais tempo."
+    deficiency: [up(m('olga').magicCooldownMul)],
+  },
+  mara: {
+    // "... o vento empurra a torre dela 60% menos."
+    passive: [down(m('mara').windMul)],
+    // "... rajada de vento na torre dele por 3 s."
+    supreme: [SUPREME.mara.gustSeconds],
+    deficiency: [],
+  },
+  raul: {
+    // "... já adianta 1 pouso da próxima carga."
+    passive: [m('raul').hitCommission],
+    // "... perde 1 cubo ... ganha 1 cubo."
+    supreme: [SUPREME.raul.discountCells, SUPREME.raul.bundleCells],
+    // "... nasce 1 m fora do centro ..."
+    deficiency: [m('raul').spawnOffset],
+  },
+  caio: {
+    // "... mover a peça espera 35% menos."
+    passive: [down(m('caio').moveCooldownMul)],
+    // "... desce até 1 m acima da torre ..."
+    supreme: [SUPREME.caio.shortcutMeters],
+    // "... girar a peça espera 30% mais."
+    deficiency: [up(m('caio').rotateCooldownMul)],
+  },
 };
 
 /** "1,2" -> 1.2 ; "2x2x2" -> 2, 2, 2 ; "1a" -> 1. */

@@ -2,7 +2,7 @@
 // solda, peca forcada e penalidade. Puro (sem Babylon): le snapshots e eventos, devolve texto e ids de corpo.
 // O sim nao manda estes estados; aqui so se espelha o que os eventos e os corpos do snapshot ja provam.
 import { effectBase, type BodySnapshot, type CharacterId, type MatchSnapshot, type SeatSnapshot } from '@septower/shared/view';
-import { DIFFICULTIES, PHYSICS, resolveModifiers, SUPREME, type DifficultyId, type ModeId } from './shared.js';
+import { DIFFICULTIES, resolveModifiers, SUPREME, type DifficultyId, type ModeId } from './shared.js';
 
 type Mods = ReturnType<typeof resolveModifiers>;
 /** Modo e dificuldade da sala: os modificadores e supremos que mudam por regra (rules.ts) dependem deles. */
@@ -23,18 +23,22 @@ export function seatModifiers(character: CharacterId | null, rules: CueRules | n
 
 /**
  * Texto do supremo nesta partida. Onde a regra desliga o efeito (sim.ts light/dark sai antes), o texto diz que
- * nada aconteceu, em vez do efeito do elenco. `mods` = do lancador.
+ * nada aconteceu, em vez do efeito do elenco. `noEffect` (GameEvent): o sim diz que a magia nao mudou nada (sem
+ * peca, sem hold, torre vazia, nao coube); fica o nome da magia e "sem efeito". `mods` = do lancador.
  */
-export function spellText(who: CharacterId, side: 'light' | 'dark', mods: Mods, rules: CueRules | null): string | null {
-  if (side === 'dark') return who === 'jonas' && !mods.rivalPull ? 'Cabo: peça do rival não se mexe' : SPELL_CUE[who].dark;
+export function spellText(who: CharacterId, side: 'light' | 'dark', mods: Mods, rules: CueRules | null, noEffect = false): string | null {
+  if (side === 'dark') return who === 'jonas' && !mods.rivalPull ? 'Cabo: peça do rival não se mexe' : idle(SPELL_CUE[who].dark, noEffect);
   if (who === 'yara' && !mods.selfShield) return 'Planta Aprovada: sem escudo nesta partida';
   if (who === 'tavio' && rules) {
     const d = DIFFICULTIES[rules.difficulty];
     const fix = rules.mode === 'PUZZLE' ? d.puzzleSwarmFix : rules.mode === 'SURVIVAL' ? d.survivalSwarmFix : undefined;
     if (fix === false) return 'Swarm: nenhum bloco endireitado';
   }
-  return SPELL_CUE[who].light;
+  return idle(SPELL_CUE[who].light, noEffect);
 }
+
+/** Magia sem efeito: "Nome: sem efeito" no lugar do efeito que nao houve. */
+const idle = (text: string | null, noEffect: boolean): string | null => (text && noEffect ? `${text.split(':', 1)[0]}: sem efeito` : text);
 
 /** Segundos no HUD: virgula decimal e espaco nao separavel antes do "s" (o "s" nunca quebra sozinho). */
 export const secs = (s: number): string => `${String(s).replace('.', ',')}\u00a0s`;
@@ -56,12 +60,22 @@ export const SPELL_CUE: Readonly<Record<CharacterId, { light: string | null; dar
   ciro: { light: null, dark: null },
   jonas: { light: `Organização: torre arrumada ${secs(SUPREME.jonas.organizeSeconds)}`, dark: 'Cabo: peça puxada pro meio' },
   yara: { light: 'Planta Aprovada: +1 escudo', dark: `Fora do projeto: vem ${SUPREME.yara.darkPiece}` },
+  nilo: { light: `Prova de Conceito: vem ${SUPREME.nilo.lightPiece}`, dark: `Refatoração: peça subiu ${SUPREME.nilo.liftMeters} m` },
+  lia: { light: 'Mudança de Requisito: peça trocada', dark: 'Requisito mudou: peça girou' },
+  rita: { light: 'Acesso Remoto: peça no melhor encaixe', dark: 'Chamado transferido: peça foi pro hold' },
+  ari: { light: `Piloto Automático: ${SUPREME.ari.autopilotPieces} peças no encaixe`, dark: `Prompt injection: esquerda e direita trocadas por ${secs(SUPREME.ari.injectionSeconds)}` },
+  vera: { light: 'Despacho: magias dark arquivadas', dark: `Falta assinatura: hard drop travado ${secs(SUPREME.vera.signatureSeconds)}` },
+  felix: { light: 'Lastro: blocos pousados pesam o dobro', dark: 'Corte de verba: carga da magia zerada' },
+  gilda: { light: 'Balanço fechado: torre parada', dark: 'Baixa contábil: bloco do topo removido' },
+  pedro: { light: `Prorrogação: ${SUPREME.pedro.slowNext + 1} peças mais devagar`, dark: `Juros de mora: peça mais rápida por ${secs(SUPREME.pedro.fastSeconds)}` },
+  olga: { light: 'Reconvenção: a próxima magia dark volta', dark: `Prazo em dobro: mover e girar mais lentos por ${secs(SUPREME.olga.slowInputSeconds)}` },
+  mara: { light: 'Recrutamento: a próxima peça é a que melhor encaixa', dark: `Clima tenso: rajada na torre por ${secs(SUPREME.mara.gustSeconds)}` },
+  raul: { light: `Desconto: a peça da vez perdeu ${SUPREME.raul.discountCells} cubo`, dark: `Venda casada: a peça ganhou ${SUPREME.raul.bundleCells} cubo` },
+  caio: { light: `Atalho: a peça desceu até ${SUPREME.caio.shortcutMeters} m da torre`, dark: 'Estrada esburacada: solavanco na torre' },
 };
 
 /** Quanto tempo um texto de evento fica no HUD e quanto dura o brilho de teleporte. */
 export const CUE_MS = 2200;
-/** m/s: acima disto a peca ativa esta em hard drop (sim.ts: base 2, soft 6, hard 30 x hardDropMul). */
-export const HARD_FALL = 12;
 const pct = (mul: number): number => Math.round(Math.abs(mul - 1) * 100);
 export const FLASH_MS = 600;
 
@@ -78,8 +92,6 @@ interface SeatTrack {
   forced: boolean;
   /** Pousos vistos (eventos `land`): abracadeira e alerta de manutencao do Jonas contam por aqui, como sim.ts `lands`. */
   lands: number;
-  /** Ultima pose da peca ativa (y, tick): velocidade de queda para o hard drop da Yara. */
-  fall: { id: number; y: number; tick: number } | null;
   texts: { text: string; until: number }[];
 }
 
@@ -113,7 +125,7 @@ export class CueTracker {
   }
 
   private track(i: number): SeatTrack {
-    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, lands: 0, fall: null, texts: [] });
+    return (this.seats[i] ??= { seen: new Set(), activeId: null, penaltyLeft: 0, penalizedId: null, penaltyMul: 1, coupledId: null, forced: false, lands: 0, texts: [] });
   }
 
   private say(i: number, text: string, now: number): void {
@@ -134,11 +146,11 @@ export class CueTracker {
     for (const [k, e] of snap.events.entries()) {
       const who = e.character;
       if (e.type === 'cast' && e.side === 'light' && who) {
-        const text = spellText(who, 'light', mods(e.from), this.rules);
+        const text = spellText(who, 'light', mods(e.from), this.rules, e.noEffect);
         if (text) this.say(e.from, text, now);
-        if (who === 'hugo') this.track(e.from).forced = true;
+        if (who === 'hugo' || who === 'nilo' || who === 'mara') this.track(e.from).forced = true;
         const seat = snap.seats[e.from];
-        if (who === 'brisa' && seat) {
+        if (who === 'brisa' && seat && !e.noEffect) {
           // Solda os ultimos pousados (sem a peca ativa), na ordem do sim (landed.slice(-weldCount)).
           // Pecas que pousaram depois do cast, ainda antes deste snapshot, nao estavam na solda: tirar do fim.
           const landed = seat.bodies.filter((b) => !this.bridges.has(b.id));
@@ -153,8 +165,13 @@ export class CueTracker {
           if (last && !this.track(e.from).seen.has(last.id)) this.bridges.add(last.id);
         }
       } else if (e.type === 'hit' && e.to !== undefined && who) {
-        const text = spellText(who, 'dark', mods(e.from), this.rules);
+        let text = spellText(who, 'dark', mods(e.from), this.rules, e.noEffect);
+        // Recurso (Olga): os segundos do texto sao os do alvo, como no sim (darkTicks).
+        const k = mods(e.to).darkDurationMul;
+        if (text && k !== 1) text = text.replace(/(\d+(?:,\d+)?)\u00a0s/g, (_, n: string) => secs(Number(n.replace(',', '.')) * k));
         if (text) this.say(e.to, text, now);
+        // Reconvencao (Olga light): a magia dark voltou para quem lancou (o unico acerto com from = to).
+        if (e.to === e.from) this.say(e.to, 'Reconvenção: a magia voltou', now);
         if (who === 'dorval' || who === 'hugo') this.track(e.to).forced = true;
         const target = snap.seats[e.to];
         // Zeno: magia dark recebida faz a peca ativa pular meio bloco (sim.ts darkReceived, `snap` no corpo).
@@ -177,6 +194,8 @@ export class CueTracker {
         if (m.cableTie && t.lands % m.cableTie.every === 0) this.say(e.from, `Abraçadeira: bloco firme ${secs(m.cableTie.seconds)}`, now);
         if (m.maintAlert && t.lands % m.maintAlert.every === 0) this.say(e.from, 'Manutenção: alerta disparado', now);
         if (m.landFrictionMul !== 1) this.say(e.from, `Cálculo estrutural: +${pct(m.landFrictionMul)}% atrito`, now);
+        // Yara: hard drop mais lento. O sim diz no pouso se foi hard drop (o soft rapido do Pedro passa de 12 m/s).
+        if (e.hard && m.hardDropMul !== 1) this.say(e.from, `Acabamento impecável: hard drop -${pct(m.hardDropMul)}%`, now);
       }
     }
     for (const seat of snap.seats) {
@@ -194,15 +213,6 @@ export class CueTracker {
         const every = mods(seat.index).megaPieceEvery;
         t.coupledId = !forced && every > 0 && a.kind === 'MEGA6' ? a.id : null;
       } else if (!a || a.id !== t.activeId) t.activeId = a?.id ?? null;
-      // Yara: hard drop mais lento. Queda acima de HARD_FALL m/s so pode ser hard drop (base 2, soft 6).
-      const mul = mods(seat.index).hardDropMul;
-      if (a && mul !== 1) {
-        const f = t.fall;
-        if (f && f.id === a.id && snap.tick > f.tick && (f.y - a.pos.y) / ((snap.tick - f.tick) / PHYSICS.tickHz) > HARD_FALL) {
-          this.say(seat.index, `Acabamento impecável: hard drop -${pct(mul)}%`, now);
-        }
-        t.fall = { id: a.id, y: a.pos.y, tick: snap.tick };
-      }
       for (const b of seat.bodies) t.seen.add(b.id);
     }
     const alive = new Set<number>();

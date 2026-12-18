@@ -12,7 +12,7 @@ import { InstanceBatch, collectStress, collectTints, fillInstances, indexBodies 
 import { PlacementGhost } from './placement.js';
 import { CHARACTER_COLOR, THEMES, type ThemeLook, type Tint } from './look.js';
 import { CueTracker } from './cues.js';
-import { react, wasHardDrop, wonNow, type JuiceSink } from './juice.js';
+import { react, wonNow, type JuiceSink } from './juice.js';
 import { PHYSICS, type ThemeId } from './shared.js';
 // shortcut: caminho relativo como em ./shared.js; trocar por '@septower/avatars/crew' se a arena declarar a dependencia.
 import { AvatarCrew } from '../../../packages/avatars/src/crew.js';
@@ -411,8 +411,7 @@ export class Arena {
     else this.refreshPlacement();
     this.avatars.setCharacters(snap.seats.map((s) => s.character));
     this.avatars.setWinner(snap.winner);
-    const hard = (seat: number) => wasHardDrop(seat, prev, this.prev2ById);
-    for (const e of snap.events) { react(e, this.sink, hard); this.seen[e.type]++; }
+    for (const e of snap.events) { react(e, this.sink); this.seen[e.type]++; }
     if (wonNow(prev, snap) !== null) this.sink.sound('win');
   }
 

@@ -15,12 +15,13 @@ export const REPEATS: ReadonlySet<Action> = new Set(['left', 'right', 'forward',
 export const MAX_REPEAT_PER_SEC = 20;
 
 /**
- * Intervalo de repeticao: a espera do jogo (inputCooldownTicks / tickHz) vezes o inputCooldownMul do personagem.
+ * Intervalo de repeticao: a espera do jogo (inputCooldownTicks / tickHz) vezes o inputCooldownMul e o moveCooldownMul do personagem.
  * shortcut: ignora o highCooldownMul do Otto (depende da altura da torre, que o controle nao calcula);
  * nesse caso o sim descarta o move extra. Trocar se o snapshot passar a mandar a espera atual.
  */
 export function repeatIntervalMs(character: CharacterId | null): number {
-  const ticks = Math.max(1, Math.round(PHYSICS.inputCooldownTicks * resolveModifiers(character).inputCooldownMul));
+  const m = resolveModifiers(character);
+  const ticks = Math.max(1, Math.round(PHYSICS.inputCooldownTicks * m.inputCooldownMul * m.moveCooldownMul));
   return Math.max(1000 / MAX_REPEAT_PER_SEC, (ticks / PHYSICS.tickHz) * 1000);
 }
 

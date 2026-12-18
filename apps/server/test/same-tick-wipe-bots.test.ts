@@ -1,27 +1,19 @@
-// R36: casos reais do gate de 1920 (7 bots do servidor, elenco como winrate.test.ts). No main as ultimas
+// R36: casos reais do gate de 1920 (7 bots do servidor, elenco sorteado como winrate.test.ts com os 12 de entao). No main as ultimas
 // vagas de pe saiam no mesmo tick e a partida ia sem vencedor ate o teto de 300 s. Casos de b343517
 // (com as vidas do #139); em 577ba25 eram PUZZLE INTERN 5144, PLENO 5004 e 5115.
 // Com a regra: acaba no tick da saida, e vence a torre mais alta entre as que sairam juntas.
 import { describe, expect, it } from 'vitest';
-import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId, type DifficultyId, type ModeId } from '@septower/shared';
+import { Match, Rng, PHYSICS, initPhysics, type CharacterId, type DifficultyId, type ModeId } from '@septower/shared';
 import { botTurn, type Bot } from '../src/room.js';
 
-function castOf(seed: number): CharacterId[] {
-  const pool = ROSTER.map((r) => r.id);
-  const r = new Rng(seed ^ 0x5eed);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = r.int(i + 1);
-    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
-  }
-  return pool.slice(0, 7);
-}
-
-const CASES: [ModeId, DifficultyId, number][] = [['SURVIVAL', 'FRIDAY_18H', 5040]];
+// Elenco fixo do caso: o sorteio por seed do winrate.test.ts muda quando o elenco cresce.
+const CASES: [ModeId, DifficultyId, number, CharacterId[]][] = [
+  ['SURVIVAL', 'FRIDAY_18H', 5040, ['hugo', 'brisa', 'yara', 'ivo', 'jonas', 'dorval', 'tavio']],
+];
 
 describe('R36: 7 bots, ultimas de pe saem juntas', () => {
-  it.each(CASES)('%s %s seed %i: acaba no tick da saida, vence a mais alta das ultimas', async (mode, difficulty, seed) => {
+  it.each(CASES)('%s %s seed %i: acaba no tick da saida, vence a mais alta das ultimas', async (mode, difficulty, seed, cast) => {
     await initPhysics();
-    const cast = castOf(seed);
     const m = new Match({ seed, seats: cast.map((character) => ({ character })), mode, difficulty, episode: 1, theme: 'datacenter' });
     const bots: Bot[] = cast.map((_, i) => ({ matchIndex: i, paceTicks: 90, rng: new Rng(seed * 31 + i) }));
     let before: number[] = [];

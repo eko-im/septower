@@ -59,14 +59,18 @@ export interface Placement extends PlacementHint {
   score: number;
 }
 
-/** Melhor encaixe para a peca ativa: menos buracos, topo mais plano e mais baixo. */
-export function bestPlacement(match: Match, seat: SeatState): Placement | null {
-  const p = seat.active;
-  if (!p) return null;
+/**
+ * Melhor encaixe para a peca ativa (ou para `cells`, Mara): menos buracos, topo mais plano e mais baixo.
+ * `axes`: giros permitidos; [] = so o giro atual (giro travado pela Daily Surpresa da Brisa).
+ */
+export function bestPlacement(
+  match: Match, seat: SeatState, cells: readonly Cell[] | undefined = seat.active?.cells, axes: readonly Axis[] = match.difficulty.rotationAxes,
+): Placement | null {
+  if (!cells) return null;
   const { xs, zs } = columns(match);
   const top = heightMap(match, seat, xs, zs);
   let best: Placement | null = null;
-  for (const o of orientations(p.cells, match.difficulty.rotationAxes)) {
+  for (const o of orientations(cells, axes)) {
     const minX = Math.min(...o.cells.map((c) => c[0]));
     const maxX = Math.max(...o.cells.map((c) => c[0]));
     const minZ = Math.min(...o.cells.map((c) => c[2]));
@@ -126,6 +130,8 @@ export interface PlacerBot {
   bornTick?: number;
   sent?: number;
   plan?: PlacementHint | null;
+  /** Celulas da peca quando o plano saiu: a Venda Casada e o Desconto do Raul mudam a forma sem trocar a peca. */
+  planCells?: number;
 }
 
 /**
@@ -136,9 +142,11 @@ export function placerCommand(match: Match, bot: PlacerBot): Command | null {
   const seat = match.seats[bot.matchIndex]!;
   const p = seat.active;
   if (!p || seat.finished || seat.eliminated || seat.hard) return null;
-  if (bot.piece !== p) {
+  if (bot.piece !== p || bot.planCells !== p.cells.length) {
+    // Peca nova, ou a mesma com outra forma (Raul): plano novo. O ritmo (bornTick) segue o da peca.
+    if (bot.piece !== p) bot.bornTick = match.tick;
     bot.piece = p;
-    bot.bornTick = match.tick;
+    bot.planCells = p.cells.length;
     bot.sent = 0;
     bot.plan = p.placementHint === undefined ? bestPlacement(match, seat) : p.placementHint;
   }

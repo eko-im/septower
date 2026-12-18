@@ -102,6 +102,66 @@ const UI_PROOF: Readonly<Record<CharacterId, Record<Slot, Side[]>>> = {
     supreme: [seen('light: +1 escudo', A('spell:light'), A('shield'), C('shield')), seen('dark: proxima peca do alvo vira S (forcedNext)', A('spell:dark'))],
     deficiency: [felt('hard drop 30% mais lento', A('slow-hard'), C('trait:hardDropMul'))],
   },
+  nilo: {
+    passive: [seen('fila de 2 pecas', C('queue'))],
+    supreme: [seen('light: proxima peca vira O (forcedNext)', A('spell:light')), seen('dark: peca do alvo sobe 3 m (teleporte)', A('spell:dark'), A('teleport'))],
+    deficiency: [felt('espera 15% maior entre movimentos', C('trait:inputCooldownMul'))],
+  },
+  lia: {
+    passive: [felt('carga +50% por pouso', C('trait:chargeMul'))],
+    supreme: [seen('light: troca a peca da vez pela 1a da fila', A('spell:light')), seen('dark: peca do alvo gira 90 graus', A('spell:dark'))],
+    deficiency: [felt('soft drop 25% mais lento', C('trait:softDropMul'))],
+  },
+  rita: {
+    passive: [felt('girar espera 40% menos', C('trait:rotateCooldownMul'))],
+    supreme: [seen('light: peca vai para o melhor encaixe (teleporte)', A('spell:light'), A('teleport')), seen('dark: peca do alvo vai para o hold dele', A('spell:dark'), C('holds'))],
+    deficiency: [felt('peca nasce 1 m mais perto da torre', C('trait:spawnLowerMeters'))],
+  },
+  ari: {
+    passive: [seen('peca nasce girada para o encaixe', C('trait:autoOrient'))],
+    supreme: [seen('light: 2 pecas vao ao encaixe e caem (teleporte)', A('spell:light'), A('teleport')), seen('dark: esquerda e direita trocadas no alvo', A('spell:dark'), ...both('context-switch'))],
+    deficiency: [seen('sem hold', C('trait:noHold'))],
+  },
+  vera: {
+    passive: [seen('comeca com O no hold', C('holds'), C('trait:startHold'))],
+    supreme: [seen('light: arquiva as magias dark da propria vaga', A('spell:light')), seen('dark: hard drop do alvo travado 2 s', A('spell:dark'), ...both('adr-review'))],
+    deficiency: [seen('nao ve a fila', C('trait:noPreview'))],
+  },
+  felix: {
+    passive: [felt('bloco perdido soma 50% de um pouso a carga', C('trait:lostChargeRefund'))],
+    supreme: [felt('light: blocos pousados pesam o dobro', A('spell:light')), seen('dark: alvo perde a carga da magia', A('spell:dark'))],
+    deficiency: [seen('peca nova com comandos travados 0,2 s', C('locked'), C('trait:spawnLock'))],
+  },
+  gilda: {
+    passive: [seen('a cada 12 pousos, 1 escudo (no maximo 1)', A('shield'), C('shield'), C('trait:shieldEvery'))],
+    supreme: [seen('light: todo bloco pousado para na hora', A('spell:light')), seen('dark: bloco mais alto do alvo sai, sem custar vida', A('spell:dark'))],
+    deficiency: [felt('mover espera 25% mais', C('trait:moveCooldownMul'))],
+  },
+  pedro: {
+    passive: [felt('soft drop 50% mais rapido', C('trait:softDropMul'))],
+    supreme: [felt('light: a peca da vez e as 2 seguintes caem 40% mais devagar', A('spell:light')), felt('dark: peca do alvo cai 50% mais rapido por 4 s', A('spell:dark'))],
+    deficiency: [felt('cada pouso conta 20% menos para a carga', C('trait:chargeMul'))],
+  },
+  olga: {
+    passive: [felt('magia dark com prazo dura 50% menos', C('trait:darkDurationMul'))],
+    supreme: [seen('light: a proxima magia dark recebida volta para quem lancou', A('spell:light')), felt('dark: mover e girar do alvo esperam o dobro por 4 s', A('spell:dark'))],
+    deficiency: [felt('recarga da magia 50% mais longa', C('trait:magicCooldownMul'))],
+  },
+  mara: {
+    passive: [felt('o vento empurra a torre dela 60% menos', C('trait:windMul'))],
+    supreme: [seen('light: a proxima peca e a padrao que melhor encaixa na torre (forcedNext)', A('spell:light')), felt('dark: rajada de vento na torre do alvo por 3 s', A('spell:dark'))],
+    deficiency: [seen('cada peca nasce girada 1/4 de volta a mais que a anterior', C('trait:spawnSpin'))],
+  },
+  raul: {
+    passive: [felt('magia dark que acerta o rival adianta 1 pouso da carga', C('trait:hitCommission'))],
+    supreme: [seen('light: a peca da vez perde 1 cubo (forma nova)', A('spell:light')), seen('dark: a peca do alvo ganha 1 cubo (forma nova)', A('spell:dark'))],
+    deficiency: [felt('peca nasce 1 m fora do centro, um lado de cada vez', C('trait:spawnOffset'))],
+  },
+  caio: {
+    passive: [felt('mover espera 35% menos', C('trait:moveCooldownMul'))],
+    supreme: [seen('light: a peca da vez desce ate 1 m acima da torre (teleporte)', A('spell:light'), A('teleport')), seen('dark: solavanco para cima na torre do alvo (impulso)', A('spell:dark'))],
+    deficiency: [felt('girar espera 30% mais', C('trait:rotateCooldownMul'))],
+  },
 };
 
 const fixture = JSON.parse(readFileSync(new URL('../../../packages/shared/fixtures/snapshot-7.json', import.meta.url), 'utf8')) as MatchSnapshot;
@@ -197,13 +257,14 @@ function rendersCue(cue: Cue, who: CharacterId): boolean {
       return fresh(who, every) && (every === 1 || !fresh(who, every - 1)) && !fresh('brisa', every);
     }
     case 'slow-hard': {
-      // Peca ativa caindo 30 m/s (hard drop) entre 2 snapshots: texto; 3 m/s (queda normal): nada.
-      const fall = (c: CharacterId, dy: number) => {
-        const at = (y: number): BodySnapshot => ({ ...body(7), pos: { x: 0, y, z: 0 } });
-        const t = run(snapOf(4, [seatOf(0, c, [body(1), at(20)]), RIVAL()]), snapOf(8, [seatOf(0, c, [body(1), at(20 - dy)]), RIVAL()]));
+      // Pouso em hard drop (evento land do sim com `hard`): texto; pouso sem hard drop: nada.
+      const land = (c: CharacterId, hard: boolean) => {
+        const e: GameEvent = { tick: 4, type: 'land', from: 0 };
+        if (hard) e.hard = true;
+        const t = run(snapOf(4, [seatOf(0, c, [body(1)]), RIVAL()], [e]));
         return has(t.texts(0, 33), 'Acabamento impecável');
       };
-      return fall(who, 1) && !fall(who, 0.1) && !fall('brisa', 1);
+      return land(who, true) && !land(who, false) && !land('brisa', true);
     }
     default: {
       const never: never = cue;

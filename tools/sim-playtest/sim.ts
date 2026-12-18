@@ -37,6 +37,7 @@ export interface SimSeat {
   matchIndex: number;
   character: CharacterId | null;
   skill: SkillId;
+  /** Pecas nascidas: o contador do sim (snapshot piecesSpawned). Contar ids de corpo somava o Hold e as trocas de magia. */
   spawned: number;
   lostBlocks: number;
   height: number;
@@ -430,7 +431,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
     arena.send({ t: 'config', config: { mode: o.mode, difficulty: o.difficulty, episode: o.episode, theme: 'arcane', bots: 0, ...(o.series ? { series: true } : {}) } });
 
     const rng = new Rng(o.seed);
-    // Personagens: 7 de 12, girados pela seed, para a taxa de vitoria por personagem cobrir o elenco.
+    // Personagens: 7 dos 24, girados pela seed, para a taxa de vitoria por personagem cobrir o elenco.
     const off = o.seed % ROSTER.length;
     const chars = Array.from({ length: o.seats }, (_, i) => ROSTER[(off + i * 5) % ROSTER.length]!.id);
     const skills = skillMix(o.seats);
@@ -452,8 +453,8 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       people.push(person);
     }
 
-    const per = new Map<number, { ids: Set<number>; cast: number; hit: number; alive: number; locked: number; elimAt: number | null }>();
-    const seatOf = (i: number) => { let s = per.get(i); if (!s) { s = { ids: new Set(), cast: 0, hit: 0, alive: 0, locked: 0, elimAt: null }; per.set(i, s); } return s; };
+    const per = new Map<number, { cast: number; hit: number; alive: number; locked: number; elimAt: number | null }>();
+    const seatOf = (i: number) => { let s = per.get(i); if (!s) { s = { cast: 0, hit: 0, alive: 0, locked: 0, elimAt: null }; per.set(i, s); } return s; };
     let results: Extract<ServerMsg, { t: 'results' }> | null = null;
     let seriesEpisodes = 0;
     let seriesDone = false;
@@ -495,7 +496,6 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       const alive = snap.seats.filter((s) => !s.eliminated);
       for (const s of snap.seats) {
         const st = seatOf(s.index);
-        for (const b of s.bodies) st.ids.add(b.id);
         if (s.eliminated) { st.elimAt ??= (snap.tick - t0Tick.v) / HZ; continue; }
         if (s.finished) { raceFinishTick ??= snap.tick; continue; }
         st.alive += span;
@@ -555,7 +555,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       const row = res?.rows.find((r) => r.matchIndex === s.index);
       const person = people[i]!;
       return {
-        matchIndex: s.index, character: s.character, skill: person.p.skill, spawned: x.ids.size,
+        matchIndex: s.index, character: s.character, skill: person.p.skill, spawned: s.piecesSpawned,
         lostBlocks: row?.lostBlocks ?? s.lostBlocks, height: +(row?.height ?? s.height).toFixed(2),
         finished: row?.finished ?? s.finished, eliminated: row?.eliminated ?? s.eliminated,
         eliminatedAtS: x.elimAt === null ? null : +x.elimAt.toFixed(1),

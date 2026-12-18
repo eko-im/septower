@@ -1,10 +1,11 @@
 // Logica pura da arena: arco, camera, interpolacao, snapshot -> instancias, efeitos e eventos.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EFFECT_IDS, type BodySnapshot, type GameEvent, type MatchSnapshot } from '@septower/shared/view';
 import { ARC_STEP_DEG, VIEW_SEAT_SPACING, arcLayout, frameCamera, type CameraFrame } from '../src/layout.js';
 import { SnapshotBuffer, nlerpQuat, tickAlpha } from '../src/interp.js';
 import { GROUP_OF, InstanceBatch, KIND_COLOR, STRESS_COLOR, collectStress, collectTints, fillInstances, indexBodies, isJump } from '../src/instances.js';
-import { effectVisual } from '../src/look.js';
+import { CHARACTER_COLOR, effectVisual } from '../src/look.js';
 import { HudFeedback, react, wonNow, type JuiceSink } from '../src/juice.js';
 import { cueEvents, FIXTURE, shapesOf, towerize } from '../src/demo.js';
 import { PHYSICS, PIECE_CELLS } from '../src/shared.js';
@@ -269,9 +270,9 @@ describe('eventos -> resposta (espiao no lugar do renderer)', () => {
 
   it('cada evento da fixture gera seu efeito', () => {
     const { calls, sink } = spy();
-    for (const e of FIXTURE.events) react(e, sink, (seat) => seat === 0);
+    for (const e of FIXTURE.events) react(e, sink);
     expect(calls).toEqual([
-      'sound:land', 'burst:0:true',
+      'sound:land', 'burst:0:false',
       'sound:charge',
       'sound:cast', 'beam:1->3:ivo',
       'sound:hit', 'flash:3:hit:ivo',
@@ -283,7 +284,7 @@ describe('eventos -> resposta (espiao no lugar do renderer)', () => {
 
   it('hit sem alvo nao desenha nada; vitoria so na troca de winner', () => {
     const { calls, sink } = spy();
-    react({ tick: 1, type: 'hit', from: 0 } as GameEvent, sink, () => false);
+    react({ tick: 1, type: 'hit', from: 0 } as GameEvent, sink);
     expect(calls).toEqual([]);
     expect(wonNow(FIXTURE, { ...FIXTURE, winner: 2 })).toBe(2);
     expect(wonNow({ ...FIXTURE, winner: 2 }, { ...FIXTURE, winner: 2 })).toBeNull();
@@ -302,5 +303,25 @@ describe('cena de medida', () => {
     // Fixture + os 2 supremos light de cueEvents (brisa, bento), na vaga certa.
     expect(snap.events).toEqual([...FIXTURE.events, ...cueEvents(FIXTURE)]);
     expect(cueEvents(FIXTURE).map((e) => `${e.character}@${e.from}`)).toEqual(['brisa@0', 'bento@3']);
+  });
+});
+
+describe('cor do personagem como texto (HUD, resultado, MAGIA PRONTA)', () => {
+  // WCAG 2.x: luminancia relativa e razao de contraste. Texto grande (nome 38 px, resultado 30 px, pilula 20 px, negrito): 3:1.
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * ch(n >> 16) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
+  };
+  const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+  it('toda cor passa de 3:1 no escuro (sombra preta do HUD, #000b do resultado) e sob o texto da pilula MAGIA PRONTA', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const pill = /\.hud \.charge \{[^}]*?\bcolor: (#[0-9a-f]{6});/.exec(html)?.[1];
+    expect(pill, 'cor do texto de .hud .charge no index.html').toMatch(/^#[0-9a-f]{6}$/);
+    for (const [who, c] of Object.entries(CHARACTER_COLOR)) {
+      expect(ratio(c, '#000000'), `${who} ${c} no escuro`).toBeGreaterThanOrEqual(3);
+      expect(ratio(c, pill!), `${who} ${c} sob o texto ${pill}`).toBeGreaterThanOrEqual(3);
+    }
   });
 });

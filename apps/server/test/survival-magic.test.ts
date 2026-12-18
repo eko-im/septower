@@ -5,7 +5,7 @@ import { Match, Rng, ROSTER, PHYSICS, initPhysics, type CharacterId, type Diffic
 import { botTurn, type Bot } from '../src/room.js';
 
 const ids = ROSTER.map((r) => r.id) as CharacterId[];
-const SEEDS = 12; // rodizio: os 12 personagens aparecem por igual
+const SEEDS = 24; // rodizio: com 7 vagas, 24 seeds e o minimo em que os 24 personagens aparecem por igual (7 vezes cada)
 
 async function rounds(difficulty: DifficultyId, episode: EpisodeId) {
   await initPhysics();
@@ -39,5 +39,5 @@ describe('SURVIVAL: magia conta na rodada', () => {
     expect(r.perPlayer).toBeGreaterThanOrEqual(2);
     expect(r.zero).toBe(0);
     expect(r.loss).toBeLessThanOrEqual(0.25);
-  }, 400_000);
+  }, 800_000);
 });

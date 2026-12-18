@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROSTER } from '../../../packages/shared/src/roster.js';
-import { CAST_B, FIXTURE, recast } from '../src/demo.js';
+import { DEMO_CASTS, FIXTURE, recast } from '../src/demo.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const shots = fileURLToPath(new URL('../scripts/shots.mjs', import.meta.url));
@@ -50,12 +50,12 @@ describe('pixel-diff da arena sem teatro', () => {
     expect(src).toMatch(/!hd\.start\?\.inView/);
   });
 
-  it('match-7 e match-7-datacenter (?cast=b) juntas sentam os 12 bonecos, Dorval, Tavio, Jonas e Yara inclusive', () => {
-    expect(readFileSync(shots, 'utf8')).toMatch(/scene\('match-7-datacenter', '[^']*cast=b/);
-    const a = FIXTURE.seats.map((s) => s.character);
-    const b = recast(FIXTURE, CAST_B).seats.map((s) => s.character);
-    expect(b).toContain('dorval');
-    expect(b).toContain('tavio');
-    expect(new Set([...a, ...b])).toEqual(new Set(ROSTER.map((c) => c.id)));
+  it('as 5 cenas juntas sentam os 24 bonecos: a fixture (match-7, magic-hit) e as escalacoes b, c e d', () => {
+    const src = readFileSync(shots, 'utf8');
+    expect(src).toMatch(/scene\('match-7-datacenter', '[^']*cast=b/);
+    expect(src).toMatch(/scene\('lobby', '[^']*cast=c/);
+    expect(src).toMatch(/scene\('results', '[^']*cast=d/);
+    const seated = [FIXTURE, ...['b', 'c', 'd'].map((k) => recast(FIXTURE, DEMO_CASTS[k]!))].flatMap((f) => f.seats.map((s) => s.character));
+    expect(new Set(seated)).toEqual(new Set(ROSTER.map((c) => c.id)));
   });
 });

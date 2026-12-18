@@ -147,7 +147,7 @@ const checkLanding = (tag, l) => {
   if (l.cubes < 30) failures.push(`${tag}: torre demo com ${l.cubes} cubos (< 30)`);
 };
 
-await scene('lobby', 'demo=lobby');
+await scene('lobby', 'demo=lobby&cast=c');
 report.landing = { '1080p': await landing() };
 checkLanding('lobby', report.landing['1080p']);
 const match = await scene('match-7', 'demo=match');
@@ -161,9 +161,9 @@ if (match.nameFontPx < 28) failures.push(`match-7: nome com ${match.nameFontPx} 
 const magic = await scene('magic-hit', 'demo=magic');
 // Fixture: 2 cast (ivo -> bento, ciro light) + 2 de demo.ts cueEvents (brisa, bento light) = 4; o pool tem 3 raios.
 if (magic.beam < 3) failures.push(`magic-hit: ${magic.beam} raio(s) visivel(is), esperado 3`);
-await scene('results', 'demo=results');
-// Segunda escalacao: a fixture nao senta Dorval, Tavio e Dimas; aqui eles entram, para os 10 bonecos
-// passarem pelo pixel-diff (match-7 tem os outros 7).
+await scene('results', 'demo=results&cast=d');
+// Escalacoes extras (demo.ts DEMO_CASTS): a fixture (match-7, magic-hit) senta 7 dos 24; o lobby (c), os resultados (d)
+// e esta (b) sentam os outros 17, para todo boneco passar pelo pixel-diff.
 await scene('match-7-datacenter', 'demo=match&theme=datacenter&cast=b');
 
 // TV HD 1280x720, sem golden novo: so medidas. Cubo >= 16 px, 7 nomes >= 28 px e o Iniciar do lobby alcancavel (#19).

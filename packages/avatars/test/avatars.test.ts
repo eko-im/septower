@@ -35,8 +35,8 @@ describe('bonequinhos', () => {
   const mats = avatarMaterials(scene);
   const built = new Map(ids.map((id) => [id, buildAvatar(scene, id, mats)] as const));
 
-  test('o elenco tem 12 e cada um tem boneco (tirar 1 do AVATARS quebra aqui)', () => {
-    expect(ids).toHaveLength(12);
+  test('cada personagem do elenco tem boneco (tirar 1 do AVATARS quebra aqui)', () => {
+    expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
       expect(AVATARS[id], id).toBeDefined();
       const a = built.get(id)!;
@@ -172,11 +172,21 @@ describe('tracos do elenco ficticio', () => {
     expect(lum(AVATARS.zeno.top), 'camiseta clara').toBeGreaterThan(0.4);
   });
 
-  test('Bento: careca, barba curta ruiva, muito musculoso', () => {
+  test('Bento: dreads longos loiros, barba curta ruiva, muito musculoso', () => {
     for (const p of ['short-beard', 'muscles']) both('bento', p);
     expect(has('bento', 'db-shield')).toBe(true);
-    hairIn('bento', 'bald');
-    expect(hairMesh('bento'), 'careca sem malha de cabelo').toBe(false);
+    hairIn('bento', 'dreads');
+    expect(hairMesh('bento'), 'dreads com malha de cabelo').toBe(true);
+    const [r, g, b] = rgb(AVATARS.bento.hair);
+    expect(lum(AVATARS.bento.hair), 'loiro: cabelo claro').toBeGreaterThan(0.6);
+    expect(r > g && g > b, 'loiro: tom quente').toBe(true);
+    // Dreads longos descem abaixo do ombro no 3D (y < -0,8 ao lado do rosto) e no retrato (mecha ate y >= 80).
+    const pos = buildAvatar(scene, 'bento', mats).meshes.find((x) => x.name === 'bento:head:matte')!.getVerticesData('position')!;
+    let low = 0;
+    for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i]!) > 0.4 && pos[i + 1]! < -0.8) low++;
+    expect(low, 'dreads longos no 3D').toBeGreaterThan(20);
+    const ends = [...portraitSvg('bento').matchAll(/data-hair="dreads" x="[\d.-]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/g)].map((m) => Number(m[1]) + Number(m[2]));
+    expect(Math.max(...ends), 'dreads longos no retrato').toBeGreaterThanOrEqual(80);
     expect(AVATARS.bento.build.width, 'largo').toBeGreaterThanOrEqual(1.4);
     // Musculoso: bracos mais grossos que os de quem nao e.
     const arm = (id: 'bento' | 'brisa') => {
@@ -250,9 +260,93 @@ describe('tracos do elenco ficticio', () => {
     expect(low('brisa')).toBe(0);
   });
 
-  test('so o elenco tem boneco: ninguem fora dos 12', () => {
+  test('Nilo: forca do Hugo (mesmo corpo e meio blazer), cabelo volumoso, oculos redondos, diagrama de solucao', () => {
+    for (const p of ['round-glasses', 'solution-diagram']) both('nilo', p);
+    expect(has('nilo', 'half-blazer')).toBe(true);
+    expect(AVATARS.nilo.build).toEqual(AVATARS.hugo.build);
+    expect(AVATARS.hugo.props).toContain('half-blazer');
+    hairIn('nilo', 'afro');
+    expect(AVATARS.nilo.hairStyle).not.toBe(AVATARS.hugo.hairStyle);
+    expect(AVATARS.nilo.hair).not.toBe(AVATARS.hugo.hair);
+    expect(AVATARS.nilo.top).not.toBe(AVATARS.hugo.top);
+  });
+
+  test('Lia: forca do Ciro (mesmo corpo, calca e oculos redondos), chanel cacheado, lista de requisitos', () => {
+    for (const p of ['round-glasses', 'req-scroll']) both('lia', p);
+    expect(AVATARS.lia.build).toEqual(AVATARS.ciro.build);
+    expect(AVATARS.lia.bottom).toBe(AVATARS.ciro.bottom);
+    expect(AVATARS.ciro.props).toContain('round-glasses');
+    hairIn('lia', 'curly-bob');
+    expect(AVATARS.lia.hairStyle).not.toBe(AVATARS.ciro.hairStyle);
+    expect(AVATARS.lia.top).not.toBe(AVATARS.ciro.top);
+  });
+
+  test('Rita: coque escuro, headset com microfone, nada dos cabos do Jonas', () => {
+    for (const p of ['headset', 'support-ticket']) both('rita', p);
+    hairIn('rita', 'bun');
+    for (const p of AVATARS.jonas.props) expect(AVATARS.rita.props).not.toContain(p);
+  });
+
+  test('Ari: o proprio bot (nao o domador de drones do Tavio): cabeca de robo com antena, painel de LEDs e balao digitando', () => {
+    for (const p of ['chest-panel', 'typing-bubble']) both('ari', p);
+    hairIn('ari', 'robot');
+    expect(buildAvatar(scene, 'ari', mats).meshes.some((m) => m.name === 'ari:head:metal' && m.getTotalVertices() > 0)).toBe(true);
+    for (const p of AVATARS.tavio.props) expect(AVATARS.ari.props).not.toContain(p);
+  });
+
+  test('Vera: coque grisalho, oculos de armacao grossa e pilha de pastas', () => {
+    for (const p of ['thick-glasses', 'folder-stack']) both('vera', p);
+    hairIn('vera', 'bun');
+    expect(hairMesh('vera')).toBe(true);
+  });
+
+  test('Félix: entradas na testa, colarinho branco e calculadora', () => {
+    for (const p of ['shirt-collar', 'calculator']) both('felix', p);
+    expect(AVATARS.felix.hairStyle).toBe('receding');
+    expect(hairMesh('felix')).toBe(true);
+  });
+
+  test('Gilda: chanel cacheado prateado, lapis atras da orelha e livro-razao (nada da Lia)', () => {
+    for (const p of ['ear-pencil', 'ledger-book']) both('gilda', p);
+    hairIn('gilda', 'curly-bob');
+    expect(hairMesh('gilda')).toBe(true);
+    for (const p of AVATARS.lia.props) expect(AVATARS.gilda.props).not.toContain(p);
+  });
+
+  test('Pedro: cabelo raspado, bone e boleto com codigo de barras', () => {
+    for (const p of ['cap', 'barcode-slip']) both('pedro', p);
+    expect(AVATARS.pedro.hairStyle).toBe('buzz');
+    expect(hairMesh('pedro')).toBe(true);
+  });
+
+  test('Olga: cabelo preto liso penteado, broche de balanca e codigo de leis', () => {
+    for (const p of ['scales-pin', 'law-code']) both('olga', p);
+    expect(AVATARS.olga.hairStyle).toBe('slick');
+    expect(hairMesh('olga')).toBe(true);
+    expect(lum(AVATARS.olga.hair), 'cabelo preto').toBeLessThan(0.1);
+  });
+
+  test('Mara: cachos longos acobreados, cracha no cordao e prancheta da pesquisa de clima', () => {
+    for (const p of ['id-lanyard', 'survey-board']) both('mara', p);
+    expect(AVATARS.mara.hairStyle).toBe('long-curls');
+    expect(hairMesh('mara')).toBe(true);
+  });
+
+  test('Raul: topete castanho escuro, gravata e celular na mao', () => {
+    for (const p of ['necktie', 'smartphone']) both('raul', p);
+    expect(AVATARS.raul.hairStyle).toBe('swoop');
+    expect(hairMesh('raul')).toBe(true);
+  });
+
+  test('Caio: cabelo curto grisalho, oculos escuros e mala de amostras', () => {
+    for (const p of ['sunglasses', 'sample-case']) both('caio', p);
+    expect(AVATARS.caio.hairStyle).toBe('buzz');
+    expect(hairMesh('caio')).toBe(true);
+  });
+
+  test('so o elenco tem boneco: ninguem fora do elenco', () => {
     expect(Object.keys(AVATARS)).toHaveLength(ids.length);
-    expect(ids).toHaveLength(12);
+    expect(Object.keys(AVATARS).sort()).toEqual([...ids].sort());
   });
 
   test('sem marca de tecnologia: escudo, selo e prancheta sao genericos', () => {

@@ -3,7 +3,7 @@
 // Icones so do plano basico do Unicode (emoji falta em muito celular e no Chromium headless).
 import type { SelfSnapshot } from '@septower/shared/net';
 import { effectBase, type EffectBase, type EffectId } from '@septower/shared/view';
-import type { Modifiers } from '../../../packages/shared/src/roster.js';
+import type { CharacterId, Modifiers } from '../../../packages/shared/src/roster.js';
 
 export interface EffectView {
   icon: string;
@@ -42,7 +42,9 @@ export const effectView = (id: EffectId): EffectView => effectBaseView(effectBas
 
 /** Modificador continuo do personagem que vira etiqueta fixa no controle (o jogador sente e ve a regra). */
 export type TraitId = 'fallSpeedMul' | 'inputCooldownMul' | 'lowMassMul' | 'highCooldownMul' | 'gridSnap' | 'lostBlockPenalty' | 'finishHoldExtra'
-  | 'cableTie' | 'landFrictionMul' | 'hardDropMul';
+  | 'cableTie' | 'landFrictionMul' | 'hardDropMul' | 'chargeMul' | 'softDropMul' | 'rotateCooldownMul' | 'spawnLowerMeters' | 'autoOrient' | 'noHold'
+  | 'startHold' | 'noPreview' | 'lostChargeRefund' | 'spawnLock' | 'shieldEvery' | 'moveCooldownMul' | 'darkDurationMul' | 'magicCooldownMul'
+  | 'windMul' | 'spawnSpin' | 'hitCommission' | 'spawnOffset';
 
 export interface Trait {
   id: TraitId;
@@ -60,7 +62,10 @@ const sec = (s: number): string => String(s).replace('.', ',');
 export function traitChips(m: Modifiers): Trait[] {
   const out: Trait[] = [];
   if (m.fallSpeedMul !== 1) out.push({ id: 'fallSpeedMul', icon: '⇩', text: `pra ontem: queda +${pct(m.fallSpeedMul)}%` });
-  if (m.inputCooldownMul !== 1) out.push({ id: 'inputCooldownMul', icon: '»', text: `120 Hz: espera -${pct(m.inputCooldownMul)}%` });
+  if (m.inputCooldownMul !== 1) {
+    const text = m.inputCooldownMul < 1 ? `120 Hz: espera -${pct(m.inputCooldownMul)}%` : `comitê: espera +${pct(m.inputCooldownMul)}%`;
+    out.push({ id: 'inputCooldownMul', icon: m.inputCooldownMul < 1 ? '»' : '⌛', text });
+  }
   if (m.lowMassMul !== 1) {
     const where = m.lowMassBelowY < 0 ? 'na metade de baixo' : `até ${sec(m.lowMassBelowY)} m`;
     out.push({ id: 'lowMassMul', icon: '▼', text: `base +${pct(m.lowMassMul)}% de massa ${where}` });
@@ -74,8 +79,41 @@ export function traitChips(m: Modifiers): Trait[] {
   if (m.cableTie) out.push({ id: 'cableTie', icon: '◎', text: `abraçadeira: a cada ${m.cableTie.every} pousos, bloco firme ${sec(m.cableTie.seconds)} s` });
   if (m.landFrictionMul !== 1) out.push({ id: 'landFrictionMul', icon: '▤', text: `cálculo estrutural: +${pct(m.landFrictionMul)}% de atrito no pouso` });
   if (m.hardDropMul !== 1) out.push({ id: 'hardDropMul', icon: '⇊', text: `acabamento impecável: hard drop -${pct(m.hardDropMul)}%` });
+  if (m.chargeMul !== 1) {
+    const text = m.chargeMul > 1 ? `requisito bem escrito: carga +${pct(m.chargeMul)}% por pouso` : `fluxo de aprovação: carga -${pct(m.chargeMul)}% por pouso`;
+    out.push({ id: 'chargeMul', icon: '✦', text });
+  }
+  if (m.softDropMul !== 1) {
+    const text = m.softDropMul < 1 ? `só mais um detalhe: soft drop -${pct(m.softDropMul)}%` : `pagamento antecipado: soft drop +${pct(m.softDropMul)}%`;
+    out.push({ id: 'softDropMul', icon: '⇣', text });
+  }
+  if (m.rotateCooldownMul !== 1) {
+    const text = m.rotateCooldownMul < 1 ? `script pronto: girar espera -${pct(m.rotateCooldownMul)}%` : `mala pesada: girar espera +${pct(m.rotateCooldownMul)}%`;
+    out.push({ id: 'rotateCooldownMul', icon: '⟳', text });
+  }
+  if (m.spawnLowerMeters !== 0) out.push({ id: 'spawnLowerMeters', icon: '⤓', text: `plantão lotado: peça nasce ${sec(m.spawnLowerMeters)} m mais perto` });
+  if (m.autoOrient) out.push({ id: 'autoOrient', icon: '⟲', text: 'autocompletar: a peça nasce girada pro encaixe' });
+  if (m.holdSlots === 0) out.push({ id: 'noHold', icon: '∅', text: 'janela de contexto: sem hold' });
+  if (m.startHold) out.push({ id: 'startHold', icon: '▣', text: `arquivo organizado: começa com ${m.startHold} no hold` });
+  if (m.previewCount === 0) out.push({ id: 'noPreview', icon: '✉', text: 'aguardando protocolo: sem fila' });
+  if (m.lostChargeRefund > 0) out.push({ id: 'lostChargeRefund', icon: '↺', text: `estorno: bloco perdido soma ${Math.round(m.lostChargeRefund * 100)}% de um pouso à carga` });
+  if (m.spawnLockSeconds > 0) out.push({ id: 'spawnLock', icon: '⊘', text: `dupla conferência: peça nova travada ${sec(m.spawnLockSeconds)} s` });
+  if (m.shieldEvery) out.push({ id: 'shieldEvery', icon: '⛉', text: `provisão: a cada ${m.shieldEvery.every} pousos, 1 escudo` });
+  if (m.moveCooldownMul !== 1) {
+    const text = m.moveCooldownMul < 1 ? `pé na estrada: mover espera -${pct(m.moveCooldownMul)}%` : `partida dobrada: mover espera +${pct(m.moveCooldownMul)}%`;
+    out.push({ id: 'moveCooldownMul', icon: '⇄', text });
+  }
+  if (m.darkDurationMul !== 1) out.push({ id: 'darkDurationMul', icon: '⚖', text: `recurso: magia dark com prazo -${pct(m.darkDurationMul)}%` });
+  if (m.magicCooldownMul !== 1) out.push({ id: 'magicCooldownMul', icon: '§', text: `parecer prévio: recarga da magia +${pct(m.magicCooldownMul)}%` });
+  if (m.windMul !== 1) out.push({ id: 'windMul', icon: '☁', text: `pesquisa de clima: vento -${pct(m.windMul)}%` });
+  if (m.spawnSpin !== 0) out.push({ id: 'spawnSpin', icon: '↻', text: 'dinâmica de grupo: cada peça nasce ¼ de volta mais girada' });
+  if (m.hitCommission > 0) out.push({ id: 'hitCommission', icon: '$', text: `comissão: acerto dark adianta ${sec(m.hitCommission)} pouso da carga` });
+  if (m.spawnOffset !== 0) out.push({ id: 'spawnOffset', icon: '↔', text: `prospecção ativa: peça nasce ${sec(m.spawnOffset)} m fora do centro` });
   return out;
 }
+
+/** Prefixo da trava do proprio personagem (o motivo dele), na frente do tempo travado. */
+const LOCK_WHY: Readonly<Partial<Record<CharacterId, string>>> = { tavio: 'HTTP 429: ', jonas: 'alerta de manutenção: ', felix: 'dupla conferência: ' };
 
 export interface LockReason {
   /** Id do efeito, ou 'locked' para lockedTicks. */
@@ -89,7 +127,7 @@ export function lockReasons(seat: SelfSnapshot, tickHz: number): LockReason[] {
   const out: LockReason[] = [];
   if (seat.lockedTicks > 0) {
     const s = (Math.ceil((seat.lockedTicks / tickHz) * 10) / 10).toFixed(1).replace('.', ',');
-    const why = seat.character === 'tavio' ? 'HTTP 429: ' : seat.character === 'jonas' ? 'alerta de manutenção: ' : '';
+    const why = seat.character ? LOCK_WHY[seat.character] ?? '' : '';
     out.push({ id: 'locked', icon: '⊘', text: `${why}travado ${s} s` });
   }
   for (const e of seat.effects) {

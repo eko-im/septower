@@ -117,6 +117,14 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
   const R = RIG.headR;
   // Careca: sem touca nenhuma (a cabeca mostra a pele).
   if (style === 'bald') return;
+  if (style === 'robot') {
+    // Cabeca de robo (o proprio bot): tampa de metal, parafusos nas orelhas e antena com luz. O rosto de vinil fica a mostra.
+    k.box(o, 'metal', hex, [1.0, 0.16, 0.92], [0, 0.5, -0.04]);
+    for (const sg of [-1, 1]) k.cyl(o, 'metal', hex, 0.16, 0.24, 0.24, [sg * (R + 0.06), 0.02, 0], [0, 0, HALF_PI]);
+    k.cyl(o, 'metal', hex, 0.36, 0.035, 0.035, [0, 0.74, -0.04]);
+    k.ball(o, 'glow', '#ff5c5c', 0.13, [0, 0.94, -0.04], undefined, 1, undefined, 1.4);
+    return;
+  }
   // Touca de cabelo: elipsoide deslocado para cima e para tras (nao cobre olho nem boca).
   const flat = style === 'buzz' || style === 'receding' ? 0.5 : 0.62;
   // Entradas: a touca recua para tras e mostra a testa.
@@ -167,10 +175,10 @@ function hair(k: Kit, style: HairStyle, hex: string): void {
     }
   }
   if (style === 'dreads') {
-    // Dreads longos: mechas da touca ate o ombro, dos lados e atras.
+    // Dreads longos: mechas da touca descendo dos lados e atras ate abaixo do ombro.
     for (let i = 0; i < 11; i++) {
       const a = Math.PI * (0.38 + (i / 10) * 1.24);
-      k.cyl(o, 'matte', hex, 0.85, 0.11, 0.09, [0.5 * Math.sin(a), -0.2, 0.5 * Math.cos(a) - 0.04], [0.12 * Math.cos(a), 0, -0.12 * Math.sin(a)], 6);
+      k.cyl(o, 'matte', hex, 1.1, 0.11, 0.09, [0.52 * Math.sin(a), -0.35, 0.5 * Math.cos(a) - 0.04], [0.12 * Math.cos(a), 0, -0.12 * Math.sin(a)], 6);
     }
   }
   if (style === 'slick') k.ball(o, 'matte', hex, 0.42, [-0.18, 0.42, 0.22], [1.3, 0.35, 0.8], 1, [0, 0, 0.3]);
@@ -542,6 +550,175 @@ function prop(k: Kit, id: PropId, s: AvatarSpec): void {
       // Aneis dourados na mao esquerda.
       const o = { prop: id, part: 'armL' as const };
       for (const dx of [-0.04, 0.04]) k.ring(o, 'metal', '#e6c35a', 0.09, 0.025, [H.x + dx, H.y - 0.06, H.z * 0.3 + 0.07], [HALF_PI, 0, 0]);
+      return;
+    }
+    case 'solution-diagram': {
+      // Diagrama de solucao holografico na mao direita: 3 caixas ligadas por tracos de luz.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.32, H.z + 0.18];
+      for (const [dx, dy] of [[-0.15, 0.12], [0.15, 0.12], [0, -0.12]] as const) {
+        k.box(o, 'glow', s.glow, [0.13, 0.09, 0.02], [c[0]! + dx, c[1]! + dy, c[2]!], undefined, 2);
+      }
+      k.box(o, 'glow', s.glow, [0.17, 0.014, 0.014], [c[0]!, c[1]! + 0.12, c[2]!], undefined, 1.6);
+      for (const sg of [-1, 1]) k.box(o, 'glow', s.glow, [0.014, 0.2, 0.014], [c[0]! + sg * 0.075, c[1]!, c[2]!], [0, 0, sg * 0.6], 1.6);
+      return;
+    }
+    case 'req-scroll': {
+      // Lista de requisitos: rolo de papel na mao esquerda, folha desenrolada quase ate o chao, linhas na cor dela.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.05, H.z + 0.16];
+      k.cyl(o, 'matte', '#f4efe2', 0.36, 0.1, 0.1, c, [0, 0, HALF_PI]);
+      k.box(o, 'matte', '#fbf8ef', [0.3, 0.6, 0.012], [c[0]!, c[1]! - 0.33, c[2]! + 0.02]);
+      for (let i = 0; i < 5; i++) k.box(o, 'matte', s.accent, [0.2 - (i % 2) * 0.06, 0.018, 0.006], [c[0]! - (i % 2) * 0.03, c[1]! - 0.12 - i * 0.1, c[2]! + 0.03]);
+      return;
+    }
+    case 'headset': {
+      // Headset de atendimento: arco sobre a cabeca, conchas nas orelhas e microfone na frente da boca (cor dela).
+      const o = { prop: id, part: 'head' as const };
+      const R = RIG.headR;
+      k.box(o, 'matte', '#2a2d34', [1.08, 0.06, 0.12], [0, 0.6, -0.02]);
+      for (const sg of [-1, 1]) {
+        k.box(o, 'matte', '#2a2d34', [0.06, 0.6, 0.1], [sg * (R + 0.04), 0.3, -0.02]);
+        k.cyl(o, 'matte', '#2a2d34', 0.12, 0.3, 0.3, [sg * (R + 0.06), 0, 0], [0, 0, HALF_PI]);
+      }
+      k.box(o, 'matte', '#2a2d34', [0.035, 0.035, 0.68], [-0.4, -0.12, 0.25], [0.37, 0.66, 0]);
+      k.ball(o, 'matte', s.accent, 0.11, [-0.2, -0.25, 0.5]);
+      return;
+    }
+    case 'support-ticket': {
+      // Chamado impresso na mao direita: cartao branco, faixa na cor dela e o visto de resolvido.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y - 0.02, H.z + 0.2];
+      k.box(o, 'matte', '#ffffff', [0.3, 0.4, 0.025], c);
+      k.box(o, 'matte', s.accent, [0.3, 0.07, 0.03], [c[0]!, c[1]! + 0.165, c[2]!]);
+      k.box(o, 'matte', s.accent, [0.06, 0.16, 0.03], [c[0]! - 0.05, c[1]! - 0.06, c[2]! + 0.005], [0, 0, 0.7]);
+      k.box(o, 'matte', s.accent, [0.06, 0.26, 0.03], [c[0]! + 0.04, c[1]! - 0.02, c[2]! + 0.005], [0, 0, -0.6]);
+      return;
+    }
+    case 'chest-panel': {
+      // Painel no peito com 3 LEDs na cor dele.
+      const o = { prop: id, part: 'body' as const };
+      k.box(o, 'metal', '#2a2f3a', [0.5, 0.3, 0.03], [0, 0.95, torsoZ + 0.01]);
+      for (let i = 0; i < 3; i++) k.ball(o, 'glow', s.accent, 0.08, [-0.14 + i * 0.14, 0.95, torsoZ + 0.04]);
+      return;
+    }
+    case 'typing-bubble': {
+      // Balao holografico de "digitando" ao lado da cabeca: o bot sempre tem uma resposta a caminho.
+      const o = { prop: id, part: 'head' as const };
+      k.box(o, 'glow', s.glow, [0.56, 0.34, 0.03], [0.88, 0.55, 0.1]);
+      k.box(o, 'glow', s.glow, [0.12, 0.12, 0.03], [0.68, 0.36, 0.1], [0, 0, 0.785]);
+      for (let i = 0; i < 3; i++) k.ball(o, 'matte', '#1a1420', 0.08, [0.75 + i * 0.13, 0.55, 0.13]);
+      return;
+    }
+    case 'folder-stack': {
+      // Pilha de pastas no braco esquerdo: tres pastas pardas, cada uma com a etiqueta na cor dela.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.02, H.z + 0.22];
+      for (let i = 0; i < 3; i++) {
+        const y = c[1]! + i * 0.085;
+        k.box(o, 'matte', i === 1 ? '#d9b26a' : '#e8c27a', [0.42, 0.08, 0.32], [c[0]!, y, c[2]!], [0, 0, (i - 1) * 0.08]);
+        k.box(o, 'matte', s.accent, [0.1, 0.03, 0.06], [c[0]! + 0.12, y + 0.045, c[2]! + 0.1]);
+      }
+      return;
+    }
+    case 'calculator': {
+      // Calculadora na mao direita: corpo grafite, visor na cor dele e teclas claras.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.02, H.z + 0.2];
+      k.box(o, 'matte', '#33363d', [0.3, 0.4, 0.05], c);
+      k.box(o, 'glow', s.accent, [0.24, 0.08, 0.02], [c[0]!, c[1]! + 0.12, c[2]! + 0.03]);
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) k.box(o, 'matte', '#e6e8ec', [0.06, 0.05, 0.02], [c[0]! - 0.08 + j * 0.08, c[1]! - 0.01 - i * 0.07, c[2]! + 0.03]);
+      }
+      return;
+    }
+    case 'ear-pencil': {
+      // Lapis amarelo deitado sobre a orelha direita: borracha rosa atras, ponta de grafite na frente.
+      const o = { prop: id, part: 'head' as const };
+      const x = RIG.headR + 0.03;
+      k.cyl(o, 'matte', '#f2c230', 0.5, 0.06, 0.06, [x, 0.14, 0], [HALF_PI, 0, 0]);
+      k.ball(o, 'matte', '#f48fb1', 0.07, [x, 0.14, -0.27]);
+      k.cyl(o, 'matte', '#3a3a3a', 0.1, 0, 0.06, [x, 0.14, 0.3], [HALF_PI, 0, 0]);
+      return;
+    }
+    case 'ledger-book': {
+      // Livro-razao na mao esquerda: capa na cor dela, miolo creme e a fita vermelha do marcador.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.05, H.z + 0.2];
+      k.box(o, 'matte', s.accent, [0.36, 0.46, 0.12], c);
+      k.box(o, 'matte', '#f6efd8', [0.33, 0.42, 0.09], [c[0]! + 0.02, c[1]!, c[2]!]);
+      k.box(o, 'matte', '#c62828', [0.04, 0.2, 0.02], [c[0]! - 0.06, c[1]! - 0.3, c[2]! + 0.04]);
+      return;
+    }
+    case 'barcode-slip': {
+      // Boleto na mao esquerda: papel branco deitado, faixa na cor dele e o codigo de barras.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.04, H.z + 0.2];
+      k.box(o, 'matte', '#ffffff', [0.5, 0.28, 0.02], c);
+      k.box(o, 'matte', s.accent, [0.5, 0.06, 0.025], [c[0]!, c[1]! + 0.11, c[2]!]);
+      for (let i = 0; i < 9; i++) k.box(o, 'matte', '#111111', [i % 3 === 0 ? 0.03 : 0.015, 0.12, 0.025], [c[0]! - 0.2 + i * 0.05, c[1]! - 0.04, c[2]! + 0.005]);
+      return;
+    }
+    case 'law-code': {
+      // Codigo de leis grosso na mao esquerda: capa na cor dela, miolo creme e as faixas douradas da lombada.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y + 0.06, H.z + 0.2];
+      k.box(o, 'matte', s.accent, [0.34, 0.46, 0.2], c);
+      k.box(o, 'matte', '#f6efd8', [0.31, 0.42, 0.17], [c[0]! + 0.02, c[1]!, c[2]!]);
+      for (const dy of [-0.14, 0.14]) k.box(o, 'metal', '#e6c35a', [0.35, 0.03, 0.21], [c[0]!, c[1]! + dy, c[2]!]);
+      return;
+    }
+    case 'scales-pin': {
+      // Broche de balanca no peito: haste, travessa e os dois pratos dourados virados para a frente.
+      const o = { prop: id, part: 'body' as const };
+      const x = -0.16, y = 1.0, z = torsoZ + 0.01;
+      k.box(o, 'metal', '#e6c35a', [0.015, 0.12, 0.015], [x, y, z]);
+      k.box(o, 'metal', '#e6c35a', [0.14, 0.012, 0.015], [x, y + 0.05, z]);
+      for (const sg of [-1, 1]) k.cyl(o, 'metal', '#e6c35a', 0.01, 0.05, 0.05, [x + sg * 0.065, y + 0.01, z], [HALF_PI, 0, 0]);
+      return;
+    }
+    case 'id-lanyard': {
+      // Cracha no cordao: cordao na cor dela no pescoco, cartao branco no peito com faixa e foto.
+      const o = { prop: id, part: 'body' as const };
+      k.ring(o, 'matte', s.accent, 0.5, 0.02, [0, 1.16, 0.08], [0.35, 0, 0]);
+      k.box(o, 'matte', '#ffffff', [0.18, 0.24, 0.02], [0, 0.88, torsoZ + 0.01]);
+      k.box(o, 'matte', s.accent, [0.18, 0.05, 0.025], [0, 0.98, torsoZ + 0.012]);
+      k.box(o, 'matte', '#90a4ae', [0.07, 0.08, 0.025], [-0.04, 0.88, torsoZ + 0.012]);
+      return;
+    }
+    case 'survey-board': {
+      // Prancheta da pesquisa de clima na mao direita: papel branco, prendedor e as 3 carinhas (verde, amarela e a cor dela).
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.02, H.z + 0.2];
+      k.box(o, 'matte', '#8d6e4a', [0.32, 0.44, 0.025], c);
+      k.box(o, 'matte', '#ffffff', [0.27, 0.36, 0.03], [c[0]!, c[1]! - 0.02, c[2]!]);
+      k.box(o, 'metal', '#c9ccd2', [0.1, 0.04, 0.035], [c[0]!, c[1]! + 0.2, c[2]!]);
+      ['#43a047', '#fdd835', s.accent].forEach((hex, i) => k.ball(o, 'matte', hex, 0.07, [c[0]! - 0.07, c[1]! + 0.09 - i * 0.1, c[2]! + 0.02], [1, 1, 0.4]));
+      return;
+    }
+    case 'necktie': {
+      // Gravata na cor dele: no no pescoco, lamina comprida pelo peito e uma listra na cor do brilho.
+      const o = { prop: id, part: 'body' as const };
+      k.box(o, 'matte', s.accent, [0.11, 0.08, 0.05], [0, 1.15, torsoZ + 0.01]);
+      k.box(o, 'matte', s.accent, [0.13, 0.4, 0.04], [0, 0.9, torsoZ + 0.01]);
+      k.box(o, 'matte', s.glow, [0.135, 0.03, 0.045], [0, 0.97, torsoZ + 0.012]);
+      return;
+    }
+    case 'smartphone': {
+      // Celular na mao direita: corpo preto e a tela acesa na cor do brilho dele.
+      const o = { prop: id, part: 'armR' as const };
+      const c = [H.x, H.y + 0.04, H.z + 0.16];
+      k.box(o, 'matte', '#15171c', [0.14, 0.26, 0.03], c);
+      k.box(o, 'glow', s.glow, [0.12, 0.21, 0.01], [c[0]!, c[1]!, c[2]! + 0.02], undefined, 1.3);
+      return;
+    }
+    case 'sample-case': {
+      // Mala de amostras de couro na mao esquerda: corpo na cor dele, alca escura em cima e dois fechos dourados.
+      const o = { prop: id, part: 'armL' as const };
+      const c = [H.x, H.y - 0.26, H.z];
+      k.box(o, 'matte', s.accent, [0.16, 0.36, 0.52], c);
+      k.box(o, 'matte', '#3e2723', [0.05, 0.06, 0.2], [c[0]!, c[1]! + 0.21, c[2]!]);
+      for (const dz of [-0.16, 0.16]) k.box(o, 'metal', '#e6c35a', [0.17, 0.05, 0.05], [c[0]!, c[1]! + 0.12, c[2]! + dz]);
       return;
     }
     default: {

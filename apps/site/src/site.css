@@ -178,7 +178,7 @@ h1 span { color: var(--st-gold); }
 .cast-card strong { font-size: 1.125rem; }
 .cast-role { color: var(--st-gold); font-size: .8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .cast-title { color: var(--st-muted); font-size: .875rem; line-height: 1.35; }
-/* Faixa do hero: os 12 retratos sobrepostos, link para a grade do elenco. */
+/* Faixa do hero: os retratos do elenco sobrepostos, link para a grade do elenco. */
 .hero-cast {
   display: inline-flex;
   flex-wrap: wrap;
@@ -191,8 +191,8 @@ h1 span { color: var(--st-gold); }
   font-weight: 600;
   font-size: .9375rem;
 }
-/* 12 rostos sobrepostos cabem até em 320 px: tamanho e sobreposição acompanham a largura. */
-.hero-cast-faces { display: flex; max-width: 100%; }
+/* Em 320 px cabem 12 rostos por linha (28,8 px, 6,4 px sobrepostos): o elenco quebra em linhas centradas. */
+.hero-cast-faces { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; }
 .hero-cast-faces img {
   width: clamp(1.75rem, 9vw, 2.25rem);
   height: clamp(1.75rem, 9vw, 2.25rem);

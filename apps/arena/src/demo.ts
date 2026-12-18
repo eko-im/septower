@@ -94,10 +94,14 @@ export function towerize(fixture: MatchSnapshot = FIXTURE, height = 12): DemoMat
 }
 
 /**
- * Segunda escalacao para screenshot: a fixture senta 7 dos 12 (sem Dorval, Tavio, Dimas, Jonas e Yara).
- * Troca so o personagem de 5 vagas, para o pixel-diff de uma cena desenhar os bonecos que faltam.
+ * Escalacoes extras para screenshot: a fixture senta 7 dos 24. Cada uma troca so o personagem de algumas vagas, para o
+ * pixel-diff desenhar os outros 17: `b` em match-7-datacenter, `c` no lobby, `d` nos resultados.
  */
-export const CAST_B: Readonly<Record<number, CharacterId>> = { 0: 'dorval', 1: 'jonas', 2: 'yara', 4: 'tavio', 5: 'dimas' };
+export const DEMO_CASTS: Readonly<Record<string, Readonly<Record<number, CharacterId>>>> = {
+  b: { 0: 'dorval', 1: 'jonas', 2: 'yara', 4: 'tavio', 5: 'dimas' },
+  c: { 0: 'nilo', 1: 'lia', 2: 'rita', 3: 'ari', 4: 'vera', 5: 'felix', 6: 'gilda' },
+  d: { 0: 'pedro', 1: 'olga', 2: 'mara', 4: 'raul', 5: 'caio' },
+};
 
 export function recast(fixture: MatchSnapshot, cast: Readonly<Record<number, CharacterId>>): MatchSnapshot {
   return { ...fixture, seats: fixture.seats.map((s) => ({ ...s, character: cast[s.index] ?? s.character })) };

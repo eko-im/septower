@@ -44,6 +44,10 @@ export interface GameEvent {
   to?: number;
   side?: 'light' | 'dark';
   character?: CharacterId;
+  /** Magia (cast light ou hit) que nao mudou nada: sem peca, sem hold, torre vazia ou nao coube. A arena mostra "sem efeito". */
+  noEffect?: true;
+  /** land: a peca pousou em hard drop (sim.ts seat.hard no pouso). A arena le daqui: o soft rapido passa de 12 m/s. */
+  hard?: true;
 }
 
 /** Corpo por tick: so id + pose. A forma vai uma vez em BodyShape. */
@@ -79,6 +83,8 @@ export interface SeatSnapshot {
   /** null = vidas sem limite (RACE). JSON nao tem Infinity. */
   lives: number | null;
   lostBlocks: number;
+  /** Pecas nascidas (sim.ts piecesSpawned). O Hold e as trocas de magia (Lia light, Rita dark) nao contam: o corpo novo da troca nao e peca nova. */
+  piecesSpawned: number;
   /** Topo da torre, m acima do pedestal. */
   height: number;
   queue: PieceKind[];

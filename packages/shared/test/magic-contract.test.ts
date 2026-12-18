@@ -82,7 +82,7 @@ describe('fixture packages/shared/fixtures/snapshot-7.json', () => {
   });
 
   it('eventos e corpos so usam chaves do contrato (a arena programa em cima da fixture)', () => {
-    const eventKeys = new Set(['tick', 'type', 'from', 'to', 'side', 'character']);
+    const eventKeys = new Set(['tick', 'type', 'from', 'to', 'side', 'character', 'noEffect', 'hard']);
     for (const e of fixture.events) {
       expect(Object.keys(e).filter((k) => !eventKeys.has(k))).toEqual([]);
       expect(Number.isInteger(e.tick) && Number.isInteger(e.from)).toBe(true);

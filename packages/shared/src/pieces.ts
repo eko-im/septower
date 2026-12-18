@@ -31,6 +31,21 @@ export function rotateCells(cells: readonly Cell[], axis: Axis, dir: 1 | -1): Ce
   });
 }
 
+/** Celulas ligadas pelas faces: uma peca so, sem pedaco solto (Raul: o desconto nao parte a peca). */
+export function cellsConnected(cells: readonly Cell[]): boolean {
+  if (cells.length === 0) return true;
+  const left = new Set(cells.map(String));
+  const stack = [cells[0]!];
+  left.delete(String(cells[0]));
+  while (stack.length > 0) {
+    const [x, y, z] = stack.pop()!;
+    for (const n of [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]] as Cell[]) {
+      if (left.delete(String(n))) stack.push(n);
+    }
+  }
+  return left.size === 0;
+}
+
 /** Saco de 7 (justo): todas as vagas recebem a mesma sequencia para a mesma seed. */
 export class PieceBag {
   private bag: PieceKind[] = [];
