@@ -995,10 +995,13 @@ export class Match {
     }
   }
 
-  /** Rita e Ari: a peca ativa vai ao melhor encaixe (giro e coluna do bot), na altura em que esta. false = nao coube. */
+  /**
+   * Rita e Ari: a peca ativa vai ao melhor encaixe (giro e coluna do bot), na altura em que esta. false = nao coube.
+   * Com o giro travado (Daily Surpresa da Brisa) so muda a coluna: a peca fica no giro em que esta.
+   */
   private placeBest(seat: SeatState): boolean {
     const p = seat.active;
-    const plan = p && bestPlacement(this, seat);
+    const plan = p && bestPlacement(this, seat, p.cells, seat.fx.has('rotation-lock') ? [] : this.difficulty.rotationAxes);
     if (!p || !plan) return false;
     const pos = { x: seat.originX + plan.x, y: p.body.translation().y, z: plan.z };
     if (!this.inLane(seat, plan.cells, pos) || !this.canPlace(plan.cells, pos, p.body)) return false;

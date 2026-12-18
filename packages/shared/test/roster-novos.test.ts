@@ -1103,3 +1103,38 @@ describe('Pecas nascidas no snapshot (perda de blocos do playtest)', () => {
     m.free();
   });
 });
+
+describe('Giro travado (Daily Surpresa da Brisa) no encaixe automatico', () => {
+  const key = (cells: readonly (readonly number[])[]) => cells.map((c) => c.join(',')).sort().join(';');
+  /** Gira a peca da vez para fora do melhor giro, trava o giro se `locked` e lanca a light de `who` (a peca vai ao encaixe). */
+  const turn = (who: 'rita' | 'ari', locked: boolean) => {
+    const m = make([who, 'brisa']);
+    const s = m.seats[0]!;
+    if (who === 'rita') { s.forcedNext = 'I'; send(m, 0, { t: 'hold', slot: 0 }); } // I: deitado e o melhor encaixe livre
+    const p = s.active!;
+    send(m, 0, { t: 'rotate', axis: 'z', dir: 1 }); // o Ari nasce no melhor giro (Autocompletar): sai dele
+    const before = key(p.cells);
+    if (locked) {
+      charged(m, 1);
+      send(m, 1, { t: 'magic', side: 'dark', target: 0 });
+    }
+    expect(s.fx.has('rotation-lock')).toBe(locked);
+    const want = bestPlacement(m, s, p.cells, locked ? [] : m.difficulty.rotationAxes)!;
+    charged(m, 0);
+    send(m, 0, { t: 'magic', side: 'light' });
+    const out = { same: s.active === p, before, after: key(p.cells), want: key(want.cells), x: p.body.translation().x - s.originX, wantX: want.x };
+    m.free();
+    return out;
+  };
+
+  it('Acesso Remoto (Rita) e Piloto Automatico (Ari) com o giro travado: so a coluna muda, a peca fica no giro', () => {
+    for (const who of ['rita', 'ari'] as const) {
+      const free = turn(who, false), locked = turn(who, true);
+      expect(free.after, `${who} sem trava: gira para o melhor encaixe`).not.toBe(free.before); // o teste morde
+      expect(free.after).toBe(free.want);
+      expect(locked.same).toBe(true);
+      expect(locked.after, `${who} com o giro travado`).toBe(locked.before);
+      expect(locked.x, `${who}: coluna do melhor encaixe no giro em que esta`).toBeCloseTo(locked.wantX, 6);
+    }
+  });
+});
