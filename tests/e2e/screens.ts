@@ -37,13 +37,22 @@ export function watch(name: string, page: any): Screen {
 }
 
 /** Espera ate `pred` valer sobre as mensagens recebidas (checa a cada mensagem nova). */
-export function until<T>(s: Screen, what: string, pred: (msgs: ServerMsg[]) => T | undefined | null | false, ms = WAIT_MS): Promise<T> {
+export function until<T>(s: Screen, what: string, pred: (msgs: ServerMsg[]) => T | undefined | null | false,
+  ms = WAIT_MS, signal?: AbortSignal): Promise<T> {
   return new Promise((ok, fail) => {
+    signal?.throwIfAborted();
+    const dispose = () => {
+      s.waiters.delete(tryIt);
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+    };
+    const cancel = () => { dispose(); fail(signal?.reason); };
     const tryIt = () => {
       const v = pred(s.msgs);
-      if (v) { s.waiters.delete(tryIt); clearTimeout(timer); ok(v); }
+      if (v) { dispose(); ok(v); }
     };
-    const timer = setTimeout(() => { s.waiters.delete(tryIt); fail(new Error(`${s.name}: ${what} nao aconteceu em ${ms} ms`)); }, ms);
+    const timer = setTimeout(() => { dispose(); fail(new Error(`${s.name}: ${what} nao aconteceu em ${ms} ms`)); }, ms);
+    signal?.addEventListener('abort', cancel, { once: true });
     s.waiters.add(tryIt);
     tryIt();
   });

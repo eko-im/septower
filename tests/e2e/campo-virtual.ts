@@ -20,10 +20,9 @@
 //   PLAYWRIGHT=/tmp/pw/node_modules/playwright/index.js OUT=/tmp/campo npm run campo:virtual
 // Precisa do Chromium e do WebKit do Playwright (`npx playwright install chromium webkit`).
 // Sai com 1 e lista as falhas se algo nao bater; o veredito fica em $OUT/campo-virtual.json.
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { platform, release, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -32,8 +31,8 @@ import WebSocket from 'ws';
 import { matchRules } from '@septower/shared';
 import type { ResultRow } from '@septower/shared/net';
 import type { CharacterId } from '@septower/shared/view';
-import { decodePng } from './png.js';
-import { QUIET_ZONE_MODULES, checkJoinUrl, readQr, redact } from './qr.js';
+import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal } from './campo.js';
+import { QUIET_ZONE_MODULES, redact } from './qr.js';
 import {
   GRID_STEP, HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, seatOf, selfOf, shapeKey, shapeOf, until,
   watch, type Screen,
@@ -59,8 +58,6 @@ const TAP_MS = 30_000;
 const EFFECT_MS = 3_000;
 /** Toques por celular para provar mover e girar; toque sem efeito ou peca nova tenta de novo. */
 const PROBE_TRIES = 4;
-/** Os mesmos flags da TV e do eight-screens.ts: GL por software, sem depender da GPU do Mac. */
-const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 /** Tavio joga pela sombra do Copiloto (placementHint); o outro solta espalhando as pecas, como em eight-screens.ts. */
 const COPILOT: CharacterId = 'tavio';
 const MOVES = [0, -2, 2, -1, 1] as const;
@@ -141,55 +138,6 @@ async function probeProduction(base: string) {
     landingAssets: remote,
     landingSameAsLocalBuild: local === null ? null : remote.length > 0 && JSON.stringify(remote) === JSON.stringify(local),
   };
-}
-
-// ---- servidor local configurado como producao (so sem a chave de producao) ----
-function freePort(): Promise<number> {
-  return new Promise((ok, fail) => {
-    const s = createServer();
-    s.once('error', fail);
-    s.listen(0, '127.0.0.1', () => {
-      const a = s.address();
-      s.close(() => ok(typeof a === 'object' && a ? a.port : 0));
-    });
-  });
-}
-async function startLocal(): Promise<{ base: string; key: string; server: ChildProcess }> {
-  const port = await freePort();
-  // *.localhost resolve para o proprio Mac (RFC 6761) e nao e "localhost": a arena mostra o QR, como com PUBLIC_URL publico.
-  const base = `http://campo.localhost:${port}`;
-  const key = randomBytes(24).toString('base64url');
-  const env: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith('SEPTOWER_')) env[k] = v;
-  Object.assign(env, {
-    PORT: String(port), HOST: '127.0.0.1', PUBLIC_URL: base,
-    SEPTOWER_ACCESS_KEY: key,
-    // Login Google ligado como no Fly: o QR passa a levar o convite da sala, nunca a chave. Nada aqui fala com o Google.
-    SEPTOWER_GOOGLE_CLIENT_ID: 'campo-virtual.apps.googleusercontent.com',
-    SEPTOWER_GOOGLE_CLIENT_SECRET: randomBytes(24).toString('base64url'),
-    SEPTOWER_SESSION_SECRET: randomBytes(32).toString('base64url'),
-    SEPTOWER_GOOGLE_DOMAINS: '*',
-  });
-  const server = spawn(join(root, 'node_modules/.bin/tsx'), [join(root, 'apps/server/src/main.ts')], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let serverLog = '';
-  server.stderr!.on('data', (d: Buffer) => { serverLog += d.toString(); });
-  await new Promise<void>((ok, fail) => {
-    const timer = setTimeout(() => fail(new Error(`servidor local nao subiu em 30 s\n${serverLog}`)), 30_000);
-    server.stdout!.on('data', (d: Buffer) => {
-      serverLog += d.toString();
-      if (/arena http:\/\/\S+\/arena\//.test(serverLog)) { clearTimeout(timer); ok(); }
-    });
-    server.on('exit', (code) => { clearTimeout(timer); fail(new Error(`servidor local saiu (${code})\n${serverLog}`)); });
-  });
-  return { base, key, server };
-}
-
-function readKeyFile(path: string): string {
-  const mode = statSync(path).mode & 0o777;
-  if (mode & 0o077) throw new Error(`CAMPO_ACCESS_KEY_FILE precisa de permissao 0600 (tem ${mode.toString(8)})`);
-  const key = readFileSync(path, 'utf8').trim();
-  if (!key) throw new Error('CAMPO_ACCESS_KEY_FILE vazio');
-  return key;
 }
 
 /** Safari do iOS de verdade, no simulador: so com o Xcode completo. Sem ele, registra o motivo. */
@@ -276,38 +224,13 @@ try {
   const arena = watch('arena', arenaPage);
   screens.push(arena);
   tested = arena;
-  await arenaPage.goto(`${base}/arena/?k=${encodeURIComponent(key)}&engine=webgl&quality=low`);
-  check(!new URL(arenaPage.url()).searchParams.has('k'), 'arena: a chave saiu da barra de endereco');
-  await arenaPage.waitForSelector('.lobby .code:not(:empty)');
-  const code = ((await arenaPage.textContent('.lobby .code')) ?? '').trim();
-  const sel = (i: number) => arenaPage.locator('.lobby select').nth(i);
-  await sel(2).selectOption('RACE');
-  await sel(3).selectOption('INTERN');
-  await until(arena, 'config RACE/INTERN sem bots', (m) => {
-    const c = lastOf(m, 'room')?.state.config;
-    return c?.mode === 'RACE' && c.difficulty === 'INTERN' && c.bots === 0;
-  });
-  await arenaPage.waitForFunction(() => {
-    const q = document.querySelector<HTMLImageElement>('.lobby .qr');
-    return !!q && !q.hidden && q.complete && q.naturalWidth > 0;
-  });
+  const { tvPng, cropPng, tvQr, code, keyCleared, decoded, link, same, cleared } = await readArenaQr(arena, base, key);
+  check(keyCleared, 'arena: a chave saiu da barra de endereco');
   log(`sala ${code}`);
 
-  // 2) QR pelos pixels: a tela inteira da TV (o que a camera ve) e o recorte do QR. Os PNG ficam na memoria ate o QR
-  // passar: se o link levasse a chave do time, ela nao iria ao disco.
-  const tvPng: Buffer = await arenaPage.screenshot();
-  const cropPng: Buffer = await arenaPage.locator('.lobby .qr').screenshot();
-  const tvQr = readQr(decodePng(tvPng));
-  const cropQr = readQr(decodePng(cropPng));
   check(tvQr !== null, 'QR decodificado dos pixels da tela inteira da arena');
-  if (!tvQr) throw new Halt('QR ilegivel no screenshot da arena: o link nao foi aberto');
-  const decoded = tvQr.data;
-  const link = checkJoinUrl(decoded, new URL(base).origin, code);
   // O convite tambem e segredo fora do link: no cookie septower_j e nos erros do Playwright.
   if (link.invite) addSecret(link.invite);
-  const joinUrl = roomOf(arena)?.joinUrl;
-  const printed = ((await arenaPage.textContent('.lobby .url')) ?? '').trim();
-  const same = { crop: cropQr?.data === decoded, server: decoded === joinUrl, printed: printed === decoded };
   check(link.ok, `link do QR: /play/ da sala ${code}, so com o convite (?j=), sem a chave (?k=): ${decoded}${link.problems.length ? ` (${link.problems.join('; ')})` : ''}`);
   check(same.crop, 'recorte do QR decodifica no mesmo link');
   check(same.server, 'link do QR igual ao joinUrl que o servidor mandou a arena');
@@ -320,7 +243,7 @@ try {
     access: link.access, room: link.room, sameAsCrop: same.crop, sameAsServer: same.server, sameAsPrinted: same.printed,
   };
   // O link so abre no simulador e nos celulares se todas as conferencias do QR passaram.
-  if (!link.ok || !same.crop || !same.server || !same.printed) throw new Halt('QR reprovado: o link nao foi aberto no simulador nem nos celulares');
+  if (!cleared) throw new Halt('QR reprovado: o link nao foi aberto no simulador nem nos celulares');
   qrCleared = true;
   save('01-arena-lobby-qr.png', tvPng);
   save('02-qr-recorte.png', cropPng);
