@@ -1,7 +1,7 @@
 // Ambiente e portão do QR comuns ao campo virtual e aos aparelhos físicos do #42.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import type { EventEmitter } from 'node:events';
+import { once, type EventEmitter } from 'node:events';
 import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,18 @@ export async function withShutdown(run: AbortController, main: () => Promise<voi
     active = new AbortController();
     try { await cleanup(active.signal); }
     finally { for (const name of signals) source.off(name, interrupt); }
+  }
+}
+
+/** O Playwright não aceita AbortSignal em click. Liberar o finally para fechar a TV e parar as reservas em paralelo. */
+export async function watchArena<T>(signal: AbortSignal, work: () => Promise<T>) {
+  signal.throwIfAborted();
+  const listener = new AbortController();
+  try {
+    const aborted = once(signal, 'abort', { signal: listener.signal }).then(() => { throw signal.reason; });
+    return await Promise.race([aborted, work()]);
+  } finally {
+    listener.abort();
   }
 }
 

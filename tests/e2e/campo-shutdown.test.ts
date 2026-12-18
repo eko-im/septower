@@ -1,7 +1,7 @@
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { setImmediate } from 'node:timers/promises';
 import { expect, it, vi } from 'vitest';
-import { withShutdown } from './campo.js';
+import { watchArena, withShutdown } from './campo.js';
 import { until, type Screen } from './screens.js';
 
 it.each(['SIGINT', 'SIGTERM', 'SIGHUP'])('%s interrompe o campo, não o encerramento das duas reservas', async (name) => {
@@ -42,4 +42,23 @@ it('o prazo da reserva interrompe a espera da TV sem depender de outra mensagem'
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('Ctrl+C libera a reserva mesmo com o clique Iniciar bloqueado até fechar a TV', async () => {
+  const events = new EventEmitter();
+  const run = new AbortController();
+  const trace: string[] = [];
+  const click = async () => {
+    trace.push('aguardando botão habilitado');
+    await once(events, 'close');
+    throw new Error('TV fechada');
+  };
+  const task = withShutdown(run, () => watchArena(run.signal, click), async () => {
+    trace.push('stop');
+    events.emit('close');
+  }, events);
+  events.emit('SIGINT', 'SIGINT');
+  await expect(task).rejects.toThrow('SIGINT');
+  expect(trace).toEqual(['aguardando botão habilitado', 'stop']);
+  expect(events.listenerCount('close')).toBe(0);
 });

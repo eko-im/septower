@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { APPIUM_DOC, Phone, prepareFarm, redactFarm } from './campo-appium.js';
-import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal, withShutdown } from './campo.js';
+import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal, watchArena, withShutdown } from './campo.js';
 import { redact } from './qr.js';
 import { GRID_STEP, HARD_MIN_MS, activeBody, aim, fastestActive, resultsOf, roomOf, seatOf, shapeKey, shapeOf, until, watch, type Screen } from './screens.js';
 
@@ -113,7 +113,7 @@ async function joinRoom(p: Phone, url: string, code: string) {
 async function play(arena: Screen, players: Phone[]) {
   await until(arena, 'vagas prontas', () => players.every((p) => roomOf(arena)?.seats.some((s) =>
     s.connected && s.ready && !s.bot && s.name === p.label && s.character === p.character)), undefined, signal);
-  await arena.page.click('.lobby button.big');
+  await arena.page.click('.lobby button.big', { timeout: 15_000 });
   await until(arena, 'rodada iniciada', () => roomOf(arena)?.phase === 'playing', undefined, signal);
   const over = () => signal.aborted || roomOf(arena)?.phase === 'results';
   const seats = players.map((p) => {
@@ -216,7 +216,7 @@ async function play(arena: Screen, players: Phone[]) {
   }));
 }
 
-let browser: { close(): Promise<void> } | undefined;
+let browser: { close(options: { reason: string }): Promise<void> } | undefined;
 let phones: Phone[] = [];
 let timer: NodeJS.Timeout | undefined;
 async function run() {
@@ -265,7 +265,7 @@ async function run() {
     }
   }));
   const players = joined.filter((p) => p !== null);
-  if (players.length) await play(arena, players);
+  if (players.length) await watchArena(signal, () => play(arena, players));
   signal.throwIfAborted();
 }
 
@@ -274,7 +274,7 @@ async function cleanup(receipts: AbortSignal) {
   await Promise.all([
     ...phones.map((p) => p.stop(receipts).catch((e) => fail(`${p.label} encerramento`, e))),
     stopChild(tunnel).catch((e) => fail('túnel', e)), stopChild(server).catch((e) => fail('servidor', e)),
-    browser?.close().catch((e: Error) => fail('arena', e)),
+    browser?.close({ reason: signal.aborted ? 'campo interrompido' : 'campo encerrado' }).catch((e: Error) => fail('arena', e)),
   ]);
   report.devices = phones.map((p) => p.evidence);
   report.deviceMinutes = phones.every((p) => p.evidence.status === 'COMPLETED' && typeof p.evidence.deviceMinutes?.total === 'number')
