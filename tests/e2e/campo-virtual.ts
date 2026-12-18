@@ -22,7 +22,7 @@
 // Sai com 1 e lista as falhas se algo nao bater; o veredito fica em $OUT/campo-virtual.json.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { platform, release, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -31,7 +31,7 @@ import WebSocket from 'ws';
 import { matchRules } from '@septower/shared';
 import type { ResultRow } from '@septower/shared/net';
 import type { CharacterId } from '@septower/shared/view';
-import { SOFTWARE_GL, readArenaQr, startLocal } from './campo.js';
+import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal } from './campo.js';
 import { QUIET_ZONE_MODULES, redact } from './qr.js';
 import {
   GRID_STEP, HARD_MIN_MS, WAIT_MS, activeBody, aim, events, fastestActive, lastOf, resultsOf, roomOf, seatOf, selfOf, shapeKey, shapeOf, until,
@@ -138,14 +138,6 @@ async function probeProduction(base: string) {
     landingAssets: remote,
     landingSameAsLocalBuild: local === null ? null : remote.length > 0 && JSON.stringify(remote) === JSON.stringify(local),
   };
-}
-
-function readKeyFile(path: string): string {
-  const mode = statSync(path).mode & 0o777;
-  if (mode & 0o077) throw new Error(`CAMPO_ACCESS_KEY_FILE precisa de permissao 0600 (tem ${mode.toString(8)})`);
-  const key = readFileSync(path, 'utf8').trim();
-  if (!key) throw new Error('CAMPO_ACCESS_KEY_FILE vazio');
-  return key;
 }
 
 /** Safari do iOS de verdade, no simulador: so com o Xcode completo. Sem ele, registra o motivo. */

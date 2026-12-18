@@ -1,6 +1,7 @@
 // Ambiente e portão do QR comuns ao campo virtual e aos aparelhos físicos do #42.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { decodePng } from './png.js';
@@ -8,6 +9,14 @@ import { checkJoinUrl, readQr } from './qr.js';
 import { lastOf, roomOf, until, type Screen } from './screens.js';
 
 export const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+
+export function readKeyFile(path: string): string {
+  const mode = statSync(path).mode & 0o777;
+  if (mode & 0o077) throw new Error(`CAMPO_ACCESS_KEY_FILE precisa de permissao 0600 (tem ${mode.toString(8)})`);
+  const key = readFileSync(path, 'utf8').trim();
+  if (!key) throw new Error('CAMPO_ACCESS_KEY_FILE vazio');
+  return key;
+}
 
 function freePort(): Promise<number> {
   return new Promise((ok, fail) => {

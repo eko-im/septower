@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { APPIUM_DOC, Phone, prepareFarm } from './campo-appium.js';
-import { SOFTWARE_GL, readArenaQr, startLocal } from './campo.js';
+import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal } from './campo.js';
 import { redact } from './qr.js';
 import { GRID_STEP, HARD_MIN_MS, activeBody, aim, fastestActive, resultsOf, roomOf, seatOf, shapeKey, shapeOf, until, watch, type Screen } from './screens.js';
 
@@ -209,20 +209,33 @@ let timer: NodeJS.Timeout | undefined;
 try {
   // Como no campo virtual, o Playwright é externo ao projeto e o caminho é escolhido em tempo de execução.
   const pw = await import(process.env.PLAYWRIGHT ? pathToFileURL(process.env.PLAYWRIGHT).href : 'playwright' as string);
-  const local = await startLocal(expose);
-  server = local.server;
-  secrets.push(local.key);
+  const base = process.env.CAMPO_BASE?.replace(/\/+$/, '');
+  const keyFile = process.env.CAMPO_ACCESS_KEY_FILE;
+  let target: { base: string; key: string; loopback?: string };
+  if (base || keyFile) {
+    // Não aceitar a produção nem enviar uma chave a um domínio arbitrário.
+    if (base !== 'https://septower-campo.fly.dev' || !keyFile) {
+      throw new Error('Modo remoto exige CAMPO_BASE=https://septower-campo.fly.dev e CAMPO_ACCESS_KEY_FILE');
+    }
+    target = { base, key: readKeyFile(keyFile) };
+    report.target = 'fly-temporário';
+  } else {
+    const local = await startLocal(expose);
+    server = local.server;
+    target = local;
+    report.target = 'quick-tunnel';
+  }
+  secrets.push(target.key);
+  await verifyTunnel(target.base);
   const tv = await (pw.chromium ?? pw.default.chromium).launch({ args: SOFTWARE_GL });
   browser = tv;
   const page = await tv.newPage({ viewport: { width: 1280, height: 720 } });
   const arena = watch('arena', page);
-  // A chave e a TV ficam no loopback. Só os aparelhos precisam resolver o DNS do túnel.
-  const qr = await readArenaQr(arena, local.loopback, local.key, local.base);
+  const qr = await readArenaQr(arena, target.loopback ?? target.base, target.key, target.base);
   if (qr.link.invite) secrets.push(qr.link.invite);
   report.qr = { cleared: qr.cleared, same: qr.same, keyCleared: qr.keyCleared, access: qr.link.access, version: qr.tvQr.version };
   if (!qr.cleared) throw new Error(`QR reprovado, nenhuma reserva: ${qr.link.problems.join('; ')}`);
   save('arena-qr', qr.tvPng);
-  await verifyTunnel(local.base);
   signal.throwIfAborted();
   const farm = await prepareFarm();
   // A API não aceita timeout por reserva. Interromper antes de 15 min, com folga para Stop e a consulta final.

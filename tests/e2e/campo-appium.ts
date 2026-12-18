@@ -144,8 +144,12 @@ export class Phone {
     const deadline = Date.now() + 30_000;
     do {
       const element = await this.read<Record<string, string> | null>(`
-        return Array.from(document.querySelectorAll(arguments[0])).find(el =>
-          el.getClientRects().length && !el.disabled && el.textContent.trim().toLowerCase().startsWith(arguments[1])) || null`, selector, prefix);
+        const found = Array.from(document.querySelectorAll(arguments[0])).find(el =>
+          el.getClientRects().length && !el.disabled && el.textContent.trim().toLowerCase().startsWith(arguments[1]));
+        if (!found) return null;
+        const rect = found.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > innerHeight) found.scrollIntoView({ block: 'center', behavior: 'instant' });
+        return found`, selector, prefix);
       const id = element?.['element-6066-11e4-a52e-4f735466cecf'] ?? element?.ELEMENT;
       if (id) return id;
       await sleep(350, undefined, { signal: this.signal });
