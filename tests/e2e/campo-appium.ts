@@ -61,6 +61,7 @@ export class Phone {
   private driver?: string;
   private requested = false;
   private readonly ios: boolean;
+  private viewport?: { top: number; width: number };
 
   constructor(readonly label: 'iPhone' | 'Android', readonly character: 'tavio' | 'hugo',
     private readonly farm: Farm, private readonly signal: AbortSignal) {
@@ -163,11 +164,28 @@ export class Phone {
   }
 
   async tap(selector: string, prefix = '') {
-    const id = await this.element(selector, prefix);
-    // XCUITest converte o centro do elemento web em toque nativo. No pad Android, exigir pointerType touch.
-    if (this.ios || !selector.startsWith('#pad-')) return this.command('POST', `/element/${id}/click`, {});
+    if (!selector.startsWith('#pad-')) {
+      const id = await this.element(selector, prefix);
+      return this.command('POST', `/element/${id}/click`, {});
+    }
+    // O controle reage a pointerdown. Não acionar click por JS: medir o botão visível e tocar na tela.
+    const point = await this.read<{ x: number; y: number; width: number } | null>(`
+      const b = document.querySelector(arguments[0]);
+      if (!b || b.disabled || !b.getClientRects().length) return null;
+      const r = b.getBoundingClientRect();
+      const x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2);
+      return document.elementFromPoint(x, y) === b ? {x, y, width: screen.width} : null`, selector);
+    if (!point) throw new Error(`Botão fora da tela: ${selector}`);
+    const { x, y, width } = point;
+    if (this.ios) {
+      // Safari em retrato com a barra embaixo: viewportRect está em pixels, mobile: tap em pontos.
+      this.viewport ??= await this.command<{ top: number; width: number }>('POST', '/execute/sync', { script: 'mobile: viewportRect', args: [] });
+      const top = Math.round(this.viewport.top * width / this.viewport.width);
+      await this.command('POST', '/execute/sync', { script: 'mobile: tap', args: [{ x, y: y + top }] });
+      return;
+    }
     await this.command('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
-      { type: 'pointerMove', duration: 0, origin: { 'element-6066-11e4-a52e-4f735466cecf': id }, x: 0, y: 0 },
+      { type: 'pointerMove', duration: 0, origin: 'viewport', x, y },
       { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 60 }, { type: 'pointerUp', button: 0 },
     ] }] });
   }

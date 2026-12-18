@@ -133,30 +133,45 @@ async function play(arena: Screen, players: Phone[]) {
     await p.element('#s-play:not([hidden]) #pad-act button[data-action="hard"]');
     save(`${p.label}-jogando`, await p.screenshot());
   }));
-  for (const { p, index, proof } of seats) {
-    const other = seats.find((s) => s.index !== index);
-    for (let attempt = 0; attempt < 4 && !over(); attempt++) {
-      const before = await until(arena, `peça de ${p.label}`, () => piece(index));
+  // Alternar entre os aparelhos. Uma peça simétrica pode não mostrar giro: soltá-la antes de tentar outra.
+  // Começar a observar a TV junto com o toque: a resposta do Appium pode chegar só depois do pouso.
+  for (let attempt = 0; attempt < 4 && !over(); attempt++) {
+    for (const { p, index, proof } of seats) {
+      if (over() || (proof.rotated >= 0 && proof.moved === proof.rotated && proof.drops)) continue;
+      const other = seats.find((s) => s.index !== index);
       const neighbor = other && piece(other.index);
-      await p.tap('#pad-act button[data-action="rotZn"]');
-      const turned = await until(arena, 'giro', () => {
-        const now = piece(index);
-        return now && now.id === before.id && now.shape !== before.shape;
-      }, 2000).catch(() => false);
-      if (!turned) continue;
-      proof.rotated = before.id;
-      const dir = before.x > 0 ? -1 : 1;
-      await p.tap(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`);
-      const moved = await until(arena, 'movimento', () => {
-        const now = piece(index);
-        return now && now.id === before.id && (now.x - before.x) * dir >= GRID_STEP / 2;
-      }, 2000).catch(() => false);
-      const after = other && piece(other.index);
-      if (neighbor && after?.id === neighbor.id && (after.shape !== neighbor.shape || Math.abs(after.x - neighbor.x) >= GRID_STEP / 2)) {
-        fail(p.label, 'o toque mudou também a outra vaga');
+      try {
+        const before = await until(arena, `peça de ${p.label}`, () => piece(index), 3000);
+        const dir = before.x > 0 ? -1 : 1;
+        const observe = (what: string, changed: (current: typeof before) => boolean) => until(arena, what, () => {
+          const current = piece(index);
+          if (over() || !current || current.id !== before.id) return 'fim';
+          return changed(current) && 'sim';
+        }, 1800).then((r) => r === 'sim', () => false);
+        const [moved] = await Promise.all([
+          observe('movimento', (now) => (now.x - before.x) * dir >= GRID_STEP / 2),
+          p.tap(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`),
+        ]);
+        if (moved) proof.moved = before.id;
+        if (over()) break;
+        const [turned] = await Promise.all([
+          observe('giro', (now) => now.shape !== before.shape),
+          p.tap('#pad-act button[data-action="rotZn"]'),
+        ]);
+        if (turned) proof.rotated = before.id;
+        const after = other && piece(other.index);
+        if (neighbor && after?.id === neighbor.id && (after.shape !== neighbor.shape || Math.abs(after.x - neighbor.x) >= GRID_STEP / 2)) {
+          fail(p.label, 'o toque mudou também a outra vaga');
+        }
+        if (over()) break;
+        await p.tap('#pad-act button[data-action="hard"]');
+        proof.drops++;
+      } catch (e) {
+        if (!over()) fail(`${p.label} prova dos controles`, e);
       }
-      if (moved) { proof.moved = before.id; break; }
     }
+  }
+  for (const { p, proof } of seats) {
     if (proof.moved < 0 || proof.moved !== proof.rotated) fail(p.label, 'giro e movimento não confirmados na mesma peça pela TV');
   }
 
@@ -266,7 +281,7 @@ try {
   ]);
   report.devices = phones.map((p) => p.evidence);
   report.deviceMinutes = phones.every((p) => p.evidence.status === 'COMPLETED' && typeof p.evidence.deviceMinutes?.total === 'number')
-    ? phones.reduce((sum, p) => sum + p.evidence.deviceMinutes!.total, 0) : null;
+    ? phones.reduce((sum, p) => sum + Math.round(p.evidence.deviceMinutes!.total * 100), 0) / 100 : null;
   report.verdict = failures.length ? 'REPROVADO' : 'APROVADO';
   const file = join(out, 'campo-device-farm.json');
   writeFileSync(file, JSON.stringify(report, (_key, value) => typeof value === 'string' ? scrub(value) : value, 2) + '\n', { mode: 0o600 });
