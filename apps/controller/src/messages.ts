@@ -53,6 +53,16 @@ export function magicView(seat: SelfSnapshot, tickHz: number): MagicView {
   };
 }
 
+/**
+ * Texto da carga no status: pronta, recarga ou pousos contados. Pouso fracionario (0,8 do Pedro, 0,75 do estorno) soma
+ * com erro de ponto flutuante no sim (0,8 x 3 = 2,4000000000000004): aqui sai com 2 casas no maximo e virgula.
+ */
+export function chargeLabel(mv: MagicView): string {
+  if (mv.charge >= 1) return 'magia pronta';
+  if (mv.cooldownSeconds > 0) return `recarga ${mv.cooldownSeconds} s`;
+  return `carga ${String(Number(mv.progress.toFixed(2))).replace('.', ',')}/${mv.perCharge}`;
+}
+
 export interface TargetOption {
   matchIndex: number;
   name: string;

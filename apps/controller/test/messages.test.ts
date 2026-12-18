@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROOM_CONFIG, parseClientMsg, type ErrorCode, type RoomState, type SeatInfo, type SelfSnapshot } from '@septower/shared/net';
 import { lockReasons } from '../src/effects.js';
 import {
-  buildCmd, buildJoin, buildMagic, buildPick, buildReady, buildResume, ERROR_TEXT, magicView, normalizeRoom, screenFor, statusView,
+  buildCmd, buildJoin, buildMagic, buildPick, buildReady, buildResume, chargeLabel, ERROR_TEXT, magicView, normalizeRoom, screenFor, statusView,
   takenCharacters, targetOptions,
 } from '../src/messages.js';
 
@@ -93,6 +93,14 @@ describe('magia', () => {
   });
   it('recarga em segundos', () => {
     expect(magicView(self({ magic: { charge: 0, progress: 0, cooldownTicks: 2400, shield: false } }), 120).cooldownSeconds).toBe(20);
+  });
+  it('texto da carga: pouso fracionario com 2 casas e virgula (0,8 x 3 nao vira 2,4000000000000004)', () => {
+    const at = (progress: number, charge = 0, cooldownTicks = 0) => chargeLabel(magicView(self({ magic: { charge, progress, cooldownTicks, shield: false } }), 120));
+    expect(at(0.8 + 0.8 + 0.8)).toBe('carga 2,4/8');
+    expect(at(0.75)).toBe('carga 0,75/8');
+    expect(at(3)).toBe('carga 3/8');
+    expect(at(0, 1)).toBe('magia pronta');
+    expect(at(0, 0, 2400)).toBe('recarga 20 s');
   });
   it('alvos so de self.targets, com nome do lobby', () => {
     const r = room({ phase: 'playing', seats: [seat(0, { matchIndex: 0 }), seat(3, { name: 'Bia', character: 'dimas', matchIndex: 1 }), seat(5, { name: 'Caio', matchIndex: 2 })] });

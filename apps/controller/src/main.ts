@@ -4,7 +4,7 @@ import { parseServerMsg, type ClientMsg, type ResultRow, type RoomState, type Se
 import { lockReasons, effectView, traitChips } from './effects.js';
 import { diffActions, Edges, enabledActions, keyAction, padActions, repeatIntervalMs, type Action } from './input.js';
 import {
-  buildCmd, buildJoin, buildMagic, buildPick, buildReady, buildResume, ERROR_TEXT, mySeat, normalizeRoom,
+  buildCmd, buildJoin, buildMagic, buildPick, buildReady, buildResume, chargeLabel, ERROR_TEXT, mySeat, normalizeRoom,
   magicView, screenFor, statusView, takenCharacters, targetOptions, TOKEN_KEY, type Screen, type TargetOption,
 } from './messages.js';
 import { PHYSICS, resolveModifiers, ROSTER } from './shared.js';
@@ -411,8 +411,7 @@ function renderStatus(): void {
   $<HTMLButtonElement>('magic-dark').disabled = !mv.canDark;
   $('magic-light').hidden = self.character === 'dorval';
   renderPicker();
-  const charge = mv.charge >= 1 ? 'magia pronta'
-    : mv.cooldownSeconds > 0 ? `recarga ${mv.cooldownSeconds} s` : `carga ${mv.progress}/${mv.perCharge}`;
+  const charge = chargeLabel(mv);
   const queue = v.fakePreview ? v.queue.map(() => '?') : v.queue;
   const traits = traitChips(resolveModifiers(self.character));
   if (v.jsonTerminal) {
