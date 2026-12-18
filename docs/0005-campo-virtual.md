@@ -36,13 +36,22 @@ A rede da partida é WebSocket de verdade entre os três navegadores e o servido
 
 ## Aparelhos físicos no AWS Device Farm
 
-### Fly temporário — 18/12/2026
+### Fly temporário com 1 GB — 18/12/2026
+
+**APROVADO na segunda tentativa**, em uma única máquina `shared-cpu-1x` de 1 GB em `gru`. A arena local do Playwright decodificou o QR da tela inteira, conferiu o recorte, o texto e o link do servidor e só então abriu o convite nos dois navegadores físicos. Antes de cada reserva, o endereço resolveu nos dois servidores DNS públicos e `/healthz` respondeu `200 ok` três vezes seguidas.
+
+- **Primeira tentativa (`b5555b1`): REPROVADO.** As três telas mostraram a vitória do iPhone, mas a arena não confirmou giro e deslocamento na mesma peça em cada vaga nem a velocidade de SOLTAR no Android.
+- **Segunda tentativa ([`1b80e4c`, PR #164](https://github.com/eko-im/septower/pull/164)): APROVADO.** O roteiro enviou três toques em sequência pelo WebDriver, um aparelho por vez, sem mudar o jogo nem os critérios. Na RACE INTERN de 7 m, sem bots, o iPhone 16 (iOS 18.6.2, Safari 18.6) escolheu Tavio e o Pixel 9 (Android 16, Chrome 159) escolheu Hugo. A TV confirmou movimento e giro no mesmo corpo de cada vaga (1 e 6, respectivamente), sem deslocar o vizinho, e queda de 30 m/s em ambas. Servidor, TV e os dois celulares concordaram: **iPhone venceu**, com 8,0 m.
+
+As quatro sessões chegaram a `COMPLETED`. O `GetRemoteAccessSession` registrou **26,28 minutos-aparelho** (10,42 `metered`): 13,44 (5,35) na primeira tentativa e 12,84 (5,07) na segunda. Os totais não incluem os ensaios abaixo. A aplicação temporária e a chave de cada tentativa foram removidas.
+
+### Fly temporário com 256 MB — 18/12/2026
 
 Na primeira tentativa (`dcc9082`), **os dois aparelhos entraram e chegaram à tela de jogo**. A arena do Playwright leu o QR nos pixels, validou o convite e iniciou uma RACE INTERN sem bots. O iPhone 16 (iOS 18.6.2, Safari 18.6) escolheu Tavio e o Pixel 9 (Android 16, Chrome 159) escolheu Hugo. O ensaio foi reprovado: a TV não confirmou o giro e o movimento do iPhone na mesma peça e o roteiro deixou de encontrar o botão `rotZn` antes de provar os comandos do Android. Não houve comparação de vencedor. A AWS encerrou as duas reservas: 10,36 + 2,88 = **13,24 minutos-aparelho** (5,37 `metered`).
 
 Na segunda tentativa (`5e87793`), ambos entraram de novo. Às **18:46:22 UTC**, depois das capturas das duas telas de jogo às 18:46:18, o Fly registrou `Out of memory: Killed process 593 (node)`; o evento da máquina confirmou `oom_killed=true` e saída 137. O servidor reiniciou e perdeu a sala em memória. A TV não confirmou os comandos nem recebeu o resultado. A causa do primeiro insucesso não foi medida. A segunda tentativa consumiu 11,00 + 3,22 = **14,22 minutos-aparelho** (6,52 `metered`).
 
-**Veredito: REPROVADO.** As quatro reservas do Fly chegaram a `COMPLETED`. Soma de `deviceMinutes` da API: **27,46 no total, 11,89 em `metered`**, sem incluir o Quick Tunnel. A aplicação temporária e as chaves foram removidas. Não confundir a VM mínima do ensaio com a memória de 1 GB declarada em `fly.toml`.
+**Veredito com 256 MB: REPROVADO.** As quatro reservas chegaram a `COMPLETED`. Soma de `deviceMinutes` da API: **27,46 no total, 11,89 em `metered`**, sem incluir o Quick Tunnel nem a rodada de 1 GB. A aplicação temporária e as chaves foram removidas.
 
 O servidor temporário usou uma única máquina `shared-cpu-1x` de 256 MB em `gru`, sem credenciais de produção. Com a aplicação de teste já implantada, use `CAMPO_BASE=https://septower-campo.fly.dev` e `CAMPO_ACCESS_KEY_FILE` apontando para a chave efêmera (0600). O roteiro aceita apenas essa origem no modo remoto. Não reutilize a chave de produção. Destrua a aplicação e remova a chave ao encerrar o ensaio.
 
@@ -59,7 +68,7 @@ Das três tentativas, só a segunda reservou aparelhos. A primeira parou no `/he
 
 ### O que falta para o #42
 
-O Fly confirmou a entrada pelo link lido dos pixels e a escolha de personagens em aparelhos físicos. A ação de cada controle na peça correta e o mesmo vencedor nas três telas não foram comprovados. Participantes: zero. O teste de sala não substitui o duelo de 12 m com duas pessoas: faltam câmera apontada para a TV, rede da sala, toques de dedo, vencedor nas telas, nova rodada e respostas voluntárias sobre os controles e a vontade de repetir.
+Em uma rodada de sala, aparelhos físicos confirmaram a entrada pelo convite, a escolha dos personagens, os comandos na peça correta e o vencedor nas três telas. Participantes: zero. O leitor do QR foi o Playwright, não uma câmera. Ainda falta o duelo de 12 m com duas pessoas na rede da sala: ler o QR da TV com as câmeras, registrar quem precisou de ajuda, testar os toques de dedo e uma nova rodada, e ouvir se entenderam os controles e se jogariam de novo.
 
 ### Rodar com aparelhos físicos
 
