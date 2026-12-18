@@ -190,7 +190,7 @@ export const AVATARS: Readonly<Record<CharacterId, AvatarSpec>> = {
   },
   // Representante: cabelo curto grisalho, oculos escuros, camisa polo mostarda e a mala de amostras de couro na mao.
   caio: {
-    top: '#d9a441', bottom: '#4e4a42', hair: '#8a8a8a', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#6d4c41', glow: '#ffcc80',
+    top: '#d9a441', bottom: '#4e4a42', hair: '#8a8a8a', hairStyle: 'buzz', skin: TOY_SKIN, accent: '#8d6e63', glow: '#ffcc80',
     build: { width: 1.1, height: 1.0 }, props: ['sunglasses', 'sample-case'],
     look: 'cabelo curto grisalho, oculos escuros, camisa polo mostarda, mala de amostras de couro na mao',
   },
