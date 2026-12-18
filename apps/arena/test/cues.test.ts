@@ -1,6 +1,7 @@
 // CueTracker: a peca forcada por supremo (sim.ts forcedNext) vence a acoplada do Otto e nao leva o selo.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { initPhysics, Match } from '@septower/shared';
 import type { BodySnapshot, CharacterId, GameEvent, MatchSnapshot, PieceKind, SeatSnapshot } from '@septower/shared/view';
 import { CueTracker } from '../src/cues.js';
 import type { DifficultyId, ModeId } from '../src/shared.js';
@@ -140,6 +141,50 @@ describe('CueTracker: Olga', () => {
     t.push(duel('pedro', 'olga', [hit(0, 0)]), 0);
     expect(t.texts(0, 0)).toContain('Reconvenção: a magia voltou');
     expect(t.texts(1, 0)).toEqual([]);
+  });
+});
+
+describe('CueTracker com o evento do sim: magia que nao mudou nada', () => {
+  beforeAll(() => initPhysics());
+  /** HUD de quem lancou (light) ou de quem levou (dark), com o snapshot real do sim. */
+  const cue = (caster: CharacterId, target: CharacterId | null, side: 'light' | 'dark', prep: (m: Match) => void = () => {}): string[] => {
+    const m = new Match({ seed: 42, seats: [{ character: caster }, { character: target }], mode: 'SURVIVAL', difficulty: 'PLENO', episode: 2, theme: 'datacenter' });
+    for (let i = 0; i < 60 && m.seats[0]!.lockedTicks > 0; i++) m.step(); // Dupla Conferencia do Felix: a peca nova trava os comandos
+    prep(m);
+    m.snapshot(); // so os eventos da magia
+    m.seats[0]!.charge = 1;
+    m.push(0, side === 'light' ? { t: 'magic', side } : { t: 'magic', side, target: 1 });
+    m.step();
+    const t = new CueTracker();
+    t.push(m.snapshot(), 0);
+    const out = t.texts(side === 'light' ? 0 : 1, 0);
+    m.free();
+    return out;
+  };
+  const land = (m: Match) => {
+    const p = m.seats[1]!.active;
+    m.push(1, { t: 'hard' });
+    for (let i = 0; i < 600 && m.seats[1]!.active === p; i++) m.step();
+  };
+
+  it('Chamado transferido no Ari (sem hold): sem efeito; com hold, a peca vai pro hold', () => {
+    expect(cue('rita', 'ari', 'dark')).toEqual(['Chamado transferido: sem efeito']);
+    expect(cue('rita', null, 'dark')).toEqual(['Chamado transferido: peça foi pro hold']);
+  });
+
+  it('Baixa contabil com a torre vazia: sem efeito; com bloco pousado, o do topo sai', () => {
+    expect(cue('gilda', null, 'dark')).toEqual(['Baixa contábil: sem efeito']);
+    expect(cue('gilda', null, 'dark', land)).toEqual(['Baixa contábil: bloco do topo removido']);
+  });
+
+  it('Despacho sem magia dark a arquivar: sem efeito; com uma, arquivada', () => {
+    expect(cue('vera', null, 'light')).toEqual(['Despacho: sem efeito']);
+    expect(cue('vera', null, 'light', (m) => { m.seats[0]!.fastTicks = 30; })).toEqual(['Despacho: magias dark arquivadas']);
+  });
+
+  it('Corte de verba no alvo sem carga: sem efeito; com carga, zerada', () => {
+    expect(cue('felix', null, 'dark', (m) => { m.seats[1]!.charge = 0; m.seats[1]!.chargeProgress = 0; })).toEqual(['Corte de verba: sem efeito']);
+    expect(cue('felix', null, 'dark')).toEqual(['Corte de verba: carga da magia zerada']); // SURVIVAL: o alvo comeca com 1 carga
   });
 });
 

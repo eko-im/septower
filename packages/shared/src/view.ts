@@ -44,6 +44,8 @@ export interface GameEvent {
   to?: number;
   side?: 'light' | 'dark';
   character?: CharacterId;
+  /** Magia (cast light ou hit) que nao mudou nada: sem peca, sem hold, torre vazia ou nao coube. A arena mostra "sem efeito". */
+  noEffect?: true;
 }
 
 /** Corpo por tick: so id + pose. A forma vai uma vez em BodyShape. */
