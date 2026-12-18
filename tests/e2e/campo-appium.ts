@@ -1,0 +1,198 @@
+// Uma única reserva por plataforma. A CLI resolve as credenciais; o endpoint privado nunca sai deste módulo.
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+
+export const APPIUM_DOC = 'https://docs.aws.amazon.com/devicefarm/latest/developerguide/appium-endpoint-interaction.html';
+const PROJECT = 'septower-campo';
+const run = promisify(execFile);
+async function aws<T>(operation: string, ...args: string[]): Promise<T> {
+  const { stdout } = await run(process.env.AWS_CLI ?? 'aws', [
+    'devicefarm', operation, '--region', 'us-west-2', '--no-cli-pager', '--output', 'json', ...args,
+  ], {
+    timeout: 25_000, maxBuffer: 8 * 1024 * 1024,
+    // Não repetir CreateRemoteAccessSession se a resposta se perder: a API não aceita token de idempotência.
+    env: operation.startsWith('create-') ? { ...process.env, AWS_MAX_ATTEMPTS: '1' } : process.env,
+  });
+  return JSON.parse(stdout);
+}
+
+interface Device {
+  arn: string; name: string; os: string; platform: 'IOS' | 'ANDROID'; availability: string;
+  formFactor: string; fleetType: string; remoteAccessEnabled: boolean;
+}
+interface Session {
+  arn: string; name: string; status: string; result: string; message?: string; device?: Device;
+  started?: string; stopped?: string; deviceMinutes?: { total: number; metered: number; unmetered: number };
+  endpoints?: { remoteDriverEndpoint?: string };
+}
+interface ResponseSession { remoteAccessSession: Session }
+interface Project { arn: string; name: string }
+interface Farm { project: string; devices: Device[] }
+const sessions = async (project: string) => (await aws<{ remoteAccessSessions: Session[] }>(
+  'list-remote-access-sessions', '--arn', project,
+)).remoteAccessSessions;
+
+export async function prepareFarm(): Promise<Farm> {
+  if (!process.env.AWS_PROFILE) throw new Error('Defina AWS_PROFILE explicitamente para o ensaio pago');
+  const { projects } = await aws<{ projects: Project[] }>('list-projects');
+  const project = projects.find((p) => p.name === PROJECT) ?? (await aws<{ project: Project }>('create-project', '--name', PROJECT)).project;
+  if ((await sessions(project.arn)).some((s) => s.status !== 'COMPLETED')) throw new Error('O projeto já tem sessão ativa');
+  const { devices } = await aws<{ devices: Device[] }>('list-devices');
+  return {
+    project: project.arn,
+    devices: devices.filter((d) => d.formFactor === 'PHONE' && d.fleetType === 'PUBLIC' && d.remoteAccessEnabled &&
+      ['HIGHLY_AVAILABLE', 'AVAILABLE'].includes(d.availability)),
+  };
+}
+
+interface Evidence {
+  session: string; model?: string; os?: string; browser: string; browserVersion?: string; userAgent?: string;
+  status?: string; result?: string; started?: string; stopped?: string; deviceMinutes?: Session['deviceMinutes'];
+}
+
+/** A sessão WebDriver usa somente o endpoint gerenciado em GetRemoteAccessSession, sem Appium ou SDK local. */
+export class Phone {
+  readonly evidence: Evidence;
+  private arn?: string;
+  private endpoint?: string;
+  private driver?: string;
+  private requested = false;
+  private readonly ios: boolean;
+
+  constructor(readonly label: 'iPhone' | 'Android', readonly character: 'tavio' | 'hugo',
+    private readonly farm: Farm, private readonly signal: AbortSignal) {
+    this.ios = label === 'iPhone';
+    this.evidence = { session: `campo-${label}-${randomUUID()}`, browser: this.ios ? 'Safari' : 'Chrome' };
+  }
+
+  private async get() {
+    const { remoteAccessSession: s } = await aws<ResponseSession>('get-remote-access-session', '--arn', this.arn!);
+    const { status, result, started, stopped, deviceMinutes } = s;
+    Object.assign(this.evidence, { status, result, started, stopped, deviceMinutes });
+    if (s.device) Object.assign(this.evidence, { model: s.device.name, os: s.device.os });
+    return s;
+  }
+
+  async connect() {
+    const model = this.ios ? 'Apple iPhone 16' : 'Google Pixel 9';
+    const devices = this.farm.devices.filter((d) => d.name === model && d.platform === (this.ios ? 'IOS' : 'ANDROID'));
+    const device = devices.find((d) => d.os === (this.ios ? '18.6.2' : '16')) ?? devices[0];
+    if (!device) throw new Error(`${model} indisponível para acesso remoto`);
+    this.signal.throwIfAborted();
+    this.requested = true;
+    const { remoteAccessSession } = await aws<ResponseSession>('create-remote-access-session',
+      '--project-arn', this.farm.project, '--device-arn', device.arn, '--name', this.evidence.session,
+      '--configuration', 'billingMethod=METERED');
+    this.arn = remoteAccessSession.arn;
+    const deadline = Date.now() + 180_000;
+    while (true) {
+      this.signal.throwIfAborted();
+      const s = await this.get();
+      if (s.status === 'RUNNING') {
+        this.endpoint = s.endpoints?.remoteDriverEndpoint?.replace(/\/+$/, '');
+        if (!this.endpoint) throw new Error('GetRemoteAccessSession sem endpoints.remoteDriverEndpoint; confira a versão da AWS CLI');
+        break;
+      }
+      if (s.status === 'COMPLETED' || s.status === 'STOPPING' || Date.now() >= deadline) {
+        throw new Error(`Device Farm: ${s.status} ${s.result}: ${s.message ?? 'sessão não iniciou'}`);
+      }
+      await sleep(3000, undefined, { signal: this.signal });
+    }
+    const capabilities = {
+      browserName: this.evidence.browser, platformName: this.ios ? 'iOS' : 'Android',
+      'appium:automationName': this.ios ? 'XCUITest' : 'UiAutomator2', 'appium:newCommandTimeout': 240,
+      ...(this.ios ? { 'appium:nativeWebTap': true, 'appium:screenshotQuality': 0 } : {}),
+    };
+    const driver = await this.command<{ sessionId: string; capabilities: { browserVersion?: string } }>(
+      'POST', '', { capabilities: { alwaysMatch: capabilities, firstMatch: [{}] } }, 120_000);
+    if (!driver.sessionId) throw new Error('Appium não forneceu sessionId');
+    this.driver = driver.sessionId;
+    this.evidence.browserVersion = driver.capabilities.browserVersion;
+  }
+
+  private async command<T>(method: string, path: string, body?: object, timeout = 30_000): Promise<T> {
+    const base = `${this.endpoint}/session${this.driver ? `/${this.driver}` : ''}`;
+    const res = await fetch(`${base}${path}`, {
+      method, headers: { 'Content-Type': 'application/json' }, redirect: 'error', body: JSON.stringify(body),
+      signal: AbortSignal.any([this.signal, AbortSignal.timeout(timeout)]),
+    });
+    const data = await res.json().catch(() => { throw new Error(`Appium ${method} ${path || '/session'}: HTTP ${res.status} sem JSON`); });
+    if (!res.ok || data.value?.error) throw new Error(`Appium ${method} ${path || '/session'}: HTTP ${res.status} ${data.value?.error ?? ''} ${data.value?.message ?? data.message ?? ''}`);
+    return data.value;
+  }
+
+  read<T>(script: string, ...args: string[]) {
+    return this.command<T>('POST', '/execute/sync', { script, args });
+  }
+
+  async open(url: string) {
+    await this.command('POST', '/url', { url });
+    const ua = await this.read<string>('return navigator.userAgent');
+    this.evidence.userAgent = ua;
+    const version = this.ios ? /Version\/([\d.]+).*Safari\//.exec(ua) : /Chrome\/([\d.]+)/.exec(ua);
+    if (!version || (this.ios && !ua.includes('iPhone')) || (!this.ios && !ua.includes('Android'))) {
+      throw new Error(`Navegador não confirmado: ${ua}`);
+    }
+    this.evidence.browserVersion ||= version[1];
+  }
+
+  async element(selector: string, prefix = '') {
+    const deadline = Date.now() + 30_000;
+    do {
+      const element = await this.read<Record<string, string> | null>(`
+        return Array.from(document.querySelectorAll(arguments[0])).find(el =>
+          el.getClientRects().length && !el.disabled && el.textContent.trim().toLowerCase().startsWith(arguments[1])) || null`, selector, prefix);
+      const id = element?.['element-6066-11e4-a52e-4f735466cecf'] ?? element?.ELEMENT;
+      if (id) return id;
+      await sleep(350, undefined, { signal: this.signal });
+    } while (Date.now() < deadline);
+    throw new Error(`Controle não apareceu: ${selector} ${prefix}`);
+  }
+
+  async enterName() {
+    const id = await this.element('#name');
+    await this.command('POST', `/element/${id}/value`, { text: this.label, value: [...this.label] });
+  }
+
+  async tap(selector: string, prefix = '') {
+    const id = await this.element(selector, prefix);
+    // XCUITest converte o centro do elemento web em toque nativo. No pad Android, exigir pointerType touch.
+    if (this.ios || !selector.startsWith('#pad-')) return this.command('POST', `/element/${id}/click`, {});
+    await this.command('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
+      { type: 'pointerMove', duration: 0, origin: { 'element-6066-11e4-a52e-4f735466cecf': id }, x: 0, y: 0 },
+      { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 60 }, { type: 'pointerUp', button: 0 },
+    ] }] });
+  }
+
+  async screenshot() {
+    if (!this.driver) throw new Error('sem sessão Appium');
+    const png = Buffer.from(await this.command<string>('GET', '/screenshot'), 'base64');
+    if (png.length < 24 || png.toString('hex', 0, 8) !== '89504e470d0a1a0a') throw new Error('Appium não devolveu PNG');
+    return png;
+  }
+
+  async stop() {
+    if (!this.requested) return;
+    // Mesmo se a resposta à criação se perder, localizar somente a nossa reserva pelo nome exclusivo.
+    this.arn ??= (await sessions(this.farm.project)).find((s) => s.name === this.evidence.session)?.arn;
+    if (!this.arn) return;
+    try {
+      if (this.driver && !this.signal.aborted) await this.command('DELETE', '', undefined, 5000);
+    } finally {
+      if (this.evidence.status !== 'COMPLETED' && this.evidence.status !== 'STOPPING') {
+        await aws('stop-remote-access-session', '--arn', this.arn);
+      }
+      const deadline = Date.now() + 75_000;
+      do {
+        const s = await this.get();
+        if (s.status === 'COMPLETED' && typeof s.deviceMinutes?.total === 'number') break;
+        await sleep(2500);
+      } while (Date.now() < deadline);
+      if (this.evidence.status !== 'COMPLETED' || typeof this.evidence.deviceMinutes?.total !== 'number') {
+        throw new Error(`Device Farm: ${this.evidence.status}, término ou minutos não confirmados`);
+      }
+    }
+  }
+}
