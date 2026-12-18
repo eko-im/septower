@@ -39,7 +39,7 @@ interface Device {
   formFactor: string; fleetType: string; remoteAccessEnabled: boolean;
 }
 interface Session {
-  arn: string; name: string; status: string; result: string; message?: string; device?: Device;
+  arn: string; name: string; status: string; result: string; device?: Device;
   started?: string; stopped?: string; deviceMinutes?: { total: number; metered: number; unmetered: number };
   endpoints?: { remoteDriverEndpoint?: string };
 }
@@ -108,12 +108,17 @@ export class Phone {
       this.signal.throwIfAborted();
       const s = await this.get();
       if (s.status === 'RUNNING') {
-        this.endpoint = s.endpoints?.remoteDriverEndpoint?.replace(/\/+$/, '');
-        if (!this.endpoint) throw new Error('GetRemoteAccessSession sem endpoints.remoteDriverEndpoint; confira a versão da AWS CLI');
+        const raw = s.endpoints?.remoteDriverEndpoint;
+        if (!raw) throw new Error('GetRemoteAccessSession sem endpoints.remoteDriverEndpoint; confira a versão da AWS CLI');
+        const url = URL.parse(raw);
+        if (!url || url.protocol !== 'https:' || url.username || url.password || /^https:\/\/[^/?#]*@/i.test(raw)) {
+          throw new Error('Appium: endpoint inválido');
+        }
+        this.endpoint = url.href.replace(/\/+$/, '');
         break;
       }
       if (s.status === 'COMPLETED' || s.status === 'STOPPING' || Date.now() >= deadline) {
-        throw new Error(`Device Farm: ${s.status} ${s.result}: ${s.message ?? 'sessão não iniciou'}`);
+        throw new Error(`Device Farm: ${s.status} ${s.result}: sessão não iniciou`);
       }
       await sleep(3000, undefined, { signal: this.signal });
     }
@@ -131,13 +136,24 @@ export class Phone {
 
   private async command<T>(method: string, path: string, body?: object, timeout = 30_000): Promise<T> {
     const base = `${this.endpoint}/session${this.driver ? `/${this.driver}` : ''}`;
-    const res = await fetch(`${base}${path}`, {
-      method, redirect: 'error',
-      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-      signal: AbortSignal.any([this.signal, AbortSignal.timeout(timeout)]),
-    });
-    const data = await res.json().catch(() => { throw new Error(`Appium ${method} ${path || '/session'}: HTTP ${res.status} sem JSON`); });
-    if (!res.ok || data.value?.error) throw new Error(`Appium ${method} ${path || '/session'}: HTTP ${res.status} ${data.value?.error ?? ''} ${data.value?.message ?? data.message ?? ''}`);
+    const operation = `Appium ${method} ${path.startsWith('/element/') ? '/element' : path || '/session'}`;
+    let res: Response;
+    try {
+      res = await fetch(`${base}${path}`, {
+        method, redirect: 'error',
+        ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+        signal: AbortSignal.any([this.signal, AbortSignal.timeout(timeout)]),
+      });
+    } catch {
+      throw new Error(`${operation}: falha de transporte`);
+    }
+    const data = await res.json().catch(() => { throw new Error(`${operation}: HTTP ${res.status} sem JSON`); });
+    if (!res.ok || data.value?.error) {
+      // Nem o erro do fetch nem a mensagem livre do Appium são seguros para o relatório.
+      const message = data.value?.message ?? data.message;
+      const code = typeof message === 'string' && message.match(/\bnet::ERR_[A-Z_]+\b/)?.[0];
+      throw new Error(`${operation}: HTTP ${res.status}${code ? ` ${code}` : ''}`);
+    }
     return data.value;
   }
 

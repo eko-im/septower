@@ -113,3 +113,28 @@ it('não declara encerrada uma sessão ausente após o prazo de reconciliação'
   expect(p.evidence.cleanup).toBe('UNRESOLVED');
   expect(cli.mock.calls.some(([op]) => op === 'stop-remote-access-session')).toBe(false);
 });
+
+function running(endpoint: string) {
+  cli.mockImplementation(() => ({
+    remoteAccessSession: { arn: 'minha', status: 'RUNNING', endpoints: { remoteDriverEndpoint: endpoint } },
+  }));
+  return phone();
+}
+
+it.each(['operador:privado@', 'somente-usuario@', ':privado@', '@'])('recusa userinfo %s antes do fetch', async (userinfo) => {
+  const p = running(`https://${userinfo}exemplo.invalid/remote-endpoint/privado`);
+  await expect(p.connect()).rejects.toThrow(/^Appium: endpoint inválido$/);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('não propaga a URL privada em falhas de transporte ou na resposta de erro do Appium', async () => {
+  const endpoint = 'https://exemplo.invalid/remote-endpoint/privado';
+  const p = running(endpoint);
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError(`fetch ${endpoint}`));
+  await expect(p.connect()).rejects.toThrow(/^Appium POST \/session: falha de transporte$/);
+  const q = running(endpoint);
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+    value: { error: endpoint, message: `net::ERR_NAME_NOT_RESOLVED ${endpoint}` },
+  }, { status: 500 }));
+  await expect(q.connect()).rejects.toThrow(/^Appium POST \/session: HTTP 500 net::ERR_NAME_NOT_RESOLVED$/);
+});
