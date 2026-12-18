@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { APPIUM_DOC, Phone, prepareFarm } from './campo-appium.js';
-import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal } from './campo.js';
+import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal, withShutdown } from './campo.js';
 import { redact } from './qr.js';
 import { GRID_STEP, HARD_MIN_MS, activeBody, aim, fastestActive, resultsOf, roomOf, seatOf, shapeKey, shapeOf, until, watch, type Screen } from './screens.js';
 
@@ -34,9 +34,8 @@ function save(name: string, png: Buffer) {
   screenshots.push(path);
 }
 
-let abort = new AbortController();
+const abort = new AbortController();
 const { signal } = abort;
-for (const name of ['SIGINT', 'SIGTERM'] as const) process.on(name, () => abort.abort(new Error(name)));
 let tunnel: ChildProcess | undefined;
 let server: ChildProcess | undefined;
 async function expose(port: number) {
@@ -221,7 +220,7 @@ async function play(arena: Screen, players: Phone[]) {
 let browser: { close(): Promise<void> } | undefined;
 let phones: Phone[] = [];
 let timer: NodeJS.Timeout | undefined;
-try {
+async function run() {
   // Como no campo virtual, o Playwright é externo ao projeto e o caminho é escolhido em tempo de execução.
   const pw = await import(process.env.PLAYWRIGHT ? pathToFileURL(process.env.PLAYWRIGHT).href : 'playwright' as string);
   const base = process.env.CAMPO_BASE?.replace(/\/+$/, '');
@@ -242,7 +241,9 @@ try {
   }
   secrets.push(target.key);
   await verifyTunnel(target.base);
-  const tv = await (pw.chromium ?? pw.default.chromium).launch({ args: SOFTWARE_GL });
+  const tv = await (pw.chromium ?? pw.default.chromium).launch({
+    args: SOFTWARE_GL, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
+  });
   browser = tv;
   const page = await tv.newPage({ viewport: { width: 1280, height: 720 } });
   const arena = watch('arena', page);
@@ -267,15 +268,12 @@ try {
   const players = joined.filter((p) => p !== null);
   if (players.length) await play(arena, players);
   signal.throwIfAborted();
-} catch (e) {
-  fail('campo', e);
-} finally {
+}
+
+async function cleanup(receipts: AbortSignal) {
   clearTimeout(timer);
-  // O limite de uso e um Ctrl+C durante o jogo não cancelam a leitura dos minutos.
-  // Só um sinal recebido durante a limpeza interrompe essa espera, nunca o Stop da AWS.
-  abort = new AbortController();
   await Promise.all([
-    ...phones.map((p) => p.stop(abort.signal).catch((e) => fail(`${p.label} encerramento`, e))),
+    ...phones.map((p) => p.stop(receipts).catch((e) => fail(`${p.label} encerramento`, e))),
     stopChild(tunnel).catch((e) => fail('túnel', e)), stopChild(server).catch((e) => fail('servidor', e)),
     browser?.close().catch((e: Error) => fail('arena', e)),
   ]);
@@ -288,3 +286,5 @@ try {
   console.log(`${report.verdict}: ${file}`);
   process.exitCode = failures.length ? 1 : 0;
 }
+
+await withShutdown(abort, () => run().catch((e) => fail('campo', e)), cleanup);

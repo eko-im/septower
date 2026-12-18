@@ -1,6 +1,7 @@
 // Ambiente e portão do QR comuns ao campo virtual e aos aparelhos físicos do #42.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import type { EventEmitter } from 'node:events';
 import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,23 @@ import { checkJoinUrl, readQr } from './qr.js';
 import { lastOf, roomOf, until, type Screen } from './screens.js';
 
 export const SOFTWARE_GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+
+/** O processo do campo, não o Playwright, aguarda o encerramento das reservas antes de sair. */
+export async function withShutdown(run: AbortController, main: () => Promise<void>,
+  cleanup: (receipts: AbortSignal) => Promise<void>, source: EventEmitter = process) {
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  let active = run;
+  const interrupt = (name: string) => active.abort(new Error(name));
+  for (const name of signals) source.on(name, interrupt);
+  try {
+    await main();
+  } finally {
+    // Um novo sinal durante a limpeza pode interromper a espera pelos minutos, nunca o Stop da AWS.
+    active = new AbortController();
+    try { await cleanup(active.signal); }
+    finally { for (const name of signals) source.off(name, interrupt); }
+  }
+}
 
 export function readKeyFile(path: string): string {
   const mode = statSync(path).mode & 0o777;
