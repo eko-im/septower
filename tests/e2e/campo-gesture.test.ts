@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { expect, it } from 'vitest';
-import { observeGesture } from './campo-gesture.js';
+import { isolationOf, observeGesture, type Gesture } from './campo-gesture.js';
 import { watch } from './screens.js';
 
 function room() {
@@ -78,4 +78,13 @@ it('desinscreve as observações se o Appium falhar durante o gesto', async () =
   const { arena, probe } = room();
   await expect(probe(async () => { throw new Error('toque perdido'); })).rejects.toThrow('toque perdido');
   expect(arena.waiters.size).toBe(0);
+});
+
+it('só aprova um gesto completo e nunca apaga interferência de outra tentativa', () => {
+  const ok: Gesture = { id: 1, moved: true, turned: true, isolation: 'verified', comparisons: 2 };
+  const missed: Gesture = { ...ok, id: 2, isolation: 'unverified', comparisons: 0 };
+  expect(isolationOf([missed])).toBe('unverified');
+  expect(isolationOf([missed, { ...ok, turned: false }])).toBe('unverified');
+  expect(isolationOf([missed, ok])).toBe('verified');
+  expect(isolationOf([{ ...ok, isolation: 'violated' }, ok])).toBe('violated');
 });

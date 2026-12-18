@@ -13,7 +13,7 @@ import { APPIUM_DOC, Phone, prepareFarm, redactFarm } from './campo-appium.js';
 import { SOFTWARE_GL, readArenaQr, readKeyFile, startLocal, watchArena, withShutdown } from './campo.js';
 import { redact } from './qr.js';
 import { HARD_MIN_MS, activeBody, aim, fastestActive, resultsOf, roomOf, seatOf, until, watch, type Screen } from './screens.js';
-import { observeGesture, type Gesture } from './campo-gesture.js';
+import { isolationOf, observeGesture, type Gesture } from './campo-gesture.js';
 
 const parent = join(homedir(), '.local/state/omp/septower-1218/campo-device-farm');
 mkdirSync(parent, { recursive: true, mode: 0o700 });
@@ -135,13 +135,14 @@ async function play(arena: Screen, players: Phone[]) {
   // Começar a observar a TV junto com o toque: a resposta do Appium pode chegar só depois do pouso.
   for (let attempt = 0; attempt < 4 && !over(); attempt++) {
     for (const { p, index, proof } of seats) {
-      if (over() || (proof.rotated >= 0 && proof.moved === proof.rotated && proof.drops)) continue;
+      if (over() || proof.isolation !== 'unverified') continue;
       const other = seats.find((s) => s.index !== index);
       try {
         const gesture = await observeGesture(arena, index, other?.index, (dir) =>
           p.tapPad(`#pad-move button[data-action="${dir < 0 ? 'left' : 'right'}"]`,
             '#pad-act button[data-action="rotZn"]', '#pad-act button[data-action="hard"]'), signal);
         proof.gestures.push(gesture);
+        proof.isolation = isolationOf(proof.gestures);
         proof.drops++;
         if (gesture.moved) proof.moved = gesture.id;
         if (gesture.turned) proof.rotated = gesture.id;
@@ -153,8 +154,6 @@ async function play(arena: Screen, players: Phone[]) {
   // Capturar a tela só depois da prova: na primeira peça a latência da foto competia com a dos toques.
   if (!over()) await Promise.all(seats.map(async ({ p }) => save(`${p.label}-jogando`, await p.screenshot())));
   for (const { p, proof } of seats) {
-    if (proof.gestures.some((g) => g.isolation === 'violated')) proof.isolation = 'violated';
-    else if (proof.gestures.length && proof.gestures.every((g) => g.isolation === 'verified')) proof.isolation = 'verified';
     if (proof.isolation !== 'verified') fail(p.label, `isolamento entre vagas: ${proof.isolation}`);
     if (proof.moved < 0 || proof.moved !== proof.rotated) fail(p.label, 'giro e movimento não confirmados na mesma peça pela TV');
   }

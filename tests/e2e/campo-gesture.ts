@@ -5,6 +5,13 @@ export interface Gesture {
   id: number; moved: boolean; turned: boolean; isolation: Isolation; comparisons: number;
 }
 
+/** Um gesto completo basta; uma interferência observada nunca pode ser apagada por uma nova tentativa. */
+export function isolationOf(gestures: readonly Gesture[]): Isolation {
+  if (gestures.some((g) => g.isolation === 'violated')) return 'violated';
+  return gestures.some((g) => g.moved && g.turned && g.isolation === 'verified' && g.comparisons > 0)
+    ? 'verified' : 'unverified';
+}
+
 function piece(arena: Screen, index: number) {
   const body = activeBody(seatOf(arena, index));
   const cells = body && shapeOf(arena, body.id);
