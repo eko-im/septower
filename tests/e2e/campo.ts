@@ -92,7 +92,7 @@ export async function startLocal(expose?: (port: number) => Promise<string>) {
 }
 
 /** O link vem dos pixels da TV inteira, nunca do DOM. Até passar pelo portão, os PNG ficam em memória. */
-export async function readArenaQr(arena: Screen, base: string, key: string, publicBase = base) {
+export async function readArenaQr(arena: Screen, base: string, key: string, publicBase = base, signal?: AbortSignal) {
   const page = arena.page;
   await page.goto(`${base}/arena/?k=${encodeURIComponent(key)}&engine=webgl&quality=low`);
   const keyCleared = !new URL(page.url()).searchParams.has('k');
@@ -104,7 +104,7 @@ export async function readArenaQr(arena: Screen, base: string, key: string, publ
   await until(arena, 'config RACE/INTERN sem bots', (m) => {
     const c = lastOf(m, 'room')?.state.config;
     return c?.mode === 'RACE' && c.difficulty === 'INTERN' && c.bots === 0;
-  });
+  }, undefined, signal);
   await page.waitForFunction(() => {
     const q = document.querySelector<HTMLImageElement>('.lobby .qr');
     return !!q && !q.hidden && q.complete && q.naturalWidth > 0;

@@ -245,9 +245,12 @@ async function run() {
     args: SOFTWARE_GL, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
   });
   browser = tv;
-  const page = await tv.newPage({ viewport: { width: 1280, height: 720 } });
-  const arena = watch('arena', page);
-  const qr = await readArenaQr(arena, target.loopback ?? target.base, target.key, target.base);
+  const { arena, qr } = await watchArena(signal, async () => {
+    const page = await tv.newPage({ viewport: { width: 1280, height: 720 } });
+    const arena = watch('arena', page);
+    const qr = await readArenaQr(arena, target.loopback ?? target.base, target.key, target.base, signal);
+    return { arena, qr };
+  });
   if (qr.link.invite) secrets.push(qr.link.invite);
   report.qr = { cleared: qr.cleared, same: qr.same, keyCleared: qr.keyCleared, access: qr.link.access, version: qr.tvQr.version };
   if (!qr.cleared) throw new Error(`QR reprovado, nenhuma reserva: ${qr.link.problems.join('; ')}`);

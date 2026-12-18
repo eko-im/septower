@@ -1,7 +1,7 @@
 import { EventEmitter, once } from 'node:events';
 import { setImmediate } from 'node:timers/promises';
 import { expect, it, vi } from 'vitest';
-import { watchArena, withShutdown } from './campo.js';
+import { readArenaQr, watchArena, withShutdown } from './campo.js';
 import { until, type Screen } from './screens.js';
 
 it.each(['SIGINT', 'SIGTERM', 'SIGHUP'])('%s interrompe o campo, não o encerramento das duas reservas', async (name) => {
@@ -61,4 +61,25 @@ it('Ctrl+C libera a reserva mesmo com o clique Iniciar bloqueado até fechar a T
   await expect(task).rejects.toThrow('SIGINT');
   expect(trace).toEqual(['aguardando botão habilitado', 'stop']);
   expect(events.listenerCount('close')).toBe(0);
+});
+
+it('Ctrl+C antes do QR cancela o observador da sala e libera os recursos sem esperar E2E_WAIT_MS', async () => {
+  const events = new EventEmitter();
+  const run = new AbortController();
+  const base = 'https://campo.invalid';
+  const page = {
+    goto() {}, url: () => `${base}/arena/`, waitForSelector() {}, textContent: () => 'ABCD',
+    locator: () => ({ nth: () => ({ selectOption() {} }) }),
+  };
+  const arena: Screen = { page, name: 'TV', msgs: [], errors: [], waiters: new Set() };
+  const cleanup = vi.fn(async () => {});
+  const task = withShutdown(run, async () => {
+    await watchArena(run.signal, () => readArenaQr(arena, base, 'chave-ficticia', base, run.signal));
+  }, cleanup, events);
+  await setImmediate();
+  expect(arena.waiters.size).toBe(1);
+  events.emit('SIGINT', 'SIGINT');
+  await expect(task).rejects.toThrow('SIGINT');
+  expect(arena.waiters.size).toBe(0);
+  expect(cleanup).toHaveBeenCalledTimes(1);
 });
