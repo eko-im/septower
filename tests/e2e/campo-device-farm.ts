@@ -2,6 +2,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { on, once } from 'node:events';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isIP } from 'node:net';
 import { join } from 'node:path';
@@ -27,9 +28,9 @@ function fail(where: string, error: unknown) {
   failures.push(message);
   console.error(message);
 }
-function save(name: string, png: Buffer) {
+async function save(name: string, png: Buffer) {
   const path = join(out, `${name}.png`);
-  writeFileSync(path, png, { mode: 0o600 });
+  await writeFile(path, png, { mode: 0o600 });
   screenshots.push(path);
 }
 
@@ -99,14 +100,14 @@ async function joinRoom(p: Phone, url: string, code: string) {
     const u = new URL(location.href);
     return !u.searchParams.has('j') && !u.searchParams.has('k') && document.querySelector('#room').value.toUpperCase() === arguments[0]`, code);
   if (!prefilled) throw new Error('sala incorreta ou credencial ainda na barra');
-  save(`${p.label}-entrar`, await p.screenshot());
+  await save(`${p.label}-entrar`, await p.screenshot());
   await p.enterName();
   await p.tap('#join button[type=submit]');
   await p.tap('#cards .card', p.character);
   await p.element('#cards .card.mine', p.character);
   await p.tap('#ready');
   await p.element('#ready.on');
-  save(`${p.label}-pronto`, await p.screenshot());
+  await save(`${p.label}-pronto`, await p.screenshot());
 }
 
 /** Isolar os toques: girar e mover têm que mudar o mesmo corpo ativo de quem tocou, e não o do vizinho. */
@@ -129,7 +130,7 @@ async function play(arena: Screen, players: Phone[]) {
   };
   await Promise.all(seats.map(async ({ p }) => {
     await p.element('#s-play:not([hidden]) #pad-act button[data-action="hard"]');
-    save(`${p.label}-jogando`, await p.screenshot());
+    await save(`${p.label}-jogando`, await p.screenshot());
   }));
   // Alternar entre os aparelhos. Uma peça simétrica pode não mostrar giro: soltá-la antes de tentar outra.
   // Começar a observar a TV junto com o toque: a resposta do Appium pode chegar só depois do pouso.
@@ -204,14 +205,14 @@ async function play(arena: Screen, players: Phone[]) {
   const winners: Record<string, string> = { server: winner.name, arena: (await title.innerText()).trim() };
   report.winners = winners;
   if (winners.arena !== `${winner.name} venceu!`) fail('arena', 'vencedor diferente do servidor');
-  save('arena-resultado', await arena.page.screenshot());
+  await save('arena-resultado', await arena.page.screenshot());
   await Promise.all(players.map(async (p) => {
     try {
       await p.element('#s-results:not([hidden]) #rows li.win');
       const win = await p.read<string>('return document.querySelector("#rows li.win").innerText.trim()');
       winners[p.label] = win;
       if (!win.startsWith(`${winner.name} `)) fail(p.label, 'vencedor diferente do servidor');
-      save(`${p.label}-resultado`, await p.screenshot());
+      await save(`${p.label}-resultado`, await p.screenshot());
     } catch (e) { fail(`${p.label} resultado`, e); }
   }));
 }
@@ -250,7 +251,7 @@ async function run() {
   if (qr.link.invite) secrets.push(qr.link.invite);
   report.qr = { cleared: qr.cleared, same: qr.same, keyCleared: qr.keyCleared, access: qr.link.access, version: qr.tvQr.version };
   if (!qr.cleared) throw new Error(`QR reprovado, nenhuma reserva: ${qr.link.problems.join('; ')}`);
-  save('arena-qr', qr.tvPng);
+  await save('arena-qr', qr.tvPng);
   signal.throwIfAborted();
   const farm = await prepareFarm();
   // A API não aceita timeout por reserva. Interromper antes de 15 min, com folga para Stop e a consulta final.
@@ -260,7 +261,7 @@ async function run() {
     try { await joinRoom(p, qr.decoded, qr.code); return p; }
     catch (e) {
       fail(`${p.label} entrada`, e);
-      try { save(`${p.label}-falha`, await p.screenshot()); } catch (error) { fail(`${p.label} foto`, error); }
+      try { await save(`${p.label}-falha`, await p.screenshot()); } catch (error) { fail(`${p.label} foto`, error); }
       return null;
     }
   }));
