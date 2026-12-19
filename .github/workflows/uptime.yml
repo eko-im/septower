@@ -37,25 +37,27 @@ jobs:
           #  · @context #148: 11 tentativas deram 000 e o stderr ia para /dev/null; so o tempo do passo mostrou que foram timeouts
           #  · @reason "Connection timed out", "Could not resolve host" e "Operation timed out ... 0 bytes" apontam causas diferentes (rede, DNS, maquina que nao sobe)
           #  · @impact a issue de queda ja diz que tipo de falha foi, sem precisar abrir o log */
-          motivo() { local m; m=$(tail -n 1 "$1" | tr -d '\r\n' | cut -c1-140); [ -z "$m" ] || printf ' [%s]' "$m"; }
+          #  · @fix #150 (achado do Devin no #149): sem --fail, um 503 na ultima tentativa sai com 0 e o stderr pode trazer
+          #    o timeout de uma tentativa anterior; o motivo so entra quando o codigo de saida final do curl e diferente de 0
+          motivo() { local m; [ "$2" -eq 0 ] && return; m=$(tail -n 1 "$1" | tr -d '\r\n' | cut -c1-140); [ -z "$m" ] || printf ' [%s]' "$m"; }
           herr=$(mktemp); rerr=$(mktemp)
-          hcode=$(curl -sS -o "$hz" --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors -w '%{http_code} %{time_total}' "$BASE/healthz" 2>"$herr" || true)
+          hrc=0; hcode=$(curl -sS -o "$hz" --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors -w '%{http_code} %{time_total}' "$BASE/healthz" 2>"$herr") || hrc=$?
           htime=${hcode#* }; hcode=${hcode%% *}
           # Uma linha so: corpo HTML de erro com quebra quebraria o GITHUB_OUTPUT.
           body=$(head -c 200 "$hz" | tr -d '\r\n')
-          [ "${hcode:-000}" = 200 ] && [ "$body" = "ok" ] || fail="healthz HTTP ${hcode:-000} '${body:0:80}' em ${htime:-?}s$(motivo "$herr")"
+          [ "${hcode:-000}" = 200 ] && [ "$body" = "ok" ] || fail="healthz HTTP ${hcode:-000} '${body:0:80}' em ${htime:-?}s$(motivo "$herr" "$hrc")"
           # Corpo em arquivo, nao /dev/null: no 5xx o curl tenta truncar a saida antes da retentativa e sai com 23 sem -w.
           # /** [decision] raiz 200 (landing publica) + /arena/ 401 (portao) · @context #151 tornou / publica
           #  · @reason so 401 na raiz abriria queda falsa a cada 2 h; /arena/ sem chave ainda prova que o portao esta ligado */
-          code=$(curl -sS -o "$(mktemp)" --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code} %{time_total}' "$BASE/" 2>"$rerr" || true)
+          rrc=0; code=$(curl -sS -o "$(mktemp)" --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code} %{time_total}' "$BASE/" 2>"$rerr") || rrc=$?
           rtime=${code#* }; code=${code%% *}
           code=${code:-000}
-          [ "$code" = "200" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 200 da landing) em ${rtime:-?}s$(motivo "$rerr")"
+          [ "$code" = "200" ] || fail="${fail:+$fail; }raiz devolveu HTTP $code (esperado 200 da landing) em ${rtime:-?}s$(motivo "$rerr" "$rrc")"
           aerr=$(mktemp)
-          acode=$(curl -sS -o "$(mktemp)" --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code} %{time_total}' "$BASE/arena/" 2>"$aerr" || true)
+          arc=0; acode=$(curl -sS -o "$(mktemp)" --max-time 20 --retry 3 --retry-delay 5 -w '%{http_code} %{time_total}' "$BASE/arena/" 2>"$aerr") || arc=$?
           atime=${acode#* }; acode=${acode%% *}
           acode=${acode:-000}
-          [ "$acode" = "401" ] || fail="${fail:+$fail; }/arena/ sem chave devolveu HTTP $acode (esperado 401 do portao) em ${atime:-?}s$(motivo "$aerr")"
+          [ "$acode" = "401" ] || fail="${fail:+$fail; }/arena/ sem chave devolveu HTTP $acode (esperado 401 do portao) em ${atime:-?}s$(motivo "$aerr" "$arc")"
           echo "fail=$fail" >> "$GITHUB_OUTPUT"
           if [ -n "$fail" ]; then echo "::error::$fail"; else echo "ok: healthz=ok raiz=200 arena=401"; fi
       - name: issue de queda
