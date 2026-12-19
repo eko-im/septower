@@ -104,13 +104,13 @@
       .series-label[hidden], .series-note[hidden], .results table[hidden] { display: none; }
       .goal-label { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 4px 18px; border-radius: 999px; background: #000a; border: 2px solid #ffd27a; font-size: 26px; font-weight: 800; letter-spacing: 0.1em; color: #ffd27a; text-shadow: 0 2px 6px #000; }
 
-      .results { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; background: #000b; }
+      .results { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; background: #000e; }
       .results h1 { font-size: 96px; margin: 0; color: var(--c); text-shadow: 0 0 40px var(--c); }
       .results table { border-collapse: collapse; font-size: 30px; }
       .results td, .results th { padding: 8px 20px; text-align: left; }
       .results th { font-size: 20px; opacity: 0.7; text-transform: uppercase; }
       .results tr td:nth-child(2) { color: var(--c); font-weight: 700; }
-      .results tr.win { background: #ffd27a22; }
+      .results tr.win td { border-block: 2px solid #ffd27a; }
       .results .series-note { margin: 0; font-size: 26px; color: #cfe8ff; }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
     </style>

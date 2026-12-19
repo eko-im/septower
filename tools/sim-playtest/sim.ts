@@ -40,6 +40,8 @@ export interface SimSeat {
   /** Pecas nascidas: o contador do sim (snapshot piecesSpawned). Contar ids de corpo somava o Hold e as trocas de magia. */
   spawned: number;
   lostBlocks: number;
+  /** Ids de corpo que a TV viu nesta vaga. Maior que `spawned` quando o Hold ou uma troca de magia (Lia, Rita) troca o corpo. */
+  bodiesSeen: number;
   height: number;
   finished: boolean;
   eliminated: boolean;
@@ -171,6 +173,8 @@ export class Tv {
     }
   }
   private readonly seen = new Map<number, Set<number>>();
+  /** Ids de corpo vistos na vaga desde o ultimo reset. */
+  seenCount(index: number): number { return this.seen.get(index)?.size ?? 0; }
   /** R10: partida nova na mesma sala (serie) recomeca os ids dos corpos; sem isto a TV acha que ja viu a peca. */
   reset(): void {
     this.snap = null;
@@ -556,7 +560,7 @@ export async function runSim(o: SimOptions): Promise<SimResult> {
       const person = people[i]!;
       return {
         matchIndex: s.index, character: s.character, skill: person.p.skill, spawned: s.piecesSpawned,
-        lostBlocks: row?.lostBlocks ?? s.lostBlocks, height: +(row?.height ?? s.height).toFixed(2),
+        lostBlocks: row?.lostBlocks ?? s.lostBlocks, bodiesSeen: tv.seenCount(s.index), height: +(row?.height ?? s.height).toFixed(2),
         finished: row?.finished ?? s.finished, eliminated: row?.eliminated ?? s.eliminated,
         eliminatedAtS: x.elimAt === null ? null : +x.elimAt.toFixed(1),
         casts: row?.magicCast ?? x.cast, hits: x.hit, lockedShare: x.alive ? +(x.locked / x.alive).toFixed(3) : 0,
