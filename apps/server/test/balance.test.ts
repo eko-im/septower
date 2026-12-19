@@ -13,7 +13,7 @@ const CASTS: CharacterId[][] = [
 ];
 
 describe('7 bots com magia por 120 s', () => {
-  it.each(CASTS.map((cast) => ({ cast, names: cast.join(',') })))('p99 do tick < ${4 * FACTOR} ms; nenhuma vaga > 25% do tempo com input travado; historico limitado ($names)', async ({ cast: CAST }) => {
+  it.each(CASTS.map((cast) => ({ cast, names: cast.join(',') })))(`p99 do tick < ${4 * FACTOR} ms; nenhuma vaga > 25% do tempo com input travado; historico limitado ($names)`, async ({ cast: CAST }) => {
     await initPhysics();
     const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
     // Meta alta: ninguem termina e a partida roda os 120 s inteiros.
