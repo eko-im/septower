@@ -22,6 +22,15 @@ describe('playtest simulado (bots com jeito de gente)', () => {
     expect(verdict(r, 'tickP99Ms')).not.toBe('fail');
   }, 90_000);
 
+  it('#162: troca de corpo (Lia light) nao conta peca nascida na saida do playtest', async () => {
+    // seed 8: dimas, lia, gilda. Medido: a Lia lanca 1 vez e a TV ve 6 corpos para 5 pecas nascidas.
+    const r = await runSim({ mode: 'RACE', difficulty: 'INTERN', episode: 2, seats: 3, seed: 8, devGoalHeight: 6, maxSeconds: 60 });
+    const lia = r.seats.find((s) => s.character === 'lia')!;
+    expect(lia.casts).toBeGreaterThan(0);
+    expect(lia.bodiesSeen, 'a troca gera um corpo novo na TV').toBeGreaterThan(lia.spawned);
+    for (const s of r.seats) expect(s.spawned, `${s.character}`).toBeLessThanOrEqual(s.bodiesSeen);
+  }, 90_000);
+
   it('mesma seed e mesma config, duas vezes: saida identica (#91)', async () => {
     // So o custo do tick no servidor e de parede (consultivo); todo o resto sai do relogio do jogo.
     const o = { mode: 'RACE', difficulty: 'INTERN', episode: 2, seats: 3, seed: 11, devGoalHeight: 6, maxSeconds: 60 } as const;
