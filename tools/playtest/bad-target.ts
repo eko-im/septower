@@ -1,45 +1,39 @@
 // #159: bad_target de corrida x erro de protocolo no playtest.
 // O humano de script tira o alvo do ultimo self (30 Hz). Se a vaga sai (eliminada ou terminou) entre esse self
 // e o comando chegar, o servidor responde bad_target, como deve. Isso nao e erro de protocolo.
-// A prova tem que ser do momento da recusa, nao do fim da partida (no SURVIVAL quase todo alvo sai no fim):
-// a recusa e de corrida so se o alvo ja aparece fora no 2o snapshot da arena recebido depois dela.
-// O 1o pode ter saido do servidor antes do comando ser processado (sockets diferentes); o 2o, nao.
-
-export interface SeatState { index: number; eliminated: boolean; finished: boolean }
-
-/** Snapshots da arena recebidos depois da recusa ate decidir. */
-const SNAPSHOTS_TO_DECIDE = 2;
+// A prova e causal, no mesmo socket: o servidor manda o erro na hora em que processa o comando, entao o
+// proximo `self` desse socket foi gerado depois da recusa. Vaga que sai da partida nao volta; se o alvo
+// ainda esta nesse `self.targets`, ele estava ativo na recusa e a recusa foi errada.
+// Recusa sem `self` depois dela (fim da partida) fica sem prova e conta como erro.
 
 export class BadTargetLedger {
-  private pending: { who: string; target: number | null; seen: number }[] = [];
+  private readonly pending = new Map<string, number[]>();
   stale = 0;
   readonly errors: Record<string, number> = {};
 
   /** Recusa bad_target recebida pelo cliente `who` para o ultimo dark que ele mandou. */
   reject(who: string, target: number | null): void {
-    if (target === null) this.error(who);
-    else this.pending.push({ who, target, seen: 0 });
+    if (target === null) { this.error(who); return; }
+    const list = this.pending.get(who) ?? [];
+    list.push(target);
+    this.pending.set(who, list);
   }
 
-  /** Cada snapshot da arena, na ordem em que chegou. */
-  onSnapshot(seats: readonly SeatState[]): void {
-    this.pending = this.pending.filter((p) => {
-      if (++p.seen < SNAPSHOTS_TO_DECIDE) return true;
-      this.decide(p, seats);
-      return false;
-    });
+  /** Cada `self` recebido pelo cliente `who`, na ordem do socket. */
+  onSelf(who: string, targets: readonly number[]): void {
+    const list = this.pending.get(who);
+    if (!list) return;
+    this.pending.delete(who);
+    for (const t of list) {
+      if (targets.includes(t)) this.error(who);
+      else this.stale++;
+    }
   }
 
-  /** Fim do cenario: recusa sem 2 snapshots depois dela decide pelo estado final (a partida acabou logo depois). */
-  finish(seats: readonly SeatState[]): void {
-    for (const p of this.pending) this.decide(p, seats);
-    this.pending = [];
-  }
-
-  private decide(p: { who: string; target: number | null }, seats: readonly SeatState[]): void {
-    const s = seats.find((x) => x.index === p.target);
-    if (s && (s.eliminated || s.finished)) this.stale++;
-    else this.error(p.who);
+  /** Fim do cenario: recusa sem `self` depois dela nao tem prova de corrida. */
+  finish(): void {
+    for (const [who, list] of this.pending) for (const _ of list) this.error(who);
+    this.pending.clear();
   }
 
   private error(who: string): void {

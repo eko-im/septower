@@ -217,7 +217,7 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
   const onClose = (who: string, code: number) => { if (playing) disconnects.push(`${who}:${code}`); };
   const errors: Record<string, number> = {};
   const countErr = (who: string) => (m: Msg) => { if (m.t === 'error') errors[`${who}:${m.code}`] = (errors[`${who}:${m.code}`] ?? 0) + 1; };
-  /** bad_target dos humanos, decidido no momento da recusa (2o snapshot da arena depois dela). */
+  /** bad_target dos humanos, decidido pelo proximo self do mesmo socket (gerado depois da recusa). */
   const badTargets = new BadTargetLedger();
 
   const port = server.port;
@@ -244,7 +244,7 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
     c.onMsg = (m) => {
       if (m.t === 'error' && m.code === 'bad_target') badTargets.reject(`human${i}`, h.lastDark);
       else errCount(m);
-      if (m.t === 'self') h.onSelf(m.seat);
+      if (m.t === 'self') { badTargets.onSelf(`human${i}`, m.seat.targets); h.onSelf(m.seat); }
     };
     humans.push(h);
   }
@@ -312,7 +312,6 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
       minActiveSeats = minActiveSeats === null ? active : Math.min(minActiveSeats, active);
       peakActiveSeats = Math.max(peakActiveSeats, active);
     }
-    badTargets.onSnapshot(snap.seats);
     last = snap;
   };
 
@@ -347,8 +346,8 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
 
   const res = results as Extract<Msg, { t: 'results' }> | null;
   const finalSnap = last as MatchSnapshot | null;
-  // Recusa ainda pendente no fim: decide pelo fim (results, ou o ultimo snapshot sem results).
-  badTargets.finish(res ? res.rows.map((r) => ({ index: r.matchIndex, eliminated: r.eliminated, finished: r.finished })) : finalSnap?.seats ?? []);
+  // Recusa sem self depois dela (partida acabou) fica sem prova de corrida: conta como erro.
+  badTargets.finish();
   const staleBadTarget = badTargets.stale;
   for (const [k, v] of Object.entries(badTargets.errors)) errors[k] = (errors[k] ?? 0) + v;
   // Sem results (teto de tempo), as vagas saem do ultimo snapshot da arena e do lobby.
