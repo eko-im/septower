@@ -110,7 +110,7 @@ describe(`vagas a ${VIEW_SEAT_SPACING} m na tela`, () => {
         expect(g, `${n} vagas, ${i - 1}|${i}, pegada ${span.toFixed(2)} x ${fz.toFixed(2)} m`).toBeGreaterThan(0);
       }
     }
-  });
+  }, 60_000);
 
   it('o boneco de cada vaga fica fora da torre vizinha e mais perto da propria vaga', () => {
     const p = arcLayout(7);

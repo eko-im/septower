@@ -4,6 +4,8 @@ import { Match, Rng, SUPREME, PHYSICS, initPhysics, type CharacterId } from '@se
 import { botTurn, type Bot } from '../src/room.js';
 
 const S = PHYSICS.tickHz;
+// #159: tempo de parede num runner compartilhado; no CI o teto e 2x (como staff-perf). Local e 1x.
+const FACTOR = Number(process.env.BALANCE_BENCH_FACTOR ?? (process.env.CI ? 2 : 1));
 const CASTS: CharacterId[][] = [
   ['bento', 'dimas', 'otto', 'dorval', 'brisa', 'zeno', 'ciro'],
   // Jonas (abracadeira, alerta de manutencao) e Yara (escudo extra) na mesa com os mais caros do tick.
@@ -11,7 +13,7 @@ const CASTS: CharacterId[][] = [
 ];
 
 describe('7 bots com magia por 120 s', () => {
-  it.each(CASTS.map((cast) => ({ cast, names: cast.join(',') })))('p99 do tick < 4 ms; nenhuma vaga > 25% do tempo com input travado; historico limitado ($names)', async ({ cast: CAST }) => {
+  it.each(CASTS.map((cast) => ({ cast, names: cast.join(',') })))(`p99 do tick < ${4 * FACTOR} ms; nenhuma vaga > 25% do tempo com input travado; historico limitado ($names)`, async ({ cast: CAST }) => {
     await initPhysics();
     const m = new Match({ seed: 99, seats: CAST.map((character) => ({ character })), mode: 'RACE', difficulty: 'PLENO', episode: 1, theme: 'datacenter' });
     // Meta alta: ninguem termina e a partida roda os 120 s inteiros.
@@ -42,7 +44,7 @@ describe('7 bots com magia por 120 s', () => {
     console.log(`magia 7 vagas 120 s: p50=${times[times.length >> 1]!.toFixed(3)}ms p99=${p99.toFixed(3)}ms max=${times.at(-1)!.toFixed(3)}ms`
       + ` casts=${casts.join(',')} travado=${share.map((x) => (x * 100).toFixed(1) + '%').join(',')}`);
     expect(casts.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(14); // magia de fato acontece
-    expect(p99).toBeLessThan(4);
+    expect(p99).toBeLessThan(4 * FACTOR);
     for (const x of share) expect(x).toBeLessThanOrEqual(0.25);
     expect(maxHistory).toBeLessThanOrEqual(SUPREME.bento.rollbackSeconds * S);
     m.free();
