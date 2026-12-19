@@ -61,6 +61,11 @@ export interface PlaytestResult {
   /** Erros do servidor por codigo, por cliente. */
   errors: Record<string, number>;
   badTarget: number;
+  /**
+   * bad_target de corrida (#159): o alvo saiu (eliminado ou terminou) entre o self que o listou e o comando
+   * chegar. O servidor avisa o celular, como deve; nao e erro de protocolo e fica fora de `errors`.
+   */
+  staleBadTarget: number;
   /** Comandos dark mandados pelos humanos com alvo tirado de self.targets. */
   humanDarkSent: number;
   disconnects: string[];
@@ -198,16 +203,25 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
   });
   obs.observe({ entryTypes: ['gc'] });
 
+  // bad_target decidido pelo servidor NA recusa (#159): alvo que ja saiu = corrida; resto = erro de protocolo.
+  const errors: Record<string, number> = {};
+  let staleBadTarget = 0;
   server = await startServer({
     port: 0, host: '127.0.0.1', publicUrl: 'http://playtest.local', staticDirs: { arena: '.', play: '.' }, matchSeed: o.seed,
     ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
+    onBadTarget: (e) => {
+      if (e.gone) { staleBadTarget++; return; }
+      const n = /^humano (\d+)$/.exec(e.seat);
+      const key = `${n ? `human${Number(n[1]) - 1}` : e.seat}:bad_target`;
+      errors[key] = (errors[key] ?? 0) + 1;
+    },
   });
 
   const disconnects: string[] = [];
   let playing = false;
   const onClose = (who: string, code: number) => { if (playing) disconnects.push(`${who}:${code}`); };
-  const errors: Record<string, number> = {};
-  const countErr = (who: string) => (m: Msg) => { if (m.t === 'error') errors[`${who}:${m.code}`] = (errors[`${who}:${m.code}`] ?? 0) + 1; };
+  // bad_target fica de fora: quem conta e o onBadTarget, com o estado do alvo na recusa.
+  const countErr = (who: string) => (m: Msg) => { if (m.t === 'error' && m.code !== 'bad_target') errors[`${who}:${m.code}`] = (errors[`${who}:${m.code}`] ?? 0) + 1; };
 
   const port = server.port;
   const arena = new Client(port, 'arena', onClose);
@@ -357,6 +371,7 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
     matchTicks: finalSnap?.tick ?? 0, winner: res?.winner ?? null, seats, errors,
     load: { arenas: snapshots > 0 ? 1 : 0, humans: humans.length, bots: seats.filter((s) => s.bot).length, minActiveSeats, peakActiveSeats },
     badTarget: Object.entries(errors).filter(([k]) => k.endsWith(':bad_target')).reduce((a, [, v]) => a + v, 0),
+    staleBadTarget,
     humanDarkSent: humans.reduce((a, h) => a + h.darkSent, 0),
     disconnects, nanFields, exceptions,
     tick: {

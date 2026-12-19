@@ -13,7 +13,7 @@ import {
 import { ACCESS_HEADERS, renderAccessPage } from './access-page.js';
 import { adminHtml } from './admin.js';
 import { audit, createGoogleAuth, GOOGLE_LOGOUT, GOOGLE_ME, GOOGLE_START, PAGE_HEADERS, readForm, type GoogleAuthOptions } from './google-auth.js';
-import { Room, type Peer } from './room.js';
+import { Room, type Peer, type RoomOptions } from './room.js';
 
 export interface ServerOptions {
   port: number;
@@ -34,6 +34,8 @@ export interface ServerOptions {
   matchSeed?: number;
   /** So dev/E2E: meta de altura baixa para a partida acabar rapido. */
   devGoalHeight?: number;
+  /** So playtest (#159): cada recusa bad_target com o estado do alvo na recusa (ver RoomOptions). */
+  onBadTarget?: RoomOptions['onBadTarget'];
   /** Teto de salas vivas: cada sala em jogo custa CPU no mesmo loop de 120 Hz. */
   maxRooms?: number;
   /** Teto de salas vivas criadas pelo mesmo IP (CA-02): 8 abas de uma pessoa nao travam o servidor. */
@@ -626,6 +628,7 @@ export async function startServer(o: ServerOptions): Promise<SeptowerServer> {
           ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
           ...(o.matchSeed !== undefined ? { matchSeed: o.matchSeed } : {}),
           draining: () => draining,
+          ...(o.onBadTarget ? { onBadTarget: o.onBadTarget } : {}),
         });
         rooms.set(room.code, room);
         roomIp.set(room.code, conn.ip);
