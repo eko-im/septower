@@ -322,11 +322,19 @@ describe('cor do personagem como texto (HUD, resultado, MAGIA PRONTA)', () => {
     // #162: o fundo de .results e translucido sobre a cena. Pior caso: cena branca atras (#000b vira #444).
     const alpha = /\.results \{[^}]*?\bbackground: #000([0-9a-f]);/.exec(html)?.[1];
     expect(alpha, 'fundo #000X de .results no index.html').toMatch(/^[0-9a-f]$/);
-    const gray = Math.round(255 * (1 - parseInt(alpha!, 16) / 15)).toString(16).padStart(2, '0');
-    const results = `#${gray.repeat(3)}`;
+    const gray = Math.round(255 * (1 - parseInt(alpha!, 16) / 15));
+    const hex = (rgb: number[]) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+    const results = hex([gray, gray, gray]);
+    // Linha do vencedor (tr.win): fundo translucido por cima soma no fundo do nome. So #rrggbbaa e medido.
+    const win = /\.results tr\.win[^{]*\{([^}]*)\}/.exec(html)?.[1] ?? '';
+    const tint = /\bbackground(?:-color)?:\s*([^;]+);/.exec(win)?.[1]?.trim();
+    if (tint !== undefined) expect(tint, 'fundo de tr.win em #rrggbbaa').toMatch(/^#[0-9a-f]{8}$/);
+    const t = tint ? [1, 3, 5, 7].map((i) => parseInt(tint.slice(i, i + 2), 16)) : null;
+    const winner = t ? hex([0, 1, 2].map((i) => gray + (t[i]! - gray) * t[3]! / 255)) : results;
     for (const [who, c] of Object.entries(CHARACTER_COLOR)) {
       expect(ratio(c, '#000000'), `${who} ${c} no escuro`).toBeGreaterThanOrEqual(3);
       expect(ratio(c, results), `${who} ${c} no resultado sobre cena branca (${results})`).toBeGreaterThanOrEqual(3);
+      expect(ratio(c, winner), `${who} ${c} na linha do vencedor sobre cena branca (${winner})`).toBeGreaterThanOrEqual(3);
       expect(ratio(c, pill!), `${who} ${c} sob o texto ${pill}`).toBeGreaterThanOrEqual(3);
     }
   });
