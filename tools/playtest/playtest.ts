@@ -61,6 +61,11 @@ export interface PlaytestResult {
   /** Erros do servidor por codigo, por cliente. */
   errors: Record<string, number>;
   badTarget: number;
+  /**
+   * bad_target de corrida (#159): o alvo saiu (eliminado ou terminou) entre o self que o listou e o comando
+   * chegar. O servidor avisa o celular, como deve; nao e erro de protocolo e fica fora de `errors`.
+   */
+  staleBadTarget: number;
   /** Comandos dark mandados pelos humanos com alvo tirado de self.targets. */
   humanDarkSent: number;
   disconnects: string[];
@@ -115,6 +120,8 @@ class HumanBot {
   private stop = false;
   private casting = false;
   darkSent = 0;
+  /** Alvo do ultimo dark mandado; o servidor responde bad_target na hora, antes do proximo cast. */
+  lastDark: number | null = null;
   /** Ticks em que o humano ficou parado esperando a torre firmar acima da meta. */
   holdingFor = 0;
   constructor(
@@ -138,7 +145,8 @@ class HumanBot {
     const wantDark = darkOnly || this.rng.next() < 0.7;
     if (wantDark && s.targets.length > 0) {
       this.darkSent++;
-      this.c.send({ t: 'cmd', cmd: { t: 'magic', side: 'dark', target: s.targets[this.rng.int(s.targets.length)]! } });
+      this.lastDark = s.targets[this.rng.int(s.targets.length)]!;
+      this.c.send({ t: 'cmd', cmd: { t: 'magic', side: 'dark', target: this.lastDark } });
     } else if (!darkOnly) {
       this.c.send({ t: 'cmd', cmd: { t: 'magic', side: 'light' } });
     }
@@ -208,6 +216,8 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
   const onClose = (who: string, code: number) => { if (playing) disconnects.push(`${who}:${code}`); };
   const errors: Record<string, number> = {};
   const countErr = (who: string) => (m: Msg) => { if (m.t === 'error') errors[`${who}:${m.code}`] = (errors[`${who}:${m.code}`] ?? 0) + 1; };
+  /** bad_target dos humanos, classificado no fim contra o ultimo snapshot (vaga fora nao volta). */
+  const badTargets: { who: string; target: number | null }[] = [];
 
   const port = server.port;
   const arena = new Client(port, 'arena', onClose);
@@ -230,7 +240,11 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
     await c.waitFor('room', (m) => m.state.seats.some((s) => s.name === `humano ${i + 1}` && s.ready));
     const h = new HumanBot(c, new Rng(rng.int(2 ** 31)), axes, character, o.devGoalHeight ?? matchRules(o.mode, o.difficulty).goalHeight);
     const errCount = countErr(`human${i}`);
-    c.onMsg = (m) => { errCount(m); if (m.t === 'self') h.onSelf(m.seat); };
+    c.onMsg = (m) => {
+      if (m.t === 'error' && m.code === 'bad_target') badTargets.push({ who: `human${i}`, target: h.lastDark });
+      else errCount(m);
+      if (m.t === 'self') h.onSelf(m.seat);
+    };
     humans.push(h);
   }
 
@@ -331,6 +345,13 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
 
   const res = results as Extract<Msg, { t: 'results' }> | null;
   const finalSnap = last as MatchSnapshot | null;
+  // Alvo que ja saiu da partida no fim (eliminado ou terminou) = corrida entre self e cmd. O resto e erro.
+  const gone = (i: number | null) => { const fs = i === null ? undefined : finalSnap?.seats[i]; return !!fs && (fs.eliminated || fs.finished); };
+  let staleBadTarget = 0;
+  for (const b of badTargets) {
+    if (gone(b.target)) staleBadTarget++;
+    else errors[`${b.who}:bad_target`] = (errors[`${b.who}:bad_target`] ?? 0) + 1;
+  }
   // Sem results (teto de tempo), as vagas saem do ultimo snapshot da arena e do lobby.
   const lobby = (roomState as Extract<Msg, { t: 'room' }>['state'] | null)?.seats ?? [];
   const rows = res ? res.rows : (finalSnap?.seats ?? []).map((fs) => {
@@ -357,6 +378,7 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
     matchTicks: finalSnap?.tick ?? 0, winner: res?.winner ?? null, seats, errors,
     load: { arenas: snapshots > 0 ? 1 : 0, humans: humans.length, bots: seats.filter((s) => s.bot).length, minActiveSeats, peakActiveSeats },
     badTarget: Object.entries(errors).filter(([k]) => k.endsWith(':bad_target')).reduce((a, [, v]) => a + v, 0),
+    staleBadTarget,
     humanDarkSent: humans.reduce((a, h) => a + h.darkSent, 0),
     disconnects, nanFields, exceptions,
     tick: {

@@ -67,7 +67,7 @@ for (const r of results) {
 md.push('');
 for (const r of results) {
   md.push(`### ${r.label}${r.options.devGoalHeight ? ` (meta dev ${r.options.devGoalHeight} m)` : ''}`, '');
-  md.push(`seed ${r.options.seed}, humanos ${r.options.humans.join(' + ')}, dark mandados pelos humanos ${r.humanDarkSent}, GC ${r.gc.count}x (max ${r.gc.maxMs} ms), subidas do max do tick: ${r.maxJumps.map((j) => `${j.maxMs} ms no tick ${j.matchTick} (GC perto: ${j.gcNear ?? 'nenhum'}, magias antes: ${j.magicSoFar})`).join('; ') || '-'}`, '');
+  md.push(`seed ${r.options.seed}, humanos ${r.options.humans.join(' + ')}, dark mandados pelos humanos ${r.humanDarkSent} (alvo que saiu antes do comando: ${r.staleBadTarget}), GC ${r.gc.count}x (max ${r.gc.maxMs} ms), subidas do max do tick: ${r.maxJumps.map((j) => `${j.maxMs} ms no tick ${j.matchTick} (GC perto: ${j.gcNear ?? 'nenhum'}, magias antes: ${j.magicSoFar})`).join('; ') || '-'}`, '');
   md.push('| vaga | quem | personagem | altura final m | altura max m | finished | eliminado | vidas | pousadas | perdidos | casts (L/D) | hits | no escudo | recebidas | travado | travado por inimigo |');
   md.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const s of r.seats) {
