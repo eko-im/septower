@@ -9,7 +9,6 @@ import {
 } from '@septower/shared';
 import type { MatchSnapshot, SelfSnapshot } from '@septower/shared';
 import { startServer, type SeptowerServer } from '../../apps/server/src/server.js';
-import { BadTargetLedger } from './bad-target.js';
 
 export interface PlaytestOptions {
   mode: ModeId;
@@ -121,8 +120,6 @@ class HumanBot {
   private stop = false;
   private casting = false;
   darkSent = 0;
-  /** Alvo do ultimo dark mandado; o servidor responde bad_target na hora, antes do proximo cast. */
-  lastDark: number | null = null;
   /** Ticks em que o humano ficou parado esperando a torre firmar acima da meta. */
   holdingFor = 0;
   constructor(
@@ -146,8 +143,7 @@ class HumanBot {
     const wantDark = darkOnly || this.rng.next() < 0.7;
     if (wantDark && s.targets.length > 0) {
       this.darkSent++;
-      this.lastDark = s.targets[this.rng.int(s.targets.length)]!;
-      this.c.send({ t: 'cmd', cmd: { t: 'magic', side: 'dark', target: this.lastDark } });
+      this.c.send({ t: 'cmd', cmd: { t: 'magic', side: 'dark', target: s.targets[this.rng.int(s.targets.length)]! } });
     } else if (!darkOnly) {
       this.c.send({ t: 'cmd', cmd: { t: 'magic', side: 'light' } });
     }
@@ -207,18 +203,25 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
   });
   obs.observe({ entryTypes: ['gc'] });
 
+  // bad_target decidido pelo servidor NA recusa (#159): alvo que ja saiu = corrida; resto = erro de protocolo.
+  const errors: Record<string, number> = {};
+  let staleBadTarget = 0;
   server = await startServer({
     port: 0, host: '127.0.0.1', publicUrl: 'http://playtest.local', staticDirs: { arena: '.', play: '.' }, matchSeed: o.seed,
     ...(o.devGoalHeight !== undefined ? { devGoalHeight: o.devGoalHeight } : {}),
+    onBadTarget: (e) => {
+      if (e.gone) { staleBadTarget++; return; }
+      const n = /^humano (\d+)$/.exec(e.seat);
+      const key = `${n ? `human${Number(n[1]) - 1}` : e.seat}:bad_target`;
+      errors[key] = (errors[key] ?? 0) + 1;
+    },
   });
 
   const disconnects: string[] = [];
   let playing = false;
   const onClose = (who: string, code: number) => { if (playing) disconnects.push(`${who}:${code}`); };
-  const errors: Record<string, number> = {};
-  const countErr = (who: string) => (m: Msg) => { if (m.t === 'error') errors[`${who}:${m.code}`] = (errors[`${who}:${m.code}`] ?? 0) + 1; };
-  /** bad_target dos humanos, decidido pelo proximo self do mesmo socket (gerado depois da recusa). */
-  const badTargets = new BadTargetLedger();
+  // bad_target fica de fora: quem conta e o onBadTarget, com o estado do alvo na recusa.
+  const countErr = (who: string) => (m: Msg) => { if (m.t === 'error' && m.code !== 'bad_target') errors[`${who}:${m.code}`] = (errors[`${who}:${m.code}`] ?? 0) + 1; };
 
   const port = server.port;
   const arena = new Client(port, 'arena', onClose);
@@ -241,11 +244,7 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
     await c.waitFor('room', (m) => m.state.seats.some((s) => s.name === `humano ${i + 1}` && s.ready));
     const h = new HumanBot(c, new Rng(rng.int(2 ** 31)), axes, character, o.devGoalHeight ?? matchRules(o.mode, o.difficulty).goalHeight);
     const errCount = countErr(`human${i}`);
-    c.onMsg = (m) => {
-      if (m.t === 'error' && m.code === 'bad_target') badTargets.reject(`human${i}`, h.lastDark);
-      else errCount(m);
-      if (m.t === 'self') { badTargets.onSelf(`human${i}`, m.seat.targets); h.onSelf(m.seat); }
-    };
+    c.onMsg = (m) => { errCount(m); if (m.t === 'self') h.onSelf(m.seat); };
     humans.push(h);
   }
 
@@ -346,10 +345,6 @@ export async function runPlaytest(o: PlaytestOptions): Promise<PlaytestResult> {
 
   const res = results as Extract<Msg, { t: 'results' }> | null;
   const finalSnap = last as MatchSnapshot | null;
-  // Recusa sem self depois dela (partida acabou) fica sem prova de corrida: conta como erro.
-  badTargets.finish();
-  const staleBadTarget = badTargets.stale;
-  for (const [k, v] of Object.entries(badTargets.errors)) errors[k] = (errors[k] ?? 0) + v;
   // Sem results (teto de tempo), as vagas saem do ultimo snapshot da arena e do lobby.
   const lobby = (roomState as Extract<Msg, { t: 'room' }>['state'] | null)?.seats ?? [];
   const rows = res ? res.rows : (finalSnap?.seats ?? []).map((fs) => {

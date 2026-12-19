@@ -64,7 +64,14 @@ export interface RoomOptions {
   matchSeed?: number;
   /** #77: servidor encerrando; o host nao comeca partida nova (a serie em curso segue). */
   draining?: () => boolean;
+  /**
+   * So playtest (#159): cada recusa bad_target, com o estado do alvo NA recusa. `gone` = o alvo era rival
+   * e ja tinha saido (eliminado ou terminou): corrida entre o self do celular e o comando, nao erro.
+   */
+  onBadTarget?: (e: BadTargetEvent) => void;
 }
+
+export interface BadTargetEvent { seat: string; target: number | undefined; gone: boolean }
 
 /** Serie em curso (R10). `seed` e a da sala; o episodio i usa seed + i (o primeiro joga igual ao modo de 1 episodio). */
 interface Series {
@@ -267,6 +274,8 @@ export class Room {
           const cmd = msg.cmd;
           // Alvo fora de self.targets: avisa o celular em vez de descartar calado (review r3 #6).
           if (cmd.t === 'magic' && cmd.side === 'dark' && !this.match.targetsOf(seat.matchIndex).includes(cmd.target!)) {
+            const aimed = cmd.target === seat.matchIndex ? undefined : this.match.seats[cmd.target!];
+            this.opts.onBadTarget?.({ seat: seat.name, target: cmd.target, gone: !!aimed && (aimed.eliminated || aimed.finished) });
             return 'bad_target';
           }
           this.match.push(seat.matchIndex, cmd);
