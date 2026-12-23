@@ -4,8 +4,10 @@ name: uptime
 #  - /healthz precisa responder 200 "ok" (processo vivo; tolera partida a frio do auto_stop do Fly);
 #  - / precisa responder 200 (landing publica, #151) e /arena/ sem credencial 401 (o portao segue ligado; erro do proxy do Fly vem como 5xx).
 # Falhou: abre (ou comenta) uma issue com o rotulo `uptime`. Voltou: comenta e fecha.
-# /** [decision] a cada 2 h, so na main · @context repo privado, minutos de Actions contam
-#  · @reason ~360 min/mes cabem na franquia; para mais rapido, troque o cron · @impact queda vista em ate 2 h */
+# /** [decision] cron a cada 2 h, so na main; lacuna aceita (#150) · @context o GitHub atrasa ou descarta
+#  agendamentos: de 09 a 21/12 rodaram 32 das 156 execucoes (21%), de 1 a 5 por dia, buraco maximo de 20,9 h
+#  · @reason monitor externo pede conta e login novos; o jogo nao tem SLA · @impact uma queda pode passar
+#  de 20 h sem alerta e o inicio dela fica sem data; investigue pelos logs do Fly logo que souber (retem ~1 dia) */
 on:
   schedule:
     - cron: '17 */2 * * *'
